@@ -11,6 +11,7 @@ import java.util.List;
  * <pre>
  * EidolonUnchained.codex.chapter('mypack:storm_lore').category('eidolon:signs').title('mypack.codex.chapter.storm_lore')
  *     .titlePage('mypack.codex.storm.intro').textPage('mypack.codex.storm.body').signPage('mypack:storm')
+ *     .codePage('mypack.codex.storm.code')   // script code as written: one line per line break, indents kept, never re-wrapped
  *     .signIndexPage('mypack:storm')
  * EidolonUnchained.codex.category('mypack:necromancy').icon('minecraft:wither_skeleton_skull').color(0x6FF5D8)
  *     .entry('mypack:storm_lore')
@@ -23,7 +24,7 @@ public final class CodexApi {
     private CodexApi() {
     }
 
-    @Info("Declare (or continue) a chapter: .category(id) | .appendTo(existingChapterId), .title(key), .icon(item), optional locks .requiresFact/.requiresResearch/.requiresSign/.requiresDiscovery/.requiresReputation (hidden in the index until all hold), then pages")
+    @Info("Declare (or continue) a chapter: .category(id) | .appendTo(existingChapterId), .title(key), .icon(item), optional locks .requiresFact/.requiresResearch/.requiresSign/.requiresDiscovery/.requiresReputation (hidden in the index until all hold), then pages (.titlePage, .textPage, .codePage for script code, .signPage, .ritualPage, .chantPage, ...)")
     public ChapterBuilder chapter(String id) {
         var rl = Ids.newId(id, "codex chapter");
         return new ChapterBuilder(CodexDecls.CHAPTERS.computeIfAbsent(rl, CodexDecls.ChapterDecl::new));
@@ -85,6 +86,16 @@ public final class CodexApi {
         @Info("TextPage: lang key of the text")
         public ChapterBuilder textPage(String textKey) {
             return page("text", textKey);
+        }
+
+        @Info("CodePage: script code drawn verbatim from the lang text, never re-wrapped like a TextPage: one line per line break ('\\n' in the lang JSON), leading spaces kept as indentation, a distinct ink (lines starting '//' as comments), up to 15 lines (13 with a heading); a line wider than the page (120 px) is scaled down to fit. Keep prose on text pages")
+        public ChapterBuilder codePage(String codeKey) {
+            return page("code", codeKey);
+        }
+
+        @Info("CodePage with a heading (lang key) above the code, as a TitlePage's title")
+        public ChapterBuilder codePage(String titleKey, String codeKey) {
+            return page("code_titled", titleKey, codeKey);
         }
 
         @Info("SignPage: the sign, its sprite and name")

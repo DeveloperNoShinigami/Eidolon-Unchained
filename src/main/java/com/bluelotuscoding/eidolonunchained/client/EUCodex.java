@@ -150,7 +150,9 @@ public final class EUCodex {
             }
         }
 
-        // pages appended to a scripted category's index (e.g. sign tiles), after its chapter list
+        // pages appended to a scripted category's index (e.g. sign tiles), after its chapter list. A scripted category
+        // with no chapters gets no TitledIndexPage above (only categories with entries do), so its index is just these
+        // pages: a signs-only tab opens straight onto the sign grid, as Eidolon's own Signs tab does
         for (var e : appendedToScripted.entrySet()) for (var p : e.getValue()) categories.get(e.getKey()).addPage(p);
 
         CodexChapters.itemToEntryMap.clear();
@@ -238,6 +240,8 @@ public final class EUCodex {
             case "title" -> new TitlePage(a.get(0));
             case "title_item" -> new TitlePage(a.get(0), stack(a.get(1)));
             case "text" -> new TextPage(a.get(0));
+            case "code" -> new CodePage(null, a.get(0));
+            case "code_titled" -> new CodePage(a.get(0), a.get(1));
             case "sign" -> new SignPage(sign(a.get(0)));
             case "sign_index" -> {
                 var entries = new ArrayList<SignIndexPage.SignEntry>();

@@ -55,9 +55,18 @@ EidolonUnchained.codex.chapter('eu_examples:guide_chanting')
     .icon('minecraft:lightning_rod')
     .titlePage('eu_examples.codex.guide.chanting.intro')
     .textPage('eu_examples.codex.guide.chanting.slots')
-    .chantPage('eu_examples.codex.guide.chanting.storm', 'eu_examples:call_storm')
     .textPage('eu_examples.codex.guide.chanting.cost')
     .textPage('eu_examples.codex.guide.chanting.next')
+
+// Open from the start, next to Chanting: one Storm chapter with the sign, its chant and its ritual together
+EidolonUnchained.codex.chapter('eu_examples:storm_lore')
+    .category('eu_examples:player_intro')
+    .icon('minecraft:lightning_rod')
+    .titlePage('eu_examples.codex.storm.intro')                            // heading: '.intro.title'
+    .textPage('eu_examples.codex.storm.body')
+    .signPage('eu_examples:storm')
+    .chantPage('eu_examples.codex.storm.chant', 'eu_examples:call_storm')   // Call of the Storm
+    .ritualPage('eu_examples:storm_rite')                                  // Storm Rite
 
 // Opens after the first chant cast (discovery eu_examples:guide_first_chant)
 EidolonUnchained.codex.chapter('eu_examples:guide_imbuing')
@@ -96,7 +105,6 @@ EidolonUnchained.codex.chapter('eu_examples:guide_rituals')
     .requiresDiscovery('eu_examples:guide_brazier')
     .titlePage('eu_examples.codex.guide.rituals.intro')
     .textPage('eu_examples.codex.guide.rituals.parts')
-    .ritualPage('eu_examples:storm_rite')
     .textPage('eu_examples.codex.guide.rituals.next')
 
 // Opens after the first completed ritual (discovery eu_examples:guide_first_ritual)
