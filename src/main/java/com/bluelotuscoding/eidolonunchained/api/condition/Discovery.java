@@ -4,12 +4,15 @@ import com.bluelotuscoding.eidolonunchained.EidolonUnchained;
 import com.bluelotuscoding.eidolonunchained.api.Ids;
 import com.bluelotuscoding.eidolonunchained.api.PlayerHelper;
 import dev.latvian.mods.kubejs.typings.Info;
+import elucent.eidolon.registries.Registry;
+import elucent.eidolon.registries.Researches;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -34,7 +37,7 @@ public final class Discovery {
     String kind;
     @Nullable ResourceLocation kindId;
     final List<Condition> conditions = new ArrayList<>();
-    final List<ResourceLocation> research = new ArrayList<>(), facts = new ArrayList<>(), signs = new ArrayList<>(), runes = new ArrayList<>();
+    final List<ResourceLocation> research = new ArrayList<>(), notes = new ArrayList<>(), facts = new ArrayList<>(), signs = new ArrayList<>(), runes = new ArrayList<>();
     final List<Object[]> reputation = new ArrayList<>();
     @Nullable String message;
     @Nullable Action action;
@@ -81,6 +84,12 @@ public final class Discovery {
 
     public Discovery grantResearch(String id) {
         research.add(Ids.of(id, "research"));
+        return this;
+    }
+
+    @Info("Research notes for this research (eidolon:research_notes, to finish at a research table); dropped if the inventory is full")
+    public Discovery grantNotes(String id) {
+        notes.add(Ids.of(id, "research"));
         return this;
     }
 
@@ -168,6 +177,7 @@ public final class Discovery {
         var helper = new PlayerHelper(player);
         try {
             for (var r : research) helper.grantResearch(r.toString());
+            for (var n : notes) giveNotes(player, n);
             for (var f : facts) helper.grantFact(f.toString());
             for (var s : signs) helper.grantSign(s.toString());
             for (var r : runes) helper.grantRune(r.toString());
@@ -185,6 +195,15 @@ public final class Discovery {
         if (once) markDiscovered(player, id);
         else if (times > 0) addCount(player, id);
         EidolonUnchained.LOGGER.debug("discovery {} for {} ({})", id, player.getName().getString(), ctx);
+    }
+
+    /** As Eidolon's notetaking tools make them: {research, stepsDone: 0}. */
+    private static void giveNotes(Player player, ResourceLocation researchId) {
+        if (Researches.find(researchId) == null) throw new IllegalArgumentException("Eidolon Unchained: unknown research '" + researchId + "'");
+        var stack = new ItemStack(Registry.RESEARCH_NOTES.get());
+        stack.getOrCreateTag().putString("research", researchId.toString());
+        stack.getOrCreateTag().putInt("stepsDone", 0);
+        if (!player.getInventory().add(stack)) player.drop(stack, false);
     }
 
     // ---- per-player memory ----

@@ -10,11 +10,12 @@ EidolonUnchainedEvents.discoveries(event => {
         .grantResearch('eu_examples:necromantic_rites')
         .message('eu_examples.discovery.forgotten')
 
-    // Enthralling any undead with Eidolon's enthrall chant.
+    // Enthralling any undead with Eidolon's enthrall chant (also hands over notes on Necromantic Rites).
     event.discover('eu_examples:thrall_master')
         .on('enthrall')
         .when(C.entity().undead())
         .grantFact('eu_examples:thrall_master')
+        .grantNotes('eu_examples:necromantic_rites')   // research notes to finish at a research table
         .message('eu_examples.discovery.thrall')
 
     // Reaching a fortress while Myrkul regards you. (Not the Dark: Eidolon caps Dark reputation at 3 until the player
