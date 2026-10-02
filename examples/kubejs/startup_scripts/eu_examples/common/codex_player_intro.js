@@ -1,5 +1,5 @@
 // Player Intro: a codex tab that walks a player through the mod in play order (startup scripts, D31).
-// The first chapters are open; the others stay hidden in the index until the player does something, through the
+// The first chapters are open; the others show as blank locked slots in the index until the player does something, through the
 // chapter locks .requiresDiscovery(id) / .requiresFact(id) (also .requiresResearch, .requiresSign, .requiresReputation).
 // The discoveries and facts that open them are in server_scripts/eu_examples/common/guide_progress.js.
 // Items open chapters from their tooltip (codex in the hotbar, hold the Open Codex key): a chapter's icon and title-page

@@ -14,7 +14,7 @@ import net.minecraftforge.server.ServerLifecycleHooks;
 import java.util.List;
 
 /**
- * A codex index entry hidden until the player meets every requirement the chapter declares ({@code .requiresFact},
+ * A codex index entry shown as a blank locked slot until the player meets every requirement the chapter declares ({@code .requiresFact},
  * {@code .requiresResearch}, {@code .requiresSign}, {@code .requiresDiscovery}, {@code .requiresReputation}). Eidolon's own
  * locked entries check one kind each; this checks them all, the same way they do (knowledge on the client player;
  * reputation from the integrated server, as Eidolon's {@code ReputationLockedEntry}; discoveries from the synced set).
@@ -26,7 +26,7 @@ final class LockedIndexEntry extends IndexPage.IndexEntry {
 
     LockedIndexEntry(Chapter chapter, ItemStack icon, List<ResourceLocation> facts, List<ResourceLocation> research, List<Sign> signs,
                      List<ResourceLocation> discoveries, List<CodexDecls.ReputationRequirement> reputation) {
-        super(chapter, icon);
+        super(chapter, icon, true);   // always render: a locked chapter shows Eidolon's blank locked slot
         this.facts = List.copyOf(facts);
         this.research = List.copyOf(research);
         this.signs = List.copyOf(signs);

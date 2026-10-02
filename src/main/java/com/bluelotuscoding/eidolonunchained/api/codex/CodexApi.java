@@ -24,7 +24,7 @@ public final class CodexApi {
     private CodexApi() {
     }
 
-    @Info("Declare (or continue) a chapter: .category(id) | .appendTo(existingChapterId), .title(key), .icon(item), optional locks .requiresFact/.requiresResearch/.requiresSign/.requiresDiscovery/.requiresReputation (hidden in the index until all hold), then pages (.titlePage, .textPage, .codePage for script code, .signPage, .ritualPage, .chantPage, ...)")
+    @Info("Declare (or continue) a chapter: .category(id) | .appendTo(existingChapterId), .title(key), .icon(item), optional locks .requiresFact/.requiresResearch/.requiresSign/.requiresDiscovery/.requiresReputation (a blank locked slot in the index until all hold), then pages (.titlePage, .textPage, .codePage for script code, .signPage, .ritualPage, .chantPage, ...)")
     public ChapterBuilder chapter(String id) {
         var rl = Ids.newId(id, "codex chapter");
         return new ChapterBuilder(CodexDecls.CHAPTERS.computeIfAbsent(rl, CodexDecls.ChapterDecl::new));

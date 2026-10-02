@@ -208,7 +208,7 @@
   "eu_examples.codex.ref.codex.intro": "Categories and chapters are declared in startup scripts with Eidolon's own page types. See the codex.js files.",
   "eu_examples.codex.ref.codex.1": "EidolonUnchained.codex\n  .chapter('my:lore')\n  .category('my:guide')\n  .titlePage('key')\n  .textPage('key')\n  .codePage('key')\n  .ritualPage(id)\n  .chantPage('key', id)",
   "eu_examples.codex.ref.codex.2": "Code goes on .codePage('key') or .codePage('titleKey', 'key'). Its lang text is drawn as written: one line per \\n, leading spaces kept as indents, never re-wrapped. Keep prose on text pages.",
-  "eu_examples.codex.ref.codex.3": "// hidden until met\n  .requiresFact(id)\n  .requiresResearch(id)\n  .requiresSign(id)\n  .requiresDiscovery(id)\n  .requiresReputation(\n    deity, n)\n// example: the Player\n// Intro tab's script",
+  "eu_examples.codex.ref.codex.3": "// locked slot until met\n  .requiresFact(id)\n  .requiresResearch(id)\n  .requiresSign(id)\n  .requiresDiscovery(id)\n  .requiresReputation(\n    deity, n)\n// example: the Player\n// Intro tab's script",
   "eu_examples.codex.ref.codex.4": "Items open chapters: the icon and title-page items link by themselves; add more with .linkItems('my:item').",
   "eu_examples.codex.ref.codex.5": "Additional Signs has no chapters: like Eidolon's Signs tab it opens straight onto the sign grid. Each tile's info button shows lang <ns>.codex.sign.<sign> and its .title. The Storm chapter itself is in Player Intro.",
   "eu_examples.codex.ref.codex.6": "EidolonUnchained.codex\n  .category('my:signs')\n  .icon('my:rod')\nEidolonUnchained.codex\n  .chapter('my:tiles')\n  .appendTo('my:signs')\n  .signIndexPage(\n    'my:storm')\n// see common/\n//   codex_signs.js",
