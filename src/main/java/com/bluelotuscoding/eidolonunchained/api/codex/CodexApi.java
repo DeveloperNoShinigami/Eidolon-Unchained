@@ -23,7 +23,7 @@ public final class CodexApi {
     private CodexApi() {
     }
 
-    @Info("Declare (or continue) a chapter: .category(id) | .appendTo(existingChapterId), .title(key), .icon(item), then pages")
+    @Info("Declare (or continue) a chapter: .category(id) | .appendTo(existingChapterId), .title(key), .icon(item), optional locks .requiresFact/.requiresResearch/.requiresSign/.requiresDiscovery/.requiresReputation (hidden in the index until all hold), then pages")
     public ChapterBuilder chapter(String id) {
         var rl = Ids.newId(id, "codex chapter");
         return new ChapterBuilder(CodexDecls.CHAPTERS.computeIfAbsent(rl, CodexDecls.ChapterDecl::new));
@@ -54,7 +54,7 @@ public final class CodexApi {
             return this;
         }
 
-        @Info("Instead of a new chapter, append these pages to an existing chapter (e.g. 'eidolon:signs_index')")
+        @Info("Instead of a new chapter, append these pages to an existing chapter: an Eidolon index ('eidolon:signs_index') or a scripted category's index ('mypack:signs'), e.g. sign tiles for a category made only for signs")
         public ChapterBuilder appendTo(String chapterId) {
             decl.appendTo = Ids.of(chapterId, "codex chapter");
             return this;
@@ -197,6 +197,42 @@ public final class CodexApi {
         @Info("List this chapter right after another scripted chapter in the same category")
         public ChapterBuilder after(String chapterId) {
             decl.after = Ids.of(chapterId, "codex chapter");
+            return this;
+        }
+
+        @Info("Items that open this chapter from their tooltip (codex in the hotbar, hold the Open Codex key), besides its icon and title-page items, which link already; overrides other links for these items")
+        public ChapterBuilder linkItems(String... itemIds) {
+            for (var id : itemIds) decl.linkItems.add(Ids.of(id, "item"));
+            return this;
+        }
+
+        @Info("Hide this chapter's index entry until the player knows this fact (repeatable; all requirements must hold)")
+        public ChapterBuilder requiresFact(String factId) {
+            decl.requiredFacts.add(Ids.of(factId, "fact"));
+            return this;
+        }
+
+        @Info("Hide this chapter's index entry until the player knows this research (repeatable; all requirements must hold)")
+        public ChapterBuilder requiresResearch(String researchId) {
+            decl.requiredResearch.add(Ids.of(researchId, "research"));
+            return this;
+        }
+
+        @Info("Hide this chapter's index entry until the player knows this sign (repeatable; all requirements must hold)")
+        public ChapterBuilder requiresSign(String signId) {
+            decl.requiredSigns.add(Ids.of(signId, "sign"));
+            return this;
+        }
+
+        @Info("Hide this chapter's index entry until the player has made this EU discovery (EidolonUnchainedEvents.discoveries; repeatable; all requirements must hold)")
+        public ChapterBuilder requiresDiscovery(String discoveryId) {
+            decl.requiredDiscoveries.add(Ids.of(discoveryId, "discovery"));
+            return this;
+        }
+
+        @Info("Hide this chapter's index entry until the player has at least this reputation with the deity (as Eidolon's own reputation-locked entries, read from the integrated server: singleplayer and LAN hosts)")
+        public ChapterBuilder requiresReputation(String deityId, int reputation) {
+            decl.requiredReputation.add(new CodexDecls.ReputationRequirement(Ids.of(deityId, "deity"), reputation));
             return this;
         }
 

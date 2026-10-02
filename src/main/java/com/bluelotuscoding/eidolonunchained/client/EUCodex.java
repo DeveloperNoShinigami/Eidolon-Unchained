@@ -22,6 +22,8 @@ import elucent.eidolon.codex.SmeltingPage;
 import elucent.eidolon.codex.TextPage;
 import elucent.eidolon.codex.TitlePage;
 import elucent.eidolon.codex.WorktablePage;
+import elucent.eidolon.common.deity.Deities;
+import elucent.eidolon.registries.Researches;
 import elucent.eidolon.registries.Signs;
 import elucent.eidolon.registries.Spells;
 import net.minecraft.resources.ResourceLocation;
@@ -58,6 +60,13 @@ public final class EUCodex {
     private static void apply() {
         var categories = new LinkedHashMap<ResourceLocation, Index>();     // scripted category id -> its index chapter
         var chapters = new LinkedHashMap<ResourceLocation, Chapter>();
+        var appendedToScripted = new LinkedHashMap<ResourceLocation, List<Page>>();   // pages for a scripted category's index
+        // item links (Eidolon's look-up: hover an item with the codex in the hotbar and hold the Open Codex key). Eidolon's
+        // IndexEntry links only eidolon-namespace icons and title-page items, and the last entry built wins; EU links any
+        // namespace, keeps Eidolon's own links, lets the first EU chapter claim an item, and lets .linkItems override.
+        var eidolonLinks = new java.util.HashMap<>(CodexChapters.itemToEntryMap);
+        var implicitLinks = new LinkedHashMap<net.minecraft.world.item.Item, IndexPage.IndexEntry>();
+        var explicitLinks = new LinkedHashMap<net.minecraft.world.item.Item, IndexPage.IndexEntry>();
 
         // 1. scripted categories (their index pages are filled below, once chapters exist)
         for (var c : CodexDecls.categories().values()) {
@@ -89,6 +98,8 @@ public final class EUCodex {
             placed.sort(java.util.Comparator.comparingInt(o -> (Integer) o[0]));
             for (var o : placed) pages.add(Math.min((Integer) o[0], pages.size()), (Page) o[1]);
             if (d.appendTo != null) {
+                var scripted = scriptedCategory(d.appendTo);
+                if (scripted != null) { appendedToScripted.computeIfAbsent(scripted, k -> new ArrayList<>()).addAll(pages); continue; }
                 var target = eidolonChapter(d.appendTo);
                 if (target == null) { EidolonUnchained.LOGGER.error("Codex: chapter '{}': unknown appendTo target '{}'", d.id, d.appendTo); continue; }
                 for (var p : pages) target.addPage(p);
@@ -102,7 +113,9 @@ public final class EUCodex {
                 for (var c : CodexDecls.categories().values()) if (c.entries.contains(d.id)) category = c.id;
             }
             if (category == null) { EidolonUnchained.LOGGER.warn("Codex: chapter '{}' is in no category and no category lists it; unreachable", d.id); continue; }
-            entriesByCategory.computeIfAbsent(category, k -> new ArrayList<>()).add(new Entry(d, new IndexPage.IndexEntry(chapter, stack(d.icon))));
+            var entry = indexEntry(d, chapter);
+            entriesByCategory.computeIfAbsent(category, k -> new ArrayList<>()).add(new Entry(d, entry));
+            link(d, entry, implicitLinks, explicitLinks);
         }
         // explicit chapter order (D36): .order(n) entries first by n, then the rest in builder order, honouring .before/.after
         for (var list : entriesByCategory.values()) {
@@ -137,6 +150,14 @@ public final class EUCodex {
             }
         }
 
+        // pages appended to a scripted category's index (e.g. sign tiles), after its chapter list
+        for (var e : appendedToScripted.entrySet()) for (var p : e.getValue()) categories.get(e.getKey()).addPage(p);
+
+        CodexChapters.itemToEntryMap.clear();
+        CodexChapters.itemToEntryMap.putAll(eidolonLinks);
+        implicitLinks.forEach(CodexChapters.itemToEntryMap::putIfAbsent);
+        CodexChapters.itemToEntryMap.putAll(explicitLinks);
+
         // 4. fallback tiles for scripted signs nobody placed on a sign-index page
         var fallback = new ArrayList<SignIndexPage.SignEntry>();
         for (var id : EURegistry.declared(EURegistry.Stage.SIGNS)) {
@@ -153,6 +174,54 @@ public final class EUCodex {
         }
         EidolonUnchained.LOGGER.info("Codex: applied {} scripted categor{}, {} chapter(s), {} fallback sign tile(s)",
                 categories.size(), categories.size() == 1 ? "y" : "ies", chapters.size(), fallback.size());
+    }
+
+    /** A plain index entry, or one hidden until the chapter's requirements hold; unknown research, signs or deities are logged and dropped. */
+    private static IndexPage.IndexEntry indexEntry(CodexDecls.ChapterDecl d, Chapter chapter) {
+        var icon = stack(d.icon);
+        if (!d.locked()) return new IndexPage.IndexEntry(chapter, icon);
+        var research = new ArrayList<ResourceLocation>();
+        for (var r : d.requiredResearch) {
+            if (Researches.find(r) == null) EidolonUnchained.LOGGER.error("Codex: chapter '{}': unknown research '{}' in requiresResearch; ignored", d.id, r);
+            else research.add(r);
+        }
+        var signs = new ArrayList<Sign>();
+        for (var s : d.requiredSigns) {
+            var sign = Signs.find(s);
+            if (sign == null) EidolonUnchained.LOGGER.error("Codex: chapter '{}': unknown sign '{}' in requiresSign; ignored", d.id, s);
+            else signs.add(sign);
+        }
+        var reputation = new ArrayList<CodexDecls.ReputationRequirement>();
+        for (var r : d.requiredReputation) {
+            if (Deities.find(r.deity()) == null) EidolonUnchained.LOGGER.error("Codex: chapter '{}': unknown deity '{}' in requiresReputation; ignored", d.id, r.deity());
+            else reputation.add(r);
+        }
+        return new LockedIndexEntry(chapter, icon, d.requiredFacts, research, signs, d.requiredDiscoveries, reputation);
+    }
+
+    /** The chapter's icon and title-page items (first chapter wins), and its .linkItems (always). */
+    private static void link(CodexDecls.ChapterDecl d, IndexPage.IndexEntry entry, Map<net.minecraft.world.item.Item, IndexPage.IndexEntry> implicit,
+                             Map<net.minecraft.world.item.Item, IndexPage.IndexEntry> explicit) {
+        var items = new ArrayList<String>();
+        if (d.icon != null) items.add(d.icon);
+        for (var p : d.pages) if (p.kind().equals("title_item")) items.add(p.args().get(1));
+        for (var id : items) {
+            try { var st = stack(id); if (!st.isEmpty()) implicit.putIfAbsent(st.getItem(), entry); } catch (RuntimeException ignored) { }
+        }
+        for (var id : d.linkItems) {
+            try { explicit.put(stack(id.toString()).getItem(), entry); }
+            catch (RuntimeException e) { EidolonUnchained.LOGGER.error("Codex: chapter '{}': linkItems: {}", d.id, e.getMessage()); }
+        }
+    }
+
+    /** {@code mypack:signs} or {@code mypack:signs_index} → that scripted category's id, else null. */
+    private static ResourceLocation scriptedCategory(ResourceLocation target) {
+        if (CodexDecls.categories().containsKey(target)) return target;
+        if (target.getPath().endsWith("_index")) {
+            var id = new ResourceLocation(target.getNamespace(), target.getPath().substring(0, target.getPath().length() - "_index".length()));
+            if (CodexDecls.categories().containsKey(id)) return id;
+        }
+        return null;
     }
 
     private record Entry(CodexDecls.ChapterDecl decl, IndexPage.IndexEntry entry) {

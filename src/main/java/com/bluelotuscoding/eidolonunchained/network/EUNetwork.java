@@ -10,7 +10,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** Eidolon Unchained's packet channel. Phase 3: chant input (client → server) and chant state (server → client). */
 public final class EUNetwork {
-    private static final String PROTOCOL = "1";
+    private static final String PROTOCOL = "2";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(EidolonUnchained.MOD_ID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -29,6 +29,8 @@ public final class EUNetwork {
                 .encoder(ImbueInputPacket::encode).decoder(ImbueInputPacket::decode).consumerMainThread(ImbueInputPacket::handle).add();
         CHANNEL.messageBuilder(CallingPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(CallingPacket::encode).decoder(CallingPacket::decode).consumerMainThread(CallingPacket::handle).add();
+        CHANNEL.messageBuilder(DiscoveriesPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(DiscoveriesPacket::encode).decoder(DiscoveriesPacket::decode).consumerMainThread(DiscoveriesPacket::handle).add();
     }
 
     public static void sendTo(ServerPlayer player, Object packet) {

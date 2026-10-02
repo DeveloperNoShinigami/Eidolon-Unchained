@@ -49,11 +49,24 @@ public final class CodexDecls {
         public Integer order;                      // position in the category index (0 = first); null = builder order
         public ResourceLocation before, after;     // or anchor next to another scripted chapter
         public final List<PageDecl> pages = new ArrayList<>();
+        // the index entry stays hidden until the player meets all of these (Eidolon's locked index entries)
+        public final List<ResourceLocation> requiredFacts = new ArrayList<>(), requiredResearch = new ArrayList<>(), requiredSigns = new ArrayList<>(),
+                requiredDiscoveries = new ArrayList<>();
+        public final List<ReputationRequirement> requiredReputation = new ArrayList<>();
+        public final List<ResourceLocation> linkItems = new ArrayList<>();   // extra items that open this chapter from their tooltip
+
+        public boolean locked() {
+            return !requiredFacts.isEmpty() || !requiredResearch.isEmpty() || !requiredSigns.isEmpty() || !requiredDiscoveries.isEmpty() || !requiredReputation.isEmpty();
+        }
 
         ChapterDecl(ResourceLocation id) {
             this.id = id;
             this.titleKey = id.getNamespace() + ".codex.chapter." + id.getPath();
         }
+    }
+
+    /** {@code requiresReputation(deity, n)}: at least n reputation with the deity. */
+    public record ReputationRequirement(ResourceLocation deity, int reputation) {
     }
 
     public static final class CategoryDecl {

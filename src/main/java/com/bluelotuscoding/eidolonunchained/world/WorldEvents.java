@@ -78,6 +78,12 @@ public final class WorldEvents {
         if (sp.tickCount % 20 == 5) checkLocation(sp, t);
     }
 
+    /** The client learns the player's discoveries (codex chapters locked with {@code .requiresDiscovery}). */
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        com.bluelotuscoding.eidolonunchained.api.condition.Discovery.sync(event.getEntity());
+    }
+
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         TRACKS.remove(event.getEntity().getUUID());

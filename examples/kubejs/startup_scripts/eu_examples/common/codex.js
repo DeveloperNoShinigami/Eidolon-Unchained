@@ -1,15 +1,6 @@
-// Phase 2 example: script-authored codex content shared by several gods (startup scripts, decision D31):
-// the Storm sign chapter and the pantheon chapter (Light and Dark). Myrkul's category and chapter are in myrkul/codex.js.
-// A chapter about the Storm sign, listed in Eidolon's Signs category, with a chantable tile page for the sign.
-EidolonUnchained.codex.chapter('eu_examples:storm_lore')
-    .category('eidolon:signs')
-    .icon('minecraft:lightning_rod')
-    .titlePage('eu_examples.codex.storm.intro', 'minecraft:lightning_rod')
-    .textPage('eu_examples.codex.storm.body')
-    .signPage('eu_examples:storm')
-    .signIndexPage('eu_examples:storm')            // this is what makes the sign chantable (without it, the fallback page would)
-    .chantPage('eu_examples.codex.storm.chant', 'eu_examples:call_storm')
-
+// Phase 2 example: script-authored codex content shared by several gods (startup scripts, decision D31): the pantheon
+// chapter (Light and Dark). The Storm sign is in codex_signs.js, Myrkul's category and chapter in myrkul/codex.js, and the
+// Player Intro and Dev Tutorial tabs in codex_player_intro.js and codex_dev_tutorial.js.
 // The pantheon: Eidolon's own deities as EntityJS avatars, each on a bestiary spread (name and text facing the model).
 // Each steps out of its gate when the page is reached: arrivalScale shrinks it while the gate is up (the gate is larger
 // than the deity), then it eases back to full size for the idle; hideBehind (blocks behind the avatar, just past the back
