@@ -226,6 +226,16 @@ public final class Discovery {
         root.put("discoveries", list);
         tag.put(ROOT, root);
         persisted.put(Player.PERSISTED_NBT_TAG, tag);
+        sync(player);
+    }
+
+    /** Sends the player's discovered ids to their client (codex chapters locked with {@code .requiresDiscovery}). */
+    public static void sync(Player player) {
+        if (!(player instanceof net.minecraft.server.level.ServerPlayer sp) || sp instanceof net.minecraftforge.common.util.FakePlayer) return;
+        var list = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(ROOT).getList("discoveries", Tag.TAG_STRING);
+        var ids = new ArrayList<String>();
+        for (int i = 0; i < list.size(); i++) ids.add(list.getString(i));
+        com.bluelotuscoding.eidolonunchained.network.EUNetwork.sendTo(sp, new com.bluelotuscoding.eidolonunchained.network.DiscoveriesPacket(ids));
     }
 
     /** Counts one more match toward {@code .count(n)}; true (and the count starts over) on the n-th. */
@@ -280,6 +290,7 @@ public final class Discovery {
         }
         tag.put(ROOT, root);
         persisted.put(Player.PERSISTED_NBT_TAG, tag);
+        sync(player);
     }
 
     @Override
