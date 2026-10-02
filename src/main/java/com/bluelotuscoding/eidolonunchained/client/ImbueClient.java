@@ -52,7 +52,7 @@ public final class ImbueClient {
     public static final KeyMapping VIEW = new KeyMapping("key." + EidolonUnchained.MOD_ID + ".imbued", KeyConflictContext.UNIVERSAL,
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, ChantClient.CATEGORY);
     public static final KeyMapping NEXT_CHANT = new KeyMapping("key." + EidolonUnchained.MOD_ID + ".next_chant", KeyConflictContext.IN_GAME,
-            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, ChantClient.CATEGORY);
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, ChantClient.CATEGORY);
     public static final KeyMapping AWAKEN = new KeyMapping("key." + EidolonUnchained.MOD_ID + ".awaken", KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, ChantClient.CATEGORY);
 
