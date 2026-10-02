@@ -1,5 +1,5 @@
 // Phase 2 example: Myrkul's codex content (startup scripts, decision D31): his own category and chapter.
-// The Storm sign and pantheon chapters are in common/codex.js.
+// The pantheon chapter is in common/codex.js; the Storm chapter in common/codex_player_intro.js.
 // A whole new category for Myrkul, with its own chapter.
 EidolonUnchained.codex.category('eu_examples:necromancy')
     .icon('minecraft:wither_skeleton_skull')
