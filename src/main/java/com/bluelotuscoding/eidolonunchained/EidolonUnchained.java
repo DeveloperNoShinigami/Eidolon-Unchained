@@ -27,6 +27,7 @@ public final class EidolonUnchained {
     public EidolonUnchained(FMLJavaModLoadingContext context) {
         context.registerConfig(ModConfig.Type.COMMON, EUConfig.SPEC);
         context.getModEventBus().addListener(this::commonSetup);
+        context.getModEventBus().addListener(this::loadComplete);
         EUNetwork.register();
         EUEntities.register(context.getModEventBus());
         com.bluelotuscoding.eidolonunchained.imbue.EUEnchantments.register(context.getModEventBus());
@@ -44,6 +45,10 @@ public final class EidolonUnchained {
             EURegistry.registerAll();
             com.bluelotuscoding.eidolonunchained.damage.DivineDamages.validate();      // T1: replay the startup scripts' declarations into Eidolon, in order
         });
+    }
+
+    private void loadComplete(net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent event) {
+        event.enqueueWork(EURegistry::registerLate);   // after Eidolon's AltarEntries.init / IncenseRegistry.init
     }
 
     /** This mod's version as declared in its mod file. */

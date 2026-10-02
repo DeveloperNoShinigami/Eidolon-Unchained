@@ -86,6 +86,16 @@ public final class EUBinding {
         return EUApi.ritual(id);
     }
 
+    @Info("Declare an altar piece for a block id (blocks only; Eidolon has no tag lookup): .light() / .skull() / .plant() / .goblet() / .key(id), .power(n), .capacity(n). Replaces Eidolon's entry for that block if it has one")
+    public com.bluelotuscoding.eidolonunchained.api.AltarEntryBuilder altarEntry(String blockId) {
+        return EUApi.altarEntry(blockId);
+    }
+
+    @Info("Declare an incense for Eidolon's censer: .item(id) required, .duration(ticks).color(r,g,b).range(n).effect(id, amplifier[, ticks]).onTick((level, pos, age) => ...)")
+    public com.bluelotuscoding.eidolonunchained.api.IncenseBuilder incense(String id) {
+        return EUApi.incense(id);
+    }
+
     @Info("Declare a mob caster profile: .chants(...).deity(id).mana(max, regen).castInterval(t).signDelay(t).range(min,max).requireLineOfSight(b).cooldown(spell,t).targetPolicy(p)")
     public CasterBuilder caster(String id) {
         return EUApi.caster(id);

@@ -63,6 +63,16 @@ public final class EUApi {
         return new RitualBuilder(Ids.newId(id, "ritual"));
     }
 
+    public static AltarEntryBuilder altarEntry(String blockId) {
+        if (blockId != null && blockId.startsWith("#"))
+            throw new IllegalArgumentException("Eidolon Unchained: altar entry '" + blockId + "': Eidolon looks altar pieces up by block, not tag; declare each block");
+        return new AltarEntryBuilder(Ids.of(blockId, "altar entry block"));
+    }
+
+    public static IncenseBuilder incense(String id) {
+        return new IncenseBuilder(Ids.newId(id, "incense"));
+    }
+
     /** Ids of the rituals scripts declared (Eidolon keeps its own ritual map private). */
     public static List<String> rituals() {
         return EURegistry.declared(EURegistry.Stage.RITUALS).stream().map(ResourceLocation::toString).toList();

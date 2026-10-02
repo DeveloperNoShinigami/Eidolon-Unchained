@@ -57,5 +57,6 @@
   "eu_examples.calling.myrkul.question": "Will you serve the Throne of Bones?",
   "eu_examples.calling.myrkul.accept": "Kneel, then. The dead will know your name.",
   "eu_examples.calling.myrkul.decline": "All come to me in the end.",
-  "eu_examples.calling.myrkul.silence": "All come to me in the end. You will too."
+  "eu_examples.calling.myrkul.silence": "All come to me in the end. You will too.",
+  "item.eu_examples.grave_incense": "Grave Incense"
 }
