@@ -33,6 +33,7 @@ ServerEvents.recipes(event => {
     // Dye: result, ingredients (the dyed item keeps its NBT and takes the dye's colour).
     event.recipes.eidolon.dye('eidolon:warlock_boots', ['#forge:dyes', 'eidolon:warlock_boots'])
 
-    // Athame foraging: cutting this block with an athame drops the output.
-    event.recipes.eidolon.athame_foraging('minecraft:string', 'minecraft:cobweb')
+    // Athame foraging: right-clicking a plant (bush, flower, leaves, crop, vine) with an athame sometimes cuts it and
+    // drops the output. Only plants: Eidolon's athame ignores other blocks. About 1 click in 15 pays out (Looting helps).
+    event.recipes.eidolon.athame_foraging('eidolon:avennian_sprig', 'minecraft:fern')
 })

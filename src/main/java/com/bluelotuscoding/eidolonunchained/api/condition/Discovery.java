@@ -174,6 +174,16 @@ public final class Discovery {
         if (once && hasDiscovered(player, id)) return;
         if (!once && times > 0 && count(player, id) >= times) return;
         if (count > 1 && !step(player, id, count)) return;
+        reward(ctx);
+    }
+
+    /** {@code /eu discoveries grant}: its rewards for this player now, skipping the trigger, conditions and once (testing). */
+    public void grant(Player player) {
+        reward(new EventContext(kind == null ? "command" : kind).player(player).at(player.level(), player.blockPosition()));
+    }
+
+    private void reward(EventContext ctx) {
+        var player = ctx.getPlayer();
         var helper = new PlayerHelper(player);
         try {
             for (var r : research) helper.grantResearch(r.toString());
@@ -192,7 +202,7 @@ public final class Discovery {
         } catch (RuntimeException e) {
             EidolonUnchained.LOGGER.error("discovery '{}' failed: {}", id, e.toString());
         }
-        if (once) markDiscovered(player, id);
+        if (once) { if (!hasDiscovered(player, id)) markDiscovered(player, id); }
         else if (times > 0) addCount(player, id);
         EidolonUnchained.LOGGER.debug("discovery {} for {} ({})", id, player.getName().getString(), ctx);
     }

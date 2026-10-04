@@ -55,7 +55,7 @@ public final class EUCommands {
                                     c.getSource().sendSuccess(() -> Component.literal("Scroll of " + id), false);
                                     return 1;
                                 })))
-                // /eu discoveries list | reset [id]: the active discoveries; forget them for yourself (testing)
+                // /eu discoveries list | grant <id> | reset [id]: the active discoveries; forget them for yourself (testing)
                 .then(Commands.literal("discoveries")
                         .then(Commands.literal("list").executes(c -> {
                             var all = com.bluelotuscoding.eidolonunchained.api.condition.Discoveries.all();
@@ -63,6 +63,20 @@ public final class EUCommands {
                             for (var d : all) c.getSource().sendSuccess(() -> Component.literal(" " + d), false);
                             return all.size();
                         }))
+                        .then(Commands.literal("grant").requires(s -> s.hasPermission(2))
+                                .then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id())
+                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(com.bluelotuscoding.eidolonunchained.api.condition.Discoveries.all().stream().map(d -> d.id().toString()), b))
+                                        .executes(c -> {
+                                            var id = net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "id");
+                                            var d = com.bluelotuscoding.eidolonunchained.api.condition.Discoveries.all().stream().filter(x -> x.id().equals(id)).findFirst();
+                                            if (d.isEmpty()) {
+                                                c.getSource().sendFailure(Component.literal("No discovery " + id));
+                                                return 0;
+                                            }
+                                            d.get().grant(c.getSource().getPlayerOrException());
+                                            c.getSource().sendSuccess(() -> Component.literal("Granted: " + id), false);
+                                            return 1;
+                                        })))
                         .then(Commands.literal("reset").requires(s -> s.hasPermission(2))
                                 .executes(c -> {
                                     com.bluelotuscoding.eidolonunchained.api.condition.Discovery.forget(c.getSource().getPlayerOrException(), null);
