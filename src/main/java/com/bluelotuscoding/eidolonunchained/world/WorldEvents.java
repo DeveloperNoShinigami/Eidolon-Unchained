@@ -60,6 +60,7 @@ public final class WorldEvents {
             EidolonUnchained.LOGGER.error("script event for {} threw: {}", ctx, e.toString());
         }
         Discoveries.handle(ctx);
+        com.bluelotuscoding.eidolonunchained.research.ResearchEvents.track(ctx);
     }
 
     // ---- per-player tracking: location every second, knowledge every half second ----
@@ -87,6 +88,7 @@ public final class WorldEvents {
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         TRACKS.remove(event.getEntity().getUUID());
+        ENTHRALL_TARGETS.remove(event.getEntity().getUUID());
     }
 
     @SubscribeEvent

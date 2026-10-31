@@ -50,7 +50,7 @@ public class HexbladeItemBuilder extends HandheldItemBuilder {
         generator.json(AssetJsonGenerator.asItemModelLocation(id), model);
     }
 
-    @Info("The deity the blade is bound to: devotion (reputation) with it scales the awakened powers")
+    @Info("Required: the deity the blade is bound to. Devotion (reputation) with it scales the awakened powers, and awakened hits deal its divine damage")
     public HexbladeItemBuilder deity(String deityId) {
         settings.deity = Ids.of(deityId, "deity");
         return this;
@@ -74,13 +74,13 @@ public class HexbladeItemBuilder extends HandheldItemBuilder {
         return this;
     }
 
-    @Info("Awakened, the whole hit (weapon damage plus elemental power) is this divine damage (D56: opt-in), e.g. 'eu_examples:necrotic'; dormant hits stay physical")
+    @Info("Which of the god's divine damages awakened hits deal, e.g. 'eu_examples:necrotic' (default: the first the god owns). Awakened, the whole hit (weapon damage plus elemental power) is that damage; dormant hits stay physical")
     public HexbladeItemBuilder divineDamage(String damageId) {
         settings.divineDamage = Ids.of(damageId, "divine damage");
         return this;
     }
 
-    @Info("Elemental power = devotion / ratio while awakened (default 10; 0 disables)")
+    @Info("Elemental power = devotion / ratio while awakened, added to a .divineDamage blade's hit (default 10; 0 disables)")
     public HexbladeItemBuilder elementalRatio(double ratio) {
         settings.elementalRatio = ratio;
         return this;
@@ -151,6 +151,7 @@ public class HexbladeItemBuilder extends HandheldItemBuilder {
 
     @Override
     public Item createObject() {
+        if (settings.deity == null) throw new IllegalArgumentException("Eidolon Unchained: hexblade '" + id + "' needs .deity(...): a hexblade is always bound to a god");
         return new HexbladeItem(settings, toolTier, (int) attackDamageBaseline, speedBaseline, createItemProperties());
     }
 }

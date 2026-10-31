@@ -80,7 +80,7 @@ public final class CasterBuilder {
     }
 
     private void register(ResourceLocation id) {
-        if (profile.spells.isEmpty()) throw new IllegalStateException("caster profile '" + id + "' has no .spells(...)");
+        if (profile.spells.isEmpty()) throw new IllegalStateException("caster profile '" + id + "' has no .chants(...)");
         for (var s : profile.spells) {
             var spell = Spells.find(s);
             if (spell == null) throw new IllegalStateException("caster profile '" + id + "': unknown spell '" + s + "'");

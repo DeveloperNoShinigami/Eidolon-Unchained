@@ -119,7 +119,7 @@ public final class EURecipeSchemas {
 
     /** {@code crucible(result, [{items: [...], stirs: 1}, ...])} */
     public static final RecipeSchema CRUCIBLE = new RecipeSchema(RESULT, STEPS).uniqueOutputId(RESULT).constructor(RESULT, STEPS);
-    /** {@code worktable(result, ['abc', 'def', 'ghi'], 'wxyz', {a: ...})}: 3x3 pattern + 4 reagent slots, both keyed by {@code key}; space = empty. */
+    /** {@code worktable(result, ['abc', 'def', 'ghi'], 'wxyz', {a: ...})}: 3x3 pattern + 4 reagent slots, both keyed by {@code key}; space = empty. Each key is one item or '#tag' (Eidolon reads a key as one ingredient, so a list of items fails to load: use a tag). */
     public static final RecipeSchema WORKTABLE = new RecipeSchema(RESULT, PATTERN, REAGENTS, KEY).uniqueOutputId(RESULT).constructor(RESULT, PATTERN, REAGENTS, KEY);
     /** {@code dye(result, ingredients)}: Eidolon's dyeing recipe (the result keeps the dyed item's NBT and takes the dye colour). */
     public static final RecipeSchema DYE = new RecipeSchema(RESULT, INGREDIENTS).uniqueOutputId(RESULT).constructor(RESULT, INGREDIENTS);
@@ -129,8 +129,8 @@ public final class EURecipeSchemas {
     // Scripted imbue / protect recipes (ImbueRecipe.Serializer): the chant, what the centre item must match, shard slots.
     /** Optional so KubeJS can also parse the two generic recipes this mod ships (no chant: read from the scroll). */
     public static final RecipeKey<String> CHANT_ID = StringComponent.ID.key("chant").optional("");
-    public static final RecipeKey<InputItem> WEAPON = ItemComponents.INPUT.key("weapon").optional(InputItem.EMPTY).alwaysWrite();
-    public static final RecipeKey<Integer> SHARDS = NumberComponent.INT.key("shards").optional(-1).alwaysWrite();
+    public static final RecipeKey<InputItem> WEAPON = ItemComponents.INPUT.key("weapon").optional(InputItem.EMPTY);   // left out: not written (any weapon)
+    public static final RecipeKey<Integer> SHARDS = NumberComponent.INT.key("shards").optional(-1);   // left out: not written (alwaysWrite gave 0 = free), so -1 = the chant's own cost
 
     /**
      * {@code event.recipes.eidolonunchained.imbue('mypack:call_storm', '#minecraft:swords', 2)}: at the worktable, an item the

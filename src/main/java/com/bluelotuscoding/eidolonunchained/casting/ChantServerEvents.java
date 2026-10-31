@@ -33,6 +33,20 @@ public final class ChantServerEvents {
         }
     }
 
+    /** A player who starts tracking a chanting player or mob mid-chant gets the ring at once. */
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (!(event.getEntity() instanceof ServerPlayer viewer)) return;
+        if (event.getTarget() instanceof ServerPlayer other) {
+            var st = PlayerChantState.peek(other.getUUID());
+            if (st != null) st.syncTo(viewer);
+        } else if (event.getTarget() instanceof net.minecraft.world.entity.Mob mob) {
+            for (var w : mob.goalSelector.getAvailableGoals()) {
+                if (w.getGoal() instanceof MobChantGoal g) { g.syncTo(viewer); break; }
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer sp)) return;

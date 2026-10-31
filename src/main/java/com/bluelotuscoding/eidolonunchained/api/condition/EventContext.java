@@ -1,5 +1,6 @@
 package com.bluelotuscoding.eidolonunchained.api.condition;
 
+import dev.latvian.mods.rhino.util.HideFromJS;
 import dev.latvian.mods.kubejs.typings.Info;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -33,20 +34,23 @@ public final class EventContext {
         this.kind = kind;
     }
 
-    // ---- building (Java side) ----
+    // ---- building (Java side; hidden from scripts so ctx.player / .entity / .item / .id read the getters) ----
 
+    @HideFromJS
     public EventContext player(@Nullable Player p) {
         this.player = p;
         if (p != null) { if (level == null) level = p.level(); if (pos == null) pos = p.blockPosition(); }
         return this;
     }
 
+    @HideFromJS
     public EventContext entity(@Nullable LivingEntity e) {
         this.entity = e;
         if (e != null) { if (level == null) level = e.level(); if (pos == null) pos = e.blockPosition(); }
         return this;
     }
 
+    @HideFromJS
     public EventContext item(@Nullable ItemStack stack) {
         this.item = stack == null ? ItemStack.EMPTY : stack;
         return this;
@@ -58,6 +62,7 @@ public final class EventContext {
         return this;
     }
 
+    @HideFromJS
     public EventContext id(@Nullable ResourceLocation id) {
         this.id = id;
         if (id != null) ids.put(kind, id);

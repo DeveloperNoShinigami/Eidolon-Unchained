@@ -11,3 +11,5 @@ EidolonUnchained.extendDeity('eidolon:light')
     .model('eu_examples:light_avatar')
     .stage('eu_examples:sun_champion', 60, true)
     .onStageUnlocked((player, stage) => player.tell(`§eThe Light exalts you: ${stage}`))
+    // fires when a stage's requirement holds the reputation back
+    .onStageLocked((player, stage) => console.info('Light: ' + stage + ' still locked for ' + player.name.string))

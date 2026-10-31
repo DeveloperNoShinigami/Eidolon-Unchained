@@ -2,18 +2,13 @@ package com.bluelotuscoding.eidolonunchained.api;
 
 import com.bluelotuscoding.eidolonunchained.EidolonUnchained;
 import dev.latvian.mods.kubejs.typings.Info;
-import elucent.eidolon.api.ritual.FocusItemRequirement;
 import elucent.eidolon.api.ritual.HealthRequirement;
 import elucent.eidolon.api.ritual.IRequirement;
-import elucent.eidolon.api.ritual.ItemRequirement;
 import elucent.eidolon.api.ritual.Ritual;
 import elucent.eidolon.registries.RitualRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,9 +17,9 @@ import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 /**
- * {@code EidolonUnchained.ritual(id).symbol(rl).color(rgb).require(...).invariant(...).onComplete(fn)} — ends in
- * {@code RitualRegistry.register(id, new ScriptedRitual(...))}. Requirements are Eidolon's {@code ItemRequirement},
- * {@code HealthRequirement} and {@code FocusItemRequirement}. The brazier reaches a ritual through a
+ * {@code EidolonUnchained.ritual(id).symbol(rl).color(rgb).requires(c).onComplete(fn)} — ends in
+ * {@code RitualRegistry.register(id, new ScriptedRitual(...))}. Pedestal, focus and invariant items and health come from
+ * the recipe, which Eidolon turns into the ritual's steps ({@code getRitualWithRequirements}). The brazier reaches a ritual through a
  * {@code eidolon:ritual_brazier} recipe naming it (see the recipe schemas), which is how Eidolon's own rituals work.
  * <p>
  * Script hooks: {@code onStart(level, pos)} runs when the requirements are all met; {@code onTick(level, pos)} runs
@@ -46,7 +41,6 @@ public final class RitualBuilder {
     ResourceLocation symbol;
     Integer color;
     final List<Supplier<IRequirement>> requirements = new ArrayList<>();
-    final List<Supplier<IRequirement>> invariants = new ArrayList<>();
     RitualHook onStart;
     RitualTick onTick;
     RitualHook onComplete;
@@ -94,31 +88,9 @@ public final class RitualBuilder {
         return this;
     }
 
-    @Info("An item on a pedestal: item id or '#tag'; count is how many pedestals must hold it")
-    public RitualBuilder require(String itemOrTag, int count) {
-        for (int i = 0; i < Math.max(1, count); i++) requirements.add(itemRequirement(itemOrTag));
-        return this;
-    }
-
-    public RitualBuilder require(String itemOrTag) {
-        return require(itemOrTag, 1);
-    }
-
-    @Info("Health the performing player sacrifices")
+    @Info("Health the performing player sacrifices, on top of the recipe's healthRequirement (pedestal, focus and invariant items belong in the recipe only: Eidolon matches them exactly)")
     public RitualBuilder requireHealth(float health) {
         requirements.add(() -> new HealthRequirement(health));
-        return this;
-    }
-
-    @Info("An item that must be on the ritual focus: item id or '#tag'")
-    public RitualBuilder requireFocus(String itemOrTag) {
-        requirements.add(focusRequirement(itemOrTag));
-        return this;
-    }
-
-    @Info("An item that must stay present for the whole ritual")
-    public RitualBuilder invariant(String itemOrTag) {
-        invariants.add(itemRequirement(itemOrTag));
         return this;
     }
 
@@ -178,32 +150,6 @@ public final class RitualBuilder {
         return this;
     }
 
-    private static Supplier<IRequirement> itemRequirement(String itemOrTag) {
-        if (itemOrTag.startsWith("#")) {
-            var tag = TagKey.create(ForgeRegistries.ITEMS.getRegistryKey(), Ids.of(itemOrTag.substring(1), "item tag"));
-            return () -> new ItemRequirement(tag);
-        }
-        var rl = Ids.of(itemOrTag, "item");
-        return () -> {
-            var item = ForgeRegistries.ITEMS.getValue(rl);
-            if (item == null || !ForgeRegistries.ITEMS.containsKey(rl)) throw new IllegalStateException("unknown item '" + rl + "'");
-            return new ItemRequirement(item);
-        };
-    }
-
-    private static Supplier<IRequirement> focusRequirement(String itemOrTag) {
-        if (itemOrTag.startsWith("#")) {
-            TagKey<Item> tag = TagKey.create(ForgeRegistries.ITEMS.getRegistryKey(), Ids.of(itemOrTag.substring(1), "item tag"));
-            return () -> new FocusItemRequirement(tag);
-        }
-        var rl = Ids.of(itemOrTag, "item");
-        return () -> {
-            var item = ForgeRegistries.ITEMS.getValue(rl);
-            if (item == null || !ForgeRegistries.ITEMS.containsKey(rl)) throw new IllegalStateException("unknown item '" + rl + "'");
-            return new FocusItemRequirement(item);
-        };
-    }
-
     private void register(ResourceLocation id) {
         if (color == null) throw new IllegalStateException("ritual '" + id + "' has no .color(...)");
         boolean patronRite = !grants.isEmpty() || revoke;
@@ -221,7 +167,6 @@ public final class RitualBuilder {
         var rite = patronRite ? new PatronRite(List.copyOf(grants), revoke, revokeDeity, revokeReputation) : null;
         var ritual = new ScriptedRitual(symbolSprite(), color, onStart, onTick, onComplete, requires, rite);
         for (var r : requirements) ritual.addRequirement(r.get());
-        for (var r : invariants) ritual.addInvariant(r.get());
         RitualRegistry.register(id, ritual);
     }
 
@@ -275,6 +220,8 @@ public final class RitualBuilder {
         private final com.bluelotuscoding.eidolonunchained.api.condition.Condition requires;
         private final PatronRite rite;
         private static final java.util.Set<String> REFUSED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        /** The reagent this brazier burned, recorded as the recipe matched (BrazierTileEntityMixin), for the refusal refund. */
+        public net.minecraft.world.item.ItemStack reagent = net.minecraft.world.item.ItemStack.EMPTY;
 
         ScriptedRitual(ResourceLocation symbol, int color, RitualHook onStart, RitualTick onTick, RitualHook onComplete,
                        com.bluelotuscoding.eidolonunchained.api.condition.Condition requires, PatronRite rite) {
@@ -334,16 +281,11 @@ public final class RitualBuilder {
 
         /** The ritual's brazier recipe carries the ritual's id (EU's recipe schema), so its reagent is known. */
         private void refundReagent(Level level, BlockPos pos) {
-            level.getRecipeManager().byKey(getRegistryName()).ifPresent(r -> {
-                if (r instanceof elucent.eidolon.recipe.RitualRecipe rr && !rr.reagent.isEmpty()) {
-                    var items = rr.reagent.getItems();
-                    if (items.length > 0) {
-                        var drop = new net.minecraft.world.entity.item.ItemEntity(level, pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 0.5, items[0].copy());
-                        drop.setDefaultPickUpDelay();
-                        level.addFreshEntity(drop);
-                    }
-                }
-            });
+            if (reagent.isEmpty()) return;
+            var drop = new net.minecraft.world.entity.item.ItemEntity(level, pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 0.5, reagent.copy());
+            drop.setDefaultPickUpDelay();
+            level.addFreshEntity(drop);
+            reagent = net.minecraft.world.item.ItemStack.EMPTY;
         }
 
         @Override

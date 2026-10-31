@@ -72,11 +72,11 @@ public final class MobCasting {
         var p = CasterProfileResolver.resolve(mob);
         if (p != null) {
             mob.getCapability(ISoul.INSTANCE).ifPresent(soul -> {
-                if (soul.getMaxMagic() != p.maxMana) { soul.setMaxMagic(p.maxMana); if (before == null) soul.setMagic(p.maxMana); }
+                if (soul.getMaxMagic() != p.maxMana) { soul.setMaxMagic(p.maxMana); soul.setMagic(before == null ? p.maxMana : Math.min(soul.getMagic(), p.maxMana)); }   // a new caster starts full; a changed one keeps what it spent
             });
             if (!GOALS.containsKey(mob)) {
                 var goal = new MobChantGoal(mob);
-                mob.goalSelector.addGoal(2, goal);
+                mob.goalSelector.addGoal(1, goal);   // before melee goals (zombies attack at 2): a goal only takes flags from a later priority
                 GOALS.put(mob, goal);
                 EidolonUnchained.LOGGER.debug("{} became a caster ({} spell(s))", mob.getName().getString(), p.spells.size());
             }
@@ -86,7 +86,7 @@ public final class MobCasting {
             // rule C5: every mob has a mana pool (config mobDefaultMaxMana) so held weapons and armour can charge it
             float base = EUConfig.MOB_DEFAULT_MAX_MANA.get().floatValue();
             mob.getCapability(ISoul.INSTANCE).ifPresent(soul -> {
-                if (soul.getMaxMagic() != base) { soul.setMaxMagic(base); soul.setMagic(Math.min(soul.getMagic() > 0 && before == null ? soul.getMagic() : base, base)); }
+                if (soul.getMaxMagic() != base) { soul.setMaxMagic(base); soul.setMagic(before == null && soul.getMagic() <= 0 ? base : Math.min(soul.getMagic(), base)); }   // a drained caster stays drained
             });
         }
         return p;

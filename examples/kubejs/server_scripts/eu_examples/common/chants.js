@@ -25,8 +25,13 @@ EidolonUnchainedEvents.protectionTriggered(e => console.info(`[EU example] Deity
 // The generic scroll recipe is the global default; a weapon named here ONLY takes the chants scripted for it,
 // so a scroll of any other chant does nothing on that weapon.
 // - golden swords: only call_storm, 2 shard slots
-// - the bone blade (Myrkul's): only Myrkul's chants, one line per allowed chant; 3 shard slots each (myrkul/recipes.js)
-// - chest armour with Deity's Protection: grave_curse for 1 shard slot (myrkul/recipes.js)
+// - the bone blade (the Apostle's): only the Apostle's chants, one line per allowed chant; 3 shard slots each (apostle_of_myrkul/recipes.js)
+// - chest armour with Deity's Protection: grave_curse for 1 shard slot (apostle_of_myrkul/recipes.js)
 ServerEvents.recipes(event => {
     event.recipes.eidolonunchained.imbue('eu_examples:call_storm', 'minecraft:golden_sword', 2)
+})
+
+// hollow_whisper (startup common/chants.js) is .notImbuable(): its scroll imbues nothing
+ServerEvents.recipes(event => {
+    event.recipes.eidolon.chant('eu_examples:hollow_whisper', ['eidolon:blood', 'eidolon:death', 'eidolon:blood', 'eidolon:soul'])
 })

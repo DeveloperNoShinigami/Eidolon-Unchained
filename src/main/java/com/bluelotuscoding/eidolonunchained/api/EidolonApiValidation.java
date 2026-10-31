@@ -37,6 +37,20 @@ public final class EidolonApiValidation {
             {"elucent.eidolon.registries.Registry"},
             {"elucent.eidolon.common.block.EffigyBlock"},
             {"elucent.eidolon.network.AttemptCastPacket"},
+            {"elucent.eidolon.registries.RitualRegistry", "register"},
+            {"elucent.eidolon.api.ritual.Ritual", "setup", "start", "tick", "addRequirement", "cloneRitual"},
+            {"elucent.eidolon.common.tile.BrazierTileEntity", "setRitual", "complete", "getStack"},
+            {"elucent.eidolon.recipe.RitualRecipe", "getRitualWithRequirements", "isMatch"},
+            {"elucent.eidolon.registries.IncenseRegistry", "register", "getIncenseRitual"},
+            {"elucent.eidolon.api.ritual.IncenseRitual", "read"},
+            {"elucent.eidolon.registries.AltarEntries"},
+            {"elucent.eidolon.api.altar.AltarEntry"},
+            {"elucent.eidolon.recipe.CrucibleRecipe"},
+            {"elucent.eidolon.recipe.WorktableRecipe"},
+            {"elucent.eidolon.recipe.ForagingRecipe"},
+            {"elucent.eidolon.recipe.DyeRecipe"},
+            {"elucent.eidolon.api.research.ResearchTask", "isComplete", "onComplete"},   // its draw methods are client-only
+            {"elucent.eidolon.gui.ResearchTableContainer"},
     };
 
     private static String lastReport = "(not run)";

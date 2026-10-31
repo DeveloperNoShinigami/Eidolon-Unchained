@@ -90,7 +90,7 @@ public final class ImbueCasting {
             player.displayClientMessage(Component.translatable("eidolonunchained.imbue.unknown_chant", id.toString()), true);
             return false;
         }
-        if (PlayerChantState.of(player).isBusy()) return false;               // already chanting something
+        if (player instanceof net.minecraftforge.common.util.FakePlayer || PlayerChantState.of(player).isBusy()) return false;              // already chanting something
         if (!onImbueCast.test(player, weapon, id)) return false;
         boolean ok = PlayerChantState.of(player).castSpell(spell, ChantSync.sequenceOf(id));   // builds up, winds up, casts
         if (ok) ImbueNbt.setCooldown(weapon, now, EUConfig.IMBUE_CAST_COOLDOWN_TICKS.get());
@@ -164,7 +164,7 @@ public final class ImbueCasting {
         // creative players pay nothing; a mob without a mana pool (no caster profile) is carried by the deity
         boolean free = (wearer instanceof Player p && p.isCreative()) || (!(wearer instanceof Player) && (soul == null || soul.getMaxMagic() <= 0));
         if (!free && cost > 0 && (soul == null || soul.getMagic() < cost)) return skip(wearer, id, "not enough mana (" + (soul == null ? "no soul" : soul.getMagic() + "/" + cost) + ")");
-        if (wearer instanceof ServerPlayer sp && PlayerChantState.of(sp).isBusy()) return skip(wearer, id, "busy chanting");   // try the next hit
+        if (wearer instanceof ServerPlayer sp && !(sp instanceof net.minecraftforge.common.util.FakePlayer) && PlayerChantState.of(sp).isBusy()) return skip(wearer, id, "busy chanting");   // try the next hit
         if (!onProtection.test(wearer, attacker, piece, id, level)) return skip(wearer, id, "cancelled by a script");
         // every cast builds up: the signs one by one, the wind-up, then the targeted path at the attacker
         Runnable cast = () -> {
@@ -172,15 +172,29 @@ public final class ImbueCasting {
             if (!spell.castAt(wearer.level(), wearer, attacker)) spell.castByMob(wearer.level(), wearer.blockPosition(), wearer, attacker);
         };
         var signs = ChantSync.sequenceOf(id);
-        if (wearer instanceof ServerPlayer sp) {
+        if (wearer instanceof ServerPlayer sp && !(sp instanceof net.minecraftforge.common.util.FakePlayer)) {   // a fake player builds like a mob
             if (!PlayerChantState.of(sp).castSpell(spell, signs, cast)) return skip(wearer, id, "busy chanting");
-        } else {
-            build(wearer, signs, spell.getDelay(), cast);
+        } else if (!build(wearer, signs, spell.getDelay(), cast)) {
+            return skip(wearer, id, "busy chanting");
         }
-        if (!free && cost > 0) soul.setMagic(soul.getMagic() - cost);
+        if (!free && cost > 0) {
+            soul.setMagic(soul.getMagic() - cost);
+            com.bluelotuscoding.eidolonunchained.patron.Patrons.syncSoul(wearer);   // the wearer's mana bar
+        }
         var cools = EUConfig.PROTECTION_COOLDOWN_TICKS.get();
         ImbueNbt.setCooldown(piece, now, cools.isEmpty() ? 100 : cools.get(Math.min(level, cools.size()) - 1));   // on the stack: syncs with the slot
         return true;
+    }
+
+    /**
+     * Right-click on an imbued weapon casts (the client sends the cast, ImbueClient), so the server skips the weapon's own
+     * use too: a trident's or bow's charge, a hexblade's awakening. Sneak + right-click keeps the weapon's own use.
+     */
+    @SubscribeEvent
+    public static void onRightClickItem(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickItem event) {
+        if (event.getLevel().isClientSide() || event.getEntity().isShiftKeyDown() || !ImbueNbt.isImbued(event.getItemStack())) return;
+        event.setCanceled(true);
+        event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
     }
 
     private static boolean skip(LivingEntity wearer, ResourceLocation chant, String why) {
@@ -198,12 +212,13 @@ public final class ImbueCasting {
 
     private static final Map<LivingEntity, Build> BUILDS = new WeakHashMap<>();
 
-    /** Builds a chant over a non-player entity: signs every {@code chantBuildSignDelayTicks}, then the wind-up, then {@code action}. */
-    public static void build(LivingEntity entity, List<elucent.eidolon.api.spells.Sign> signs, int windup, Runnable action) {
-        if (BUILDS.containsKey(entity)) return;
+    /** Builds a chant over a non-player entity: signs every {@code chantBuildSignDelayTicks}, then the wind-up, then {@code action}. False if it is already building one. */
+    public static boolean build(LivingEntity entity, List<elucent.eidolon.api.spells.Sign> signs, int windup, Runnable action) {
+        if (BUILDS.containsKey(entity)) return false;
         var b = new Build(signs.stream().map(s -> s.getRegistryName().toString()).toList(), Math.max(0, windup), action);
         b.nextAt = entity.level().getGameTime();
         BUILDS.put(entity, b);
+        return true;
     }
 
     @SubscribeEvent

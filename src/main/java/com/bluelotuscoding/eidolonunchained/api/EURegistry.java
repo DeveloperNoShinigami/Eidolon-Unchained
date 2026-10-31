@@ -53,7 +53,7 @@ public final class EURegistry {
     /** Called by builders. Duplicate ids within a stage replace the earlier declaration and warn. */
     public static void declare(Stage stage, ResourceLocation id, String label, Consumer<ResourceLocation> register) {
         if (registered) {
-            throw new IllegalStateException("Eidolon Unchained: '" + id + "' was declared after registration. Declare in startup scripts only.");
+            throw new IllegalStateException("Eidolon Unchained: '" + id + "' was declared after registration: declare in startup scripts, and restart the game to apply new or changed declarations (a startup-script reload cannot register them).");
         }
         var previous = DECLARATIONS.get(stage).put(id, new Declaration(id, label, register));
         if (previous != null) {

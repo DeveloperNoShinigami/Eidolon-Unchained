@@ -34,7 +34,8 @@ public final class Discoveries {
     }
 
     public static Discovery create(ResourceLocation id) {
-        if (SCRIPTED.containsKey(id) || STARTUP.containsKey(id)) EidolonUnchained.LOGGER.warn("discovery '{}' declared twice; the last one wins", id);
+        if (STARTUP.containsKey(id)) EidolonUnchained.LOGGER.warn("discovery '{}' is already declared by a startup script; that one stays and this one is ignored", id);
+        else if (SCRIPTED.containsKey(id)) EidolonUnchained.LOGGER.warn("discovery '{}' declared twice; the last one wins", id);
         var d = new Discovery(id);
         SCRIPTED.put(id, d);
         return d;

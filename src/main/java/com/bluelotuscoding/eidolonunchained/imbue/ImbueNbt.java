@@ -62,7 +62,7 @@ public final class ImbueNbt {
 
     public static List<ResourceLocation> chants(ItemStack stack) {
         var grant = root(stack).getCompound("caster_grant");
-        var list = grant.getList("chants", Tag.TAG_STRING);
+        var list = grant.getList(grant.contains("chants") ? "chants" : "spells", Tag.TAG_STRING);   // "spells": items imbued before D40
         var out = new ArrayList<ResourceLocation>(list.size());
         for (int i = 0; i < list.size(); i++) {
             var rl = ResourceLocation.tryParse(list.getString(i));
@@ -155,7 +155,8 @@ public final class ImbueNbt {
     /** Ticks left on the stack's chant cooldown at game time {@code now} (fractional for render smoothing). */
     public static double cooldownRemaining(ItemStack stack, double now) {
         var cd = root(stack).getCompound("cooldown");
-        return cd.contains("until") ? Math.max(0, cd.getLong("until") - now) : 0;
+        // capped at the full length: a stack carried to a world with an earlier game time is not stuck for longer
+        return cd.contains("until") ? Math.min(cd.getInt("total"), Math.max(0, cd.getLong("until") - now)) : 0;
     }
 
     /** 1 just after the cooldown starts, 0 when it is over. */

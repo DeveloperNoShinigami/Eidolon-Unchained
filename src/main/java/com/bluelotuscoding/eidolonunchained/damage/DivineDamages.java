@@ -177,8 +177,8 @@ public final class DivineDamages {
     /** Checked at common setup with the other declarations: every divine damage needs a registered god. */
     public static void validate() {
         for (var d : DECLARED.values()) {
-            if (d.owner == null) EidolonUnchained.LOGGER.error("divine damage '{}' has no .deity(...): a divine damage always belongs to a god", d.id);
-            else if (elucent.eidolon.common.deity.Deities.find(d.owner) == null) EidolonUnchained.LOGGER.error("divine damage '{}': unknown deity '{}'", d.id, d.owner);
+            if (d.owner == null) throw new IllegalStateException("divine damage '" + d.id + "' has no .deity(...): a divine damage always belongs to a god");
+            if (elucent.eidolon.common.deity.Deities.find(d.owner) == null) throw new IllegalStateException("divine damage '" + d.id + "': unknown deity '" + d.owner + "'");
         }
     }
 

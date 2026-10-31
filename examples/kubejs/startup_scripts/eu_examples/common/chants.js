@@ -13,3 +13,9 @@ EidolonUnchained.chant('eu_examples:call_storm')
         const target = player.rayTrace(8).hit ? player.rayTrace(8).block.pos : pos
         level.spawnLightning(target.x, target.y, target.z, false)
     })
+
+// .notImbuable(): this chant can never be imbued into a weapon (the worktable and EidolonUnchained.imbued(stack).imbue refuse it).
+EidolonUnchained.chant('eu_examples:hollow_whisper')
+    .notImbuable()
+    .cost(5)
+    .cast((level, pos, player) => player.tell('A hollow whisper.'))

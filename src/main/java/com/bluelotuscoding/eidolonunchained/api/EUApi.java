@@ -73,6 +73,10 @@ public final class EUApi {
         return new IncenseBuilder(Ids.newId(id, "incense"));
     }
 
+    public static AvatarParticles avatarParticles(String entityType) {
+        return new AvatarParticles(Ids.of(entityType, "avatar particles entity type"));
+    }
+
     /** Ids of the rituals scripts declared (Eidolon keeps its own ritual map private). */
     public static List<String> rituals() {
         return EURegistry.declared(EURegistry.Stage.RITUALS).stream().map(ResourceLocation::toString).toList();

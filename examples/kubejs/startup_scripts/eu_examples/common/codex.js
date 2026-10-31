@@ -1,6 +1,6 @@
 // Phase 2 example: script-authored codex content shared by several gods (startup scripts, decision D31): the pantheon
-// chapter (Light and Dark). The Storm chapter is in codex_player_intro.js and its sign tile in codex_signs.js, Myrkul's
-// category and chapter in myrkul/codex.js, and the Dev Tutorial tab in codex_dev_tutorial.js.
+// chapter (Light and Dark). The Storm chapter is in codex_player_intro.js and its sign tile in codex_signs.js, the Apostle's
+// category and chapter in apostle_of_myrkul/codex.js, and the Dev Tutorial tab in codex_dev_tutorial.js.
 // The pantheon: Eidolon's own deities as EntityJS avatars, each on a bestiary spread (name and text facing the model).
 // Each steps out of its gate when the page is reached: arrivalScale shrinks it while the gate is up (the gate is larger
 // than the deity), then it eases back to full size for the idle; hideBehind (blocks behind the avatar, just past the back

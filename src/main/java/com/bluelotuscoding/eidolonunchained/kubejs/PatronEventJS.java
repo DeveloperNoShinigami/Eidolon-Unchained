@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * {@code EidolonUnchainedEvents.patronChanged} (server): a player pledged to a deity or a pledge was revoked (D47).
- * Extra id is the deity id, so {@code patronChanged('eu_examples:myrkul', e => …)} filters by deity.
+ * Extra id is the deity id, so {@code patronChanged('eu_examples:apostle_of_myrkul', e => …)} filters by deity.
  */
 public class PatronEventJS extends PlayerEventJS {
     private final Player player;
@@ -28,7 +28,7 @@ public class PatronEventJS extends PlayerEventJS {
         return player;
     }
 
-    @Info("The deity pledged to or revoked, e.g. 'eu_examples:myrkul'")
+    @Info("The deity pledged to or revoked, e.g. 'eu_examples:apostle_of_myrkul'")
     public String getDeity() {
         return deity.toString();
     }

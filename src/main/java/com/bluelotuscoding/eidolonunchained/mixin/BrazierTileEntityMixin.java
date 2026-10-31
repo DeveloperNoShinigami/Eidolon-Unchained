@@ -15,11 +15,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Phase 4 decision 3: Eidolon posts nothing when a brazier ritual ends, so this reads the ritual as {@code complete()}
  * begins (before Eidolon clears it) and hands it to {@link WorldEvents#ritualCompleted}. Eidolon's own names, so no
  * remapping. A scripted ritual that refused to start ({@code .requires} failed) is not reported as completed.
+ * {@code setRitual} runs while the burned reagent is still in the brazier, so a scripted ritual keeps a copy for its refund.
  */
 @Mixin(value = BrazierTileEntity.class, remap = false)
 public abstract class BrazierTileEntityMixin {
     @Shadow
     Ritual ritual;
+
+    @Inject(method = "setRitual", at = @At("HEAD"))
+    private void eidolonunchained$onSetRitual(Ritual next, CallbackInfo ci) {
+        if (next instanceof RitualBuilder.ScriptedRitual scripted) scripted.reagent = ((BrazierTileEntity) (Object) this).getStack().copy();
+    }
 
     @Inject(method = "complete", at = @At("HEAD"))
     private void eidolonunchained$onComplete(CallbackInfo ci) {

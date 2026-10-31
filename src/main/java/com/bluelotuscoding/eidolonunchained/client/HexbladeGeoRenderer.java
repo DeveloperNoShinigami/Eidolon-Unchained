@@ -51,7 +51,7 @@ import java.util.Map;
  * point in the world: close to the drawn blade, not exactly on it.
  */
 public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
-    private static final float R = 0x6f / 255f, G = 0xf5 / 255f, B = 0xd8 / 255f;          // Myrkul teal #6ff5d8
+    private static final float R = 0x6f / 255f, G = 0xf5 / 255f, B = 0xd8 / 255f;          // Apostle of Myrkul teal #6ff5d8
     private static final float R2 = 0.10f, G2 = 0.45f, B2 = 0.40f;
     private static final List<ParticleKeyframeData> PENDING = new ArrayList<>();
 

@@ -3,7 +3,7 @@
 
 EidolonUnchainedEvents.serverReady(event => {
     console.info(`[EU example] deities: ${EidolonUnchained.deities()} | signs: ${EidolonUnchained.signs().length} | researches: ${EidolonUnchained.researches().length}`)
-    console.info(`[EU example] Myrkul stages: ${EidolonUnchained.stages('eu_examples:myrkul')} model: ${EidolonUnchained.deityModel('eu_examples:myrkul')}`)
+    console.info(`[EU example] The Apostle of Myrkul stages: ${EidolonUnchained.stages('eu_examples:apostle_of_myrkul')} model: ${EidolonUnchained.deityModel('eu_examples:apostle_of_myrkul')}`)
     console.info(`[EU example] Light stages now: ${EidolonUnchained.stages('eidolon:light')}`)
 })
 
@@ -15,11 +15,11 @@ PlayerEvents.loggedIn(event => {
     if (p.data.eidolon.soul().maxMana < 100) { p.data.eidolon.soul().setMaxMana(100); p.data.eidolon.soul().setMana(100) }
     // Phase 3 active chanting: slot keys default to G/H/J/K: 1 = soul, 2 = storm, so G, H, G casts call_storm on its own
     p.data.eidolon.chant.assign(0, 'eidolon:soul'); p.data.eidolon.chant.assign(1, 'eu_examples:storm')
-    console.info(`[EU example] ${p.username}: knows storm sign? ${p.data.eidolon.knowsSign('eu_examples:storm')}; mana ${p.data.eidolon.soul().mana}/${p.data.eidolon.soul().maxMana}; Myrkul rep ${p.data.eidolon.reputation('eu_examples:myrkul')} stage ${p.data.eidolon.stage('eu_examples:myrkul')}`)
+    console.info(`[EU example] ${p.username}: knows storm sign? ${p.data.eidolon.knowsSign('eu_examples:storm')}; mana ${p.data.eidolon.soul().mana}/${p.data.eidolon.soul().maxMana}; the Apostle of Myrkul rep ${p.data.eidolon.reputation('eu_examples:apostle_of_myrkul')} stage ${p.data.eidolon.stage('eu_examples:apostle_of_myrkul')}`)
 })
 
 EidolonUnchainedEvents.reputationChanged(e => console.info(`[EU example] rep ${e.deity}: ${e.oldRep} -> ${e.newRep} (${e.player.username})`))
-EidolonUnchainedEvents.stageUnlocked('eu_examples:myrkul', e => console.info(`[EU example] Myrkul stage unlocked: ${e.stage} major=${e.major}`))
+EidolonUnchainedEvents.stageUnlocked('eu_examples:apostle_of_myrkul', e => console.info(`[EU example] The Apostle of Myrkul stage unlocked: ${e.stage} major=${e.major}`))
 
 EidolonUnchainedEvents.chantSign(e => console.info(`[EU example] ${e.player.username} pressed ${e.sign} -> ${e.signs}`))
 EidolonUnchainedEvents.chantMatched(e => console.info(`[EU example] ${e.player.username} matched ${e.signs} = ${e.chant}`))

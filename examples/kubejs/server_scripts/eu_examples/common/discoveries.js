@@ -18,10 +18,10 @@ EidolonUnchainedEvents.discoveries(event => {
         .grantSign('eu_examples:storm')
         .message('eu_examples.discovery.deep_dark')
 
-    // Every Storm Rite you finish pleases Myrkul a little.
+    // Every Storm Rite you finish pleases the Apostle of Myrkul a little.
     event.discover('eu_examples:storm_rite_favor')
         .on('ritual', 'eu_examples:storm_rite')
-        .reputation('eu_examples:myrkul', 5)
+        .reputation('eu_examples:apostle_of_myrkul', 5)
         .message('eu_examples.discovery.storm_rite')
         .repeatable()
 })

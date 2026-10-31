@@ -28,7 +28,7 @@ import java.util.UUID;
  * ({@link CallingPacket}); the player answers in chat (the message is kept private); yes pledges on the spot, no or
  * silence until the wait runs out declines, and the god won't call again for its cooldown (or never). A player bound to
  * another major god is told so once per rival god, then left alone.
- * Per player: {@code eidolonunchained.callings {called:[...], next:{god: game time, -1 = never}, bound_told:{god: rival}}}.
+ * Per player: {@code eidolonunchained.callings {called:[...], next:{god: game time, -1 = never}, silent:{god: true when the wait ran out, false after a no}, bound_told:{god: rival}}}.
  */
 @Mod.EventBusSubscriber(modid = EidolonUnchained.MOD_ID)
 public final class Callings {
@@ -69,6 +69,33 @@ public final class Callings {
         return false;
     }
 
+    /** The gods that have called this player (for {@code /eu patron get}). */
+    public static List<ResourceLocation> called(Player player) {
+        var list = data(player).getList("called", net.minecraft.nbt.Tag.TAG_STRING);
+        var out = new java.util.ArrayList<ResourceLocation>();
+        for (int i = 0; i < list.size(); i++) {
+            var rl = ResourceLocation.tryParse(list.getString(i));
+            if (rl != null) out.add(rl);
+        }
+        return out;
+    }
+
+    /** Each god's earliest next call after a no or silence: game time, -1 = never (for {@code /eu patron get}). */
+    public static Map<ResourceLocation, Long> cooldowns(Player player) {
+        var next = data(player).getCompound("next");
+        var out = new HashMap<ResourceLocation, Long>();
+        for (var key : next.getAllKeys()) {
+            var rl = ResourceLocation.tryParse(key);
+            if (rl != null) out.put(rl, next.getLong(key));
+        }
+        return out;
+    }
+
+    /** True when the player let this god's last calling run out in silence, false when they said no (for {@code /eu patron get}). */
+    public static boolean wasSilent(Player player, ResourceLocation god) {
+        return data(player).getCompound("silent").getBoolean(god.toString());
+    }
+
     /** The god reaches out, unless the player already follows it, is mid-conversation, or the god's cooldown runs. */
     public static void offer(ServerPlayer player, ResourceLocation god) {
         if (Deities.find(god) == null) { skip(player, god, "unknown god"); return; }
@@ -82,7 +109,6 @@ public final class Callings {
             return;
         }
         var s = settings(god);
-        markCalled(player, god);
         var major = Patrons.majorPatron(player);
         if (Patrons.isRequired(god) && major != null && !major.equals(god)) {
             // it can't have them while another major god does: it says so once per rival, then keeps silent
@@ -96,6 +122,7 @@ public final class Callings {
             save(player, d);
             return;
         }
+        markCalled(player, god);                                      // only a question actually asked counts as a calling
         ACTIVE.put(player.getUUID(), new Active(god, now + TYPING_GRACE_TICKS + s.waitTicks));
         speak(player, god, true, line(s.greeting, player), line(s.question, player));
     }
@@ -116,7 +143,7 @@ public final class Callings {
             speak(player, active.god, false, line(s.accept, player));
         } else if (matches(answer, s.no)) {
             ACTIVE.remove(player.getUUID());
-            cooldown(player, active.god, s);
+            cooldown(player, active.god, s, false);
             speak(player, active.god, false, line(s.decline, player));
         } else {
             player.displayClientMessage(Component.translatable("eidolonunchained.calling.unclear"), false);
@@ -134,7 +161,7 @@ public final class Callings {
             var player = event.getServer().getPlayerList().getPlayer(e.getKey());
             if (player == null) continue;
             var s = settings(e.getValue().god);
-            cooldown(player, e.getValue().god, s);
+            cooldown(player, e.getValue().god, s, true);
             speak(player, e.getValue().god, false, line(s.silence, player));
         }
     }
@@ -146,8 +173,9 @@ public final class Callings {
 
     /** Forgets every calling for the player: who called, cooldowns, a pending answer ({@code /eu discoveries reset}). */
     public static void forget(ServerPlayer player) {
-        ACTIVE.remove(player.getUUID());
+        var active = ACTIVE.remove(player.getUUID());
         save(player, new CompoundTag());
+        if (active != null) speak(player, active.god, false);          // no lines: clears the "(answer in chat)" hint
     }
 
     // ---- internals ----
@@ -183,11 +211,14 @@ public final class Callings {
         return false;
     }
 
-    private static void cooldown(ServerPlayer player, ResourceLocation god, Settings s) {
+    private static void cooldown(ServerPlayer player, ResourceLocation god, Settings s, boolean silent) {
         var data = data(player);
         var next = data.getCompound("next");
         next.putLong(god.toString(), s.callAgainTicks < 0 ? -1 : player.level().getGameTime() + s.callAgainTicks);
         data.put("next", next);
+        var answers = data.getCompound("silent");
+        answers.putBoolean(god.toString(), silent);
+        data.put("silent", answers);
         save(player, data);
     }
 

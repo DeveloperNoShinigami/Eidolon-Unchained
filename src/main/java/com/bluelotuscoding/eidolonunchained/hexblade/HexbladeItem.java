@@ -154,14 +154,21 @@ public class HexbladeItem extends SwordItem implements GeoItem {
         return state(stack).getDouble("speed");
     }
 
-    /** The divine damage an awakened hit becomes as a whole (D56), or null: dormant, or no {@code .divineDamage}. */
+    /** The blade's divine damage: {@code .divineDamage} if set, else the first its god owns; null when the god owns none. */
+    public @org.jetbrains.annotations.Nullable ResourceLocation divineDamage() {
+        if (s.divineDamage != null) return s.divineDamage;
+        for (var d : com.bluelotuscoding.eidolonunchained.damage.DivineDamages.all()) if (s.deity.equals(d.owner)) return d.id;
+        return null;
+    }
+
+    /** The divine damage an awakened hit becomes as a whole (D56), or null: dormant, or the god owns no divine damage. */
     public @org.jetbrains.annotations.Nullable ResourceLocation awakenedDivineDamage(ItemStack stack) {
-        return isAwakened(stack) ? s.divineDamage : null;
+        return isAwakened(stack) ? divineDamage() : null;
     }
 
     /** What awakening adds to the weapon's attack damage; a divine blade's elemental power is part of its (wholly divine) hit. */
     public double awakenedBonus(ItemStack stack) {
-        return awakenedDamage(stack) + (s.divineDamage != null ? elementalPower(stack) : 0);
+        return awakenedDamage(stack) + (divineDamage() != null ? elementalPower(stack) : 0);
     }
 
     public static float elementalPower(ItemStack stack) {
@@ -222,6 +229,10 @@ public class HexbladeItem extends SwordItem implements GeoItem {
         if (s.geoModel != null && level instanceof ServerLevel sl) GeoItem.getOrAssignId(stack, sl);   // each blade animates on its own
         if (level.isClientSide() || !(entity instanceof Player player)) return;
         boolean awakened = isAwakened(stack);
+        if (awakened && !com.bluelotuscoding.eidolonunchained.patron.Patrons.isFollower(player, s.deity)) {   // D47.7: patron revoked, the blade sleeps
+            setAwakened(stack, player, false);
+            awakened = false;
+        }
         if (s.whileHeld != null && (selected || player.getOffhandItem() == stack)) {
             try {
                 s.whileHeld.on(player, stack, awakened);
@@ -282,10 +293,8 @@ public class HexbladeItem extends SwordItem implements GeoItem {
         if (s.deity != null) tooltip.add(Component.translatable("eidolonunchained.hexblade.bound", prettify(s.deity)).withStyle(ChatFormatting.GOLD));
         boolean awakened = isAwakened(stack);
         tooltip.add(Component.translatable(awakened ? "eidolonunchained.hexblade.awakened" : "eidolonunchained.hexblade.dormant").withStyle(awakened ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY));
-        var divine = com.bluelotuscoding.eidolonunchained.damage.DivineDamages.get(s.divineDamage);
         if (Screen.hasShiftDown()) {
             tooltip.add(Component.translatable("eidolonunchained.hexblade.awakened_damage", String.format("%.1f", awakenedBonus(stack))).withStyle(ChatFormatting.BLUE));
-            if (s.elementalRatio > 0 && divine == null) tooltip.add(Component.translatable("eidolonunchained.hexblade.elemental", String.format("%.1f", elementalPower(stack))).withStyle(ChatFormatting.BLUE));
             tooltip.add(Component.translatable("eidolonunchained.hexblade.energy", energyLeft(stack), getMaxDamage(stack)).withStyle(ChatFormatting.BLUE));
             for (var line : s.awakenedTooltip) tooltip.add(line.copy().withStyle(ChatFormatting.BLUE));
         } else {

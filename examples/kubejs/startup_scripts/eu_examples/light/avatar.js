@@ -1,11 +1,11 @@
 // Phase 3 showcase: the Light's avatar as an EntityJS GeckoLib entity (user, 2026-09-30: "since we have EntityJS we can use
 // it instead of our own entity model builder, at least for now"). The deity avatar comes from the studio's Blockbench file
 // (geo/animation converted by knowledge/deity-models/tools/bb2gecko.py).
-// Assets live in kubejs/assets/eu_examples/{geo,animations,textures/entity}. The other avatars: myrkul/avatar.js, dark/avatar.js.
+// Assets live in kubejs/assets/eu_examples/{geo,animations,textures/entity}. The other avatars: apostle_of_myrkul/avatar.js, dark/avatar.js.
 
 StartupEvents.registry('entity_type', event => {
     // ---- deity avatar: idle loop, plus triggerable clips (manifest, speak, bless, depart, glide) ----
-    // Sizes (user, 2026-09-30): the gods stand twice a player (3.6 blocks), Myrkul ten times (18 blocks). The `modelSize`
+    // Sizes (user, 2026-09-30): the gods stand twice a player (3.6 blocks), the Apostle of Myrkul ten times (18 blocks). The `modelSize`
     // value is GeckoLib's render scale; the vanilla entity scale does not reach GeckoLib's renderer. `sized` is the hitbox
     // (width, height).
     // figure height at scale 1 (gate excluded): Light 6.4 blocks
@@ -24,3 +24,10 @@ StartupEvents.registry('entity_type', event => {
     // The other clips (manifest, speak, bless, depart, glide) are in the animation file but not wired yet: EntityJS's
     // triggerable controllers played them at once, stacking onto the idle (2026-09-30). A trigger path comes with Phase 6.
 })
+
+// The whole halo glows (user, 2026-10-08): dense short-lived wisps trace the main ring (radius 22 px) and the
+// spinning inner ring (11.2 px), with a softer glow on the sigil. They follow the animated halo.
+EidolonUnchained.avatarParticles('eu_examples:light_avatar')
+    .emit('halo_ring', { particle: 'wisp', color: [255, 250, 220], color2: [255, 230, 117], rate: 4, ring: 22, scale: 0.12, life: 12, alpha: 0.8, spread: 0.01, velocity: [0, 0, 0], drift: 0.002 })
+    .emit('halo_inner', { particle: 'wisp', color: [255, 250, 220], color2: [255, 230, 117], rate: 2, ring: 11.2, scale: 0.1, life: 10, alpha: 0.75, spread: 0.01, velocity: [0, 0, 0], drift: 0.002 })
+    .emit('halo_sigil', { particle: 'wisp', color: [255, 250, 220], color2: [255, 230, 117], rate: 0.6, scale: 0.2, life: 16, alpha: 0.6, spread: 0.08, velocity: [0, 0.004, 0] })

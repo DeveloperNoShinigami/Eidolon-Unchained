@@ -20,7 +20,7 @@ import java.util.WeakHashMap;
  * versioned NBT (rule C6):
  * <pre>
  * entity: eidolonunchained:{v:1, caster:{profile:"ns:id", spells:["…"], deity:"ns:id", max_mana:60f, cast_interval:40, sign_delay:6, min_range:2d, max_range:18d, line_of_sight:1b, target:"nearest_player"}}
- * item:   eidolonunchained:{v:1, caster_grant:{profile:"ns:id", spells:["…"], deity:"ns:id", mana_add:0f, max_mana_add:20f}}
+ * item:   eidolonunchained:{v:1, caster_grant:{profile:"ns:id", spells:["…"], deity:"ns:id", max_mana_add:20f}}
  * </pre>
  * A mob with no sources resolves to null (a plain mob). Results are cached per mob and re-resolved by {@link MobCasting}
  * on join, equipment change and script request.
@@ -62,6 +62,7 @@ public final class CasterProfileResolver {
 
         // entity overrides
         applyList(entityTag, "chants", effective.spells);
+        applyList(entityTag, "spells", effective.spells);       // the pre-D40 key
         if (entityTag.contains("deity")) effective.deity = ResourceLocation.tryParse(entityTag.getString("deity"));
         if (entityTag.contains("max_mana")) effective.maxMana = entityTag.getFloat("max_mana");
         if (entityTag.contains("regen")) effective.regenPerSecond = entityTag.getFloat("regen");
@@ -77,6 +78,7 @@ public final class CasterProfileResolver {
         // equipment grants: add spells, deity if none, mana
         for (var g : grants) {
             applyList(g, "chants", effective.spells);
+            applyList(g, "spells", effective.spells);
             if (effective.deity == null && g.contains("deity")) effective.deity = ResourceLocation.tryParse(g.getString("deity"));
             if (g.contains("max_mana_add")) effective.maxMana += g.getFloat("max_mana_add");
         }

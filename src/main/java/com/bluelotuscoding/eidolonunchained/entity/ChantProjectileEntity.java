@@ -43,6 +43,7 @@ public class ChantProjectileEntity extends ThrowableProjectile {
     private @Nullable Hit onExpire;
     private @Nullable String chantId;
     private boolean pierce = false;
+    private final java.util.Set<java.util.UUID> pierced = new java.util.HashSet<>();   // a piercing projectile hits each entity once
 
     public ChantProjectileEntity(EntityType<? extends ThrowableProjectile> type, Level level) {
         super(type, level);
@@ -110,14 +111,15 @@ public class ChantProjectileEntity extends ThrowableProjectile {
 
     @Override
     protected boolean canHitEntity(Entity target) {
-        return super.canHitEntity(target) && target instanceof LivingEntity;
+        return super.canHitEntity(target) && target instanceof LivingEntity && !pierced.contains(target.getUUID());
     }
 
     @Override
     protected void onHitEntity(EntityHitResult result) {
         if (level().isClientSide) return;
         fire(onHit, result.getEntity() instanceof LivingEntity le ? le : null, result.getLocation());
-        if (!pierce) discard();
+        if (pierce) pierced.add(result.getEntity().getUUID());
+        else discard();
     }
 
     @Override

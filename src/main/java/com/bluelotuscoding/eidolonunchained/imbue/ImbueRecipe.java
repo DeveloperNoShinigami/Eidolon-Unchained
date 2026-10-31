@@ -108,7 +108,7 @@ public class ImbueRecipe extends WorktableRecipe {
 
     @Override
     public @NotNull ItemStack getResultItem(@NotNull RegistryAccess registryAccess) {
-        return last.isEmpty() ? display() : last;
+        return last.isEmpty() ? display() : last.copy();
     }
 
     /** What recipe viewers show: a sample weapon with the chant, or nothing for the generic recipe. */
@@ -252,7 +252,10 @@ public class ImbueRecipe extends WorktableRecipe {
         public @NotNull ImbueRecipe fromJson(@NotNull ResourceLocation id, @NotNull JsonObject json) {
             var chantStr = GsonHelper.getAsString(json, "chant", "");
             ResourceLocation chant = chantStr.isEmpty() ? null : new ResourceLocation(chantStr);
-            Ingredient weapon = json.has("weapon") ? Ingredient.fromJson(json.get("weapon")) : null;
+            // KubeJS writes a left-out weapon as an empty ingredient ([] or air): that is the chant-only form, any weapon
+            var w = json.get("weapon");
+            Ingredient weapon = w == null || w.isJsonNull() || (w.isJsonArray() && w.getAsJsonArray().isEmpty()) ? null : Ingredient.fromJson(w);
+            if (weapon != null && weapon.isEmpty()) weapon = null;
             int shards = GsonHelper.getAsInt(json, "shards", -1);
             return (ImbueRecipe) WorktableRegistry.register(new ImbueRecipe(id, mode, chant, weapon, shards));
         }

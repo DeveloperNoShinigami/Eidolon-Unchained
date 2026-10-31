@@ -92,6 +92,12 @@ public final class ChantClient {
         }
 
         @SubscribeEvent
+        public static void onLoggingOut(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+            RINGS.clear();
+            WINDING.clear();
+        }
+
+        @SubscribeEvent
         public static void onClientTick(TickEvent.ClientTickEvent event) {
             if (event.phase != TickEvent.Phase.END || Minecraft.getInstance().player == null || Minecraft.getInstance().screen != null) return;
             for (int i = 0; i < SLOT_KEYS.length; i++) {

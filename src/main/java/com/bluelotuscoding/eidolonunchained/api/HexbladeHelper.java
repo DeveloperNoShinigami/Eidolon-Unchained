@@ -26,10 +26,26 @@ public final class HexbladeHelper {
         return ModList.get().isLoaded("hexblades");
     }
 
+    private static Class<?> hexbladeClass;
+    private static boolean hexbladeClassLooked;
+
+    /** Hexblades is a runtime-only dependency, so its {@code IHexblade} interface is found by name once. */
+    private static @Nullable Class<?> hexbladeClass() {
+        if (!hexbladeClassLooked) {
+            hexbladeClassLooked = true;
+            try {
+                hexbladeClass = Class.forName("alexthw.hexblades.common.items.IHexblade");
+            } catch (ClassNotFoundException e) {
+                hexbladeClass = null;
+            }
+        }
+        return hexbladeClass;
+    }
+
     private boolean isMod() {
         if (stack.isEmpty() || !hexbladesLoaded()) return false;
-        var key = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        return key != null && key.getNamespace().equals("hexblades") && stack.hasTag() && stack.getTag().contains("hexSwordDamage");
+        var c = hexbladeClass();
+        return c != null && c.isInstance(stack.getItem());
     }
 
     @Info("A scripted hexblade or a Hexblades Renewed blade")
@@ -43,17 +59,17 @@ public final class HexbladeHelper {
 
     public boolean isAwakened() {
         if (stack.getItem() instanceof HexbladeItem) return HexbladeItem.isAwakened(stack);
-        return isMod() && stack.getTag().getBoolean("awakened");
+        return isMod() && stack.hasTag() && stack.getTag().getBoolean("awakened");
     }
 
     public double elementalPower() {
         if (stack.getItem() instanceof HexbladeItem) return HexbladeItem.elementalPower(stack);
-        return isMod() ? stack.getTag().getFloat("hexElementalDamage") : 0;
+        return isMod() && stack.hasTag() ? stack.getTag().getFloat("hexElementalDamage") : 0;
     }
 
     public double awakenedDamage() {
         if (stack.getItem() instanceof HexbladeItem) return HexbladeItem.awakenedDamage(stack);
-        return isMod() ? stack.getTag().getDouble("hexSwordDamage") : 0;
+        return isMod() && stack.hasTag() ? stack.getTag().getDouble("hexSwordDamage") : 0;
     }
 
     @Info("The bound deity id (Hexblades Renewed blades: 'hexblades:blade'), or null")

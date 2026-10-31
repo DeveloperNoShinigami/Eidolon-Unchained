@@ -288,6 +288,18 @@ public final class CodexApi {
             return this;
         }
 
+        @Info("Place this tab right before another scripted tab")
+        public CategoryBuilder before(String categoryId) {
+            decl.before = Ids.of(categoryId, "codex category");
+            return this;
+        }
+
+        @Info("Place this tab right after another scripted tab")
+        public CategoryBuilder after(String categoryId) {
+            decl.after = Ids.of(categoryId, "codex category");
+            return this;
+        }
+
         @Info("A scripted chapter listed in this category's index (its .category(...) is then optional)")
         public CategoryBuilder entry(String chapterId) {
             decl.entries.add(Ids.of(chapterId, "codex chapter"));

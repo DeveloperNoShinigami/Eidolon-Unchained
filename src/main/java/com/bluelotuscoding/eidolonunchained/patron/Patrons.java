@@ -3,10 +3,13 @@ package com.bluelotuscoding.eidolonunchained.patron;
 import com.bluelotuscoding.eidolonunchained.EUConfig;
 import com.bluelotuscoding.eidolonunchained.EidolonUnchained;
 import elucent.eidolon.api.deity.Deity;
+import elucent.eidolon.api.altar.AltarInfo;
 import elucent.eidolon.api.deity.ReputationEvent;
+import elucent.eidolon.api.spells.SpellCastEvent;
 import elucent.eidolon.capability.IReputation;
 import elucent.eidolon.capability.ISoul;
 import elucent.eidolon.common.deity.Deities;
+import elucent.eidolon.common.spell.PrayerSpell;
 import elucent.eidolon.network.Networking;
 import elucent.eidolon.network.SoulUpdatePacket;
 import net.minecraft.nbt.CompoundTag;
@@ -280,10 +283,10 @@ public final class Patrons {
         if (rep == null) return;
         var uuid = player.getUUID();
         double prev = rep.getReputation(uuid, deity);
-        if (rep.hasLock(uuid, deity, LOCK_KEY)) {
+        boolean ours = rep.hasLock(uuid, deity, LOCK_KEY);
+        if (ours) {
             rep.unlock(uuid, deity, LOCK_KEY);
             rep.setReputation(uuid, deity, value);
-            rep.lock(uuid, deity, LOCK_KEY);
         } else if (!rep.isLocked(uuid, deity) || value < 0) {
             rep.setReputation(uuid, deity, value);
         } else if (value <= prev) {
@@ -292,7 +295,9 @@ public final class Patrons {
             EidolonUnchained.LOGGER.warn("cannot raise {}'s reputation with '{}' to {}: another mod's lock holds it at {}",
                     player.getName().getString(), deity, value, prev);
         }
+        // Eidolon's stage clamps (tryProgress) run here, so EU's lock goes back only afterwards
         if (rep.getReputation(uuid, deity) != prev) rep.considerChange(player, deity, prev);
+        if (ours) rep.lock(uuid, deity, LOCK_KEY);
     }
 
     // ---- mana per tier ----
@@ -316,7 +321,7 @@ public final class Patrons {
     }
 
     /** A stage is held when the reputation has reached it and its requirements are met. */
-    private static boolean holds(Player player, Deity.Stage stage, double rep) {
+    public static boolean holds(Player player, Deity.Stage stage, double rep) {
         if (rep < stage.rep()) return false;
         for (var req : stage.reqs()) {
             try {
@@ -343,9 +348,10 @@ public final class Patrons {
         float current = soul.getMaxMagic();
         float eidolonMax = current;
         float oldFloor = 0;
-        if (root.contains("applied_max") && Math.abs(root.getFloat("applied_max") - current) < 1e-3f) {
-            eidolonMax = root.getFloat("eidolon_max");
+        if (root.contains("applied_max")) {
+            // the floor was already paid for even when the max was changed from outside (no free refill, e.g. /eu mana max)
             oldFloor = root.getFloat("mana_floor");
+            if (Math.abs(root.getFloat("applied_max") - current) < 1e-3f) eidolonMax = root.getFloat("eidolon_max");
         }
         float floor = manaFloor(player);
         float newMax = Math.max(eidolonMax, floor);
@@ -358,6 +364,39 @@ public final class Patrons {
         soul.setMaxMagic(newMax);                        // clamps current mana when the max drops
         if (fill > 0) soul.setMagic(soul.getMagic() + fill);
         syncSoul(player);
+    }
+
+    /**
+     * Eidolon's prayer sets max mana to max(current max, 20 + reputation * (1 + capacity / 2)); under the floor the
+     * current max is the floor and the raise would vanish with it, so the formula is recorded as Eidolon's own max.
+     */
+    @SubscribeEvent
+    public static void onPrayer(SpellCastEvent.Post event) {
+        if (!(event.spell instanceof PrayerSpell prayer) || !(event.player instanceof ServerPlayer sp) || event.world.isClientSide()) return;
+        var soul = sp.getCapability(ISoul.INSTANCE).resolve().orElse(null);
+        var rep = reputation(sp);
+        var deity = prayerDeity(prayer);
+        var root = data(sp);
+        // only while the max is still the one EU left; otherwise the prayer itself raised it and refreshMana adopts that
+        if (soul == null || rep == null || deity == null || !root.contains("applied_max")
+                || Math.abs(root.getFloat("applied_max") - soul.getMaxMagic()) >= 1e-3f) return;
+        double capacity = AltarInfo.getAltarInfo(event.world, event.pos).getCapacity();
+        float formula = (float) (20 + rep.getReputation(sp, deity.getId()) * (1 + capacity / 2));
+        root.putFloat("eidolon_max", Math.max(root.getFloat("eidolon_max"), formula));
+        save(sp, root);
+        refreshMana(sp);
+    }
+
+    @Nullable
+    private static Deity prayerDeity(PrayerSpell prayer) {
+        try {
+            var f = PrayerSpell.class.getDeclaredField("deity");   // package-private in Eidolon, no getter
+            f.setAccessible(true);
+            return (Deity) f.get(prayer);
+        } catch (ReflectiveOperationException e) {
+            EidolonUnchained.LOGGER.error("cannot read a prayer spell's deity: {}", e.toString());
+            return null;
+        }
     }
 
     /** Sends the entity's soul to the clients that see it, as Eidolon does (the player too, for their own bar). */

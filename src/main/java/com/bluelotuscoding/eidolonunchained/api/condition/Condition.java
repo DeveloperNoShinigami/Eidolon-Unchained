@@ -12,9 +12,9 @@ import java.util.function.Predicate;
  * the entity, item and player forms narrow themselves with chained calls. Every condition carries a readable
  * description (for logs, the codex and later the AI layer) and a predicate over an {@link EventContext}.
  */
-public class Condition {
-    protected final List<Predicate<EventContext>> parts = new ArrayList<>();
-    protected final StringBuilder description;
+public class Condition implements Cloneable {
+    protected List<Predicate<EventContext>> parts = new ArrayList<>();
+    protected StringBuilder description;
 
     protected Condition(String description) {
         this.description = new StringBuilder(description);
@@ -25,12 +25,19 @@ public class Condition {
         parts.add(test);
     }
 
-    /** Adds a narrowing test (chained forms). */
+    /** A narrowed copy (chained forms); the condition it is called on stays as it was, so it can be reused. */
     protected <T extends Condition> T narrow(String what, Predicate<EventContext> test) {
-        parts.add(test);
-        description.append(' ').append(what);
-        @SuppressWarnings("unchecked") T self = (T) this;
-        return self;
+        Condition copy;
+        try {
+            copy = (Condition) clone();
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);
+        }
+        copy.parts = new ArrayList<>(parts);
+        copy.parts.add(test);
+        copy.description = new StringBuilder(description).append(' ').append(what);
+        @SuppressWarnings("unchecked") T narrowed = (T) copy;
+        return narrowed;
     }
 
     @Info("Does it hold for this player, entity, item or event context?")

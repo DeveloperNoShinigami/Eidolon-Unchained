@@ -76,6 +76,8 @@ public final class MobChantGoal extends Goal {
         if (spell == null) return false;
         current = spell;
         target = t;
+        // the selector locks a goal's flags right after canUse and before start, so they are set here, per profile
+        setFlags(p.suppressMeleeWhileCasting ? EnumSet.of(Flag.LOOK, Flag.MOVE) : EnumSet.of(Flag.LOOK));
         return true;
     }
 
@@ -88,7 +90,6 @@ public final class MobChantGoal extends Goal {
     @Override
     public void start() {
         var p = profile();
-        if (p != null && p.suppressMeleeWhileCasting) setFlags(EnumSet.of(Flag.LOOK, Flag.MOVE)); else setFlags(EnumSet.of(Flag.LOOK));
         built.clear();
         sequence = current == null ? List.of() : ChantSync.sequenceOf(current.getRegistryName());
         timer = 0;
@@ -106,7 +107,7 @@ public final class MobChantGoal extends Goal {
             if (timer-- > 0) return;
             var sign = sequence.get(built.size());
             built.add(sign);
-            timer = p.signDelay;
+            timer = p.signDelay - 1;                    // the next sign comes signDelay ticks later
             syncRing();
             if (mob.level() instanceof ServerLevel sl) {
                 sl.playSound(null, mob.blockPosition(), EidolonSounds.CHANT_WORD.get(), SoundSource.HOSTILE, 0.7f, mob.getRandom().nextFloat() * 0.375f + 0.625f);
@@ -124,7 +125,11 @@ public final class MobChantGoal extends Goal {
         int cost = current.getCost();
         if (soul != null && soul.getMagic() < cost) { finish("no_mana"); return; }
         if (!current.canMobCast(mob.level(), mob.blockPosition(), mob, target)) { finish("refused"); return; }
-        if (!onCast.on(mob, current, target, null, List.copyOf(built), "")) { finish("cancelled"); return; }
+        if (!onCast.on(mob, current, target, null, List.copyOf(built), "")) {
+            nextCastAt = mob.level().getGameTime() + p.castInterval;   // waits like after a cast, not chanting again next tick
+            finish("cancelled");
+            return;
+        }
         current.castByMob(mob.level(), mob.blockPosition(), mob, target);
         if (soul != null) soul.takeMagic(cost);
         long now = mob.level().getGameTime();
@@ -136,23 +141,28 @@ public final class MobChantGoal extends Goal {
 
     @Override
     public void stop() {
-        if (current != null && !built.isEmpty() && (built.size() < sequence.size() || windup > 0)) {
+        if (current != null && !built.isEmpty() && (built.size() < sequence.size() || windup != 0)) {
             onInterrupted.on(mob, current, target, null, List.copyOf(built), interrupted ? "hit" : "target_lost");
         }
         current = null;
         target = null;
         built.clear();
         syncRing();
-        setFlags(EnumSet.of(Flag.LOOK));
     }
 
     private void syncRing() {
         EUNetwork.sendToTracking(mob, new MobChantStatePacket(mob.getId(), built.stream().map(s -> s.getRegistryName().toString()).toList()));
     }
 
+    /** A late tracker gets the signs built so far (nothing when no chant is running). */
+    public void syncTo(net.minecraft.server.level.ServerPlayer tracker) {
+        if (built.isEmpty()) return;
+        EUNetwork.sendTo(tracker, new MobChantStatePacket(mob.getId(), built.stream().map(s -> s.getRegistryName().toString()).toList()));
+    }
+
     /** Called by the hurt handler when the mob takes a big hit. */
     public void interrupt() {
-        if (current != null && (built.size() < sequence.size() || windup > 0)) interrupted = true;
+        if (current != null && (built.size() < sequence.size() || windup != 0)) interrupted = true;   // -1 = the tick after the last sign
     }
 
     private void finish(String reason) {
@@ -166,9 +176,9 @@ public final class MobChantGoal extends Goal {
         return switch (p.targetPolicy) {
             case ATTACK_TARGET -> mob.getTarget();
             case NEAREST_PLAYER -> {
-                Predicate<LivingEntity> ok = e -> !(e instanceof Player pl && (pl.isCreative() || pl.isSpectator()));
-                var pl = mob.level().getNearestPlayer(mob, p.maxRange);
-                yield pl != null && ok.test(pl) ? pl : null;
+                // the nearest player who can be targeted: a creative player standing closer does not hide a survival one
+                yield mob.level().getNearestPlayer(mob.getX(), mob.getY(), mob.getZ(), p.maxRange,
+                        e -> e instanceof Player pl && !pl.isCreative() && !pl.isSpectator());
             }
             case ALLIES -> mob.getTarget();      // thrall support arrives with the enthrall integration
         };

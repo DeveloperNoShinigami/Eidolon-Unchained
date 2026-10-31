@@ -169,6 +169,7 @@ public final class ScriptedSpell extends StaticSpell {
 
     @Override
     public void cast(Level level, BlockPos pos, Player player) {
+        if (level.isClientSide) return;               // Eidolon's SpellCastPacket replays cast() on tracking clients: scripts and mana run once, on the server
         ISoul.expendMana(player, getCost());          // as Eidolon's own spells do in their cast (creative pays nothing)
         try {
             cast.cast(level, pos, player);

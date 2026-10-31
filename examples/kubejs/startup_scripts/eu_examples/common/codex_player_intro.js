@@ -8,7 +8,7 @@
 EidolonUnchained.codex.category('eu_examples:player_intro')
     .icon('eidolon:codex')
     .color(214, 190, 120)
-    .order(6)                                       // the first tab after Eidolon's six
+    .before('eu_examples:dev_tutorial')             // the tab's place: right before the dev tab (.after(id) and .order(n) also work)
 
 // Open from the start
 EidolonUnchained.codex.chapter('eu_examples:guide_start')

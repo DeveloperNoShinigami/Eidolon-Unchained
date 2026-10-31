@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -112,8 +113,9 @@ public final class EUCommands {
                                                     var sign = net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "sign").toString();
                                                     PlayerChantState.of(player).assign(slot - 1, sign);
                                                     var now = PlayerChantState.of(player).slotIds().get(slot - 1);
-                                                    c.getSource().sendSuccess(() -> Component.translatable(now.isEmpty() ? "command.eidolonunchained.chant.assign_failed" : "command.eidolonunchained.chant.assigned", slot, now), false);
-                                                    return now.isEmpty() ? 0 : 1;
+                                                    boolean ok = now.equals(sign);              // a refused sign leaves the old one in the slot
+                                                    c.getSource().sendSuccess(() -> Component.translatable(ok ? "command.eidolonunchained.chant.assigned" : "command.eidolonunchained.chant.assign_failed", slot, ok ? now : sign), false);
+                                                    return ok ? 1 : 0;
                                                 }))))
                         .then(Commands.literal("unassign")
                                 .then(Commands.argument("slot", IntegerArgumentType.integer(1, PlayerChantState.SLOTS))
@@ -159,6 +161,19 @@ public final class EUCommands {
                                         c.getSource().sendSuccess(() -> Component.translatable("command.eidolonunchained.patron.get", player.getDisplayName(),
                                                 major == null ? none : Component.literal(major.toString()),
                                                 minor.isEmpty() ? none : Component.literal(String.join(", ", minor.stream().map(Object::toString).toList()))), false);
+                                        var called = com.bluelotuscoding.eidolonunchained.patron.Callings.called(player);
+                                        var waits = new java.util.ArrayList<Component>();
+                                        long now = player.level().getGameTime();
+                                        com.bluelotuscoding.eidolonunchained.patron.Callings.cooldowns(player).forEach((god, next) -> {
+                                            var said = Component.translatable(com.bluelotuscoding.eidolonunchained.patron.Callings.wasSilent(player, god)
+                                                    ? "command.eidolonunchained.patron.calling_silence" : "command.eidolonunchained.patron.calling_no");
+                                            waits.add(next < 0 ? Component.translatable("command.eidolonunchained.patron.calling_never", god.toString(), said)
+                                                    : next <= now ? Component.translatable("command.eidolonunchained.patron.calling_ready", god.toString(), said)
+                                                    : Component.translatable("command.eidolonunchained.patron.calling_wait", god.toString(), said, (next - now + 19) / 20));
+                                        });
+                                        c.getSource().sendSuccess(() -> Component.translatable("command.eidolonunchained.patron.get_callings",
+                                                called.isEmpty() ? none : Component.literal(String.join(", ", called.stream().map(Object::toString).toList())),
+                                                waits.isEmpty() ? none : ComponentUtils.formatList(waits, Component.literal("; "))), false);
                                         return major == null ? 0 : 1;
                                     }
                                     var patron = Patrons.patronOf(target);
@@ -251,6 +266,7 @@ public final class EUCommands {
             var soul = living.getCapability(ISoul.INSTANCE).resolve().orElse(null);
             if (soul == null) continue;
             if (op != null) {
+                float before = soul.getMagic();
                 switch (op) {
                     case SET -> soul.setMagic(amount);
                     case ADD -> soul.giveMagic(amount);
@@ -258,7 +274,11 @@ public final class EUCommands {
                     case MAX -> soul.setMaxMagic(amount);
                 }
                 // a player's max is re-floored by their stages (Patrons); the value set here becomes Eidolon's own max
-                if (op == ManaOp.MAX && living instanceof ServerPlayer sp) Patrons.refreshMana(sp);
+                // setMaxMagic clamped current mana to the raw value; under a floor the max comes back, so only the final max clamps it
+                if (op == ManaOp.MAX && living instanceof ServerPlayer sp) {
+                    Patrons.refreshMana(sp);
+                    soul.setMagic(Math.min(before, soul.getMaxMagic()));
+                }
                 Patrons.syncSoul(living);
             }
             n++;

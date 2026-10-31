@@ -47,7 +47,7 @@ public final class ChantHelper {
         state().clear(PlayerChantState.ClearReason.SCRIPT);
     }
 
-    @Info("Cast the current sequence through Eidolon's executor; false when empty or cancelled")
+    @Info("Cast the current sequence now, without waiting for a commit window: the player winds up for the spell's delay, then casts from the player; false when empty, while a chant is building or winding up, or when a script cancels it")
     public boolean cast() {
         return state().cast();
     }

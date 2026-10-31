@@ -201,6 +201,7 @@ public final class Discovery {
                 for (var god : offers) com.bluelotuscoding.eidolonunchained.patron.Callings.offer(sp, god);
         } catch (RuntimeException e) {
             EidolonUnchained.LOGGER.error("discovery '{}' failed: {}", id, e.toString());
+            return;                                // not counted: once the script is fixed the player can still find it
         }
         if (once) { if (!hasDiscovered(player, id)) markDiscovered(player, id); }
         else if (times > 0) addCount(player, id);

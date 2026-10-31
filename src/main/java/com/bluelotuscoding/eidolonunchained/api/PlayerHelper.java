@@ -107,11 +107,11 @@ public final class PlayerHelper {
     }
 
     public void subtractReputation(String deityId, double amount) {
-        rep().subtractReputation(player.getUUID(), requireDeity(deityId).getId(), amount);
+        rep().subtractReputation(player, requireDeity(deityId).getId(), amount);   // the Player overload: Eidolon clamps to stages and fires its events
     }
 
     public void setReputation(String deityId, double amount) {
-        rep().setReputation(player.getUUID(), requireDeity(deityId).getId(), amount);
+        rep().setReputation(player, requireDeity(deityId).getId(), amount);   // the Player overload: Eidolon clamps to stages and fires its events
     }
 
     public boolean isLocked(String deityId) {

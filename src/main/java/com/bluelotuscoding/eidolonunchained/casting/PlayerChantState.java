@@ -9,7 +9,6 @@ import com.bluelotuscoding.eidolonunchained.network.EUNetwork;
 import elucent.eidolon.api.spells.Sign;
 import elucent.eidolon.api.spells.SignSequence;
 import elucent.eidolon.api.spells.Spell;
-import elucent.eidolon.client.particle.SignParticleData;
 import elucent.eidolon.network.Networking;
 import elucent.eidolon.network.SpellCastPacket;
 import elucent.eidolon.registries.EidolonSounds;
@@ -74,7 +73,9 @@ public final class PlayerChantState {
         loadSlots();
     }
 
+    /** Fake players get no player tick, so a build would never end: they cast through the mob path instead. */
     public static PlayerChantState of(ServerPlayer player) {
+        if (player instanceof net.minecraftforge.common.util.FakePlayer) throw new IllegalArgumentException("fake players have no chant state");
         return STATES.computeIfAbsent(player.getUUID(), k -> new PlayerChantState(player));
     }
 
@@ -122,11 +123,13 @@ public final class PlayerChantState {
 
     public void clear(ClearReason reason) {
         commitAt = -1;
+        boolean stopped = false;                   // a wind-up or scripted build was cut short (its sequence is already empty)
         if (reason == ClearReason.PLAYER || reason == ClearReason.LOGOUT) {
+            stopped = winding != null || buildingSpell != null;
             winding = null; windingSeq = null; castAt = -1;
             building.clear(); buildingSpell = null; releaseAction = null;
         }
-        if (sequence.isEmpty()) return;
+        if (sequence.isEmpty() && !stopped) return;
         sequence.clear();
         if (reason != ClearReason.LOGOUT) {
             onCleared.apply(player);
@@ -136,7 +139,7 @@ public final class PlayerChantState {
 
     /** Casts now, whatever the sequence: used by scripts ({@code chant.cast()}). */
     public boolean cast() {
-        if (sequence.isEmpty()) return false;
+        if (sequence.isEmpty() || isBusy()) return false;   // busy: a scripted build's partial prefix is not a chant
         return fire();
     }
 
@@ -312,11 +315,20 @@ public final class PlayerChantState {
     // ---- sync (client-side state for scripts and future presentation; no HUD is drawn, D37) ----
 
     public void sync() {
+        EUNetwork.sendToTrackingAndSelf(player, statePacket());
+    }
+
+    /** A late tracker gets the current state (ring included) of this player. */
+    public void syncTo(ServerPlayer tracker) {
+        EUNetwork.sendTo(tracker, statePacket());
+    }
+
+    private ChantStatePacket statePacket() {
         boolean isWinding = winding != null && windingSeq != null;
         var shown = isWinding ? java.util.Arrays.asList(windingSeq.toArray()) : sequence;
         var spell = isWinding ? winding : resolved();
         var ids = shown.stream().map(s -> s.getRegistryName().toString()).toList();
-        EUNetwork.sendToTrackingAndSelf(player, new ChantStatePacket(player.getId(), isWinding, ids,
-                spell == null ? "" : spell.getRegistryName().toString(), spell == null ? 0 : spell.getCost(), slotIds()));
+        return new ChantStatePacket(player.getId(), isWinding, ids,
+                spell == null ? "" : spell.getRegistryName().toString(), spell == null ? 0 : spell.getCost(), slotIds());
     }
 }

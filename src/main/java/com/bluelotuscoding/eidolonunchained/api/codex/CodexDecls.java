@@ -75,6 +75,7 @@ public final class CodexDecls {
         public String icon = "minecraft:book";
         public int color = 0xFFFFFFFF;
         public Integer order;                      // tab position (0 = first tab); null = after Eidolon's tabs, builder order
+        public ResourceLocation before, after;     // or right next to another scripted tab
         public final List<ResourceLocation> entries = new ArrayList<>();
 
         CategoryDecl(ResourceLocation id) {

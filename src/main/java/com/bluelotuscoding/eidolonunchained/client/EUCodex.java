@@ -68,13 +68,24 @@ public final class EUCodex {
         var implicitLinks = new LinkedHashMap<net.minecraft.world.item.Item, IndexPage.IndexEntry>();
         var explicitLinks = new LinkedHashMap<net.minecraft.world.item.Item, IndexPage.IndexEntry>();
 
-        // 1. scripted categories (their index pages are filled below, once chapters exist)
+        // 1. scripted categories (their index pages are filled below, once chapters exist); tabs placed .before/.after
+        // another scripted tab go in last, once that tab is in the list
+        var tabs = new java.util.HashMap<ResourceLocation, Category>();
+        var anchored = new ArrayList<CodexDecls.CategoryDecl>();
         for (var c : CodexDecls.categories().values()) {
             var index = new Index(c.nameKey);
             categories.put(c.id, index);
             var cat = new Category(c.id.getNamespace() + "." + c.id.getPath(), stack(c.icon), c.color, index);
-            if (c.order != null) CodexChapters.categories.add(Math.min(c.order, CodexChapters.categories.size()), cat);
+            tabs.put(c.id, cat);
+            if (c.before != null || c.after != null) anchored.add(c);
+            else if (c.order != null) CodexChapters.categories.add(Math.min(c.order, CodexChapters.categories.size()), cat);
             else CodexChapters.categories.add(cat);
+        }
+        for (var c : anchored) {
+            var anchor = tabs.get(c.before != null ? c.before : c.after);
+            int i = anchor == null ? -1 : CodexChapters.categories.indexOf(anchor);
+            if (i < 0) EidolonUnchained.LOGGER.warn("Codex: tab '{}' is placed next to '{}', which is not a scripted tab; added last", c.id, c.before != null ? c.before : c.after);
+            CodexChapters.categories.add(i < 0 ? CodexChapters.categories.size() : c.before != null ? i : i + 1, tabs.get(c.id));
         }
 
         // 2. chapters

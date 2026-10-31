@@ -35,7 +35,7 @@ public final class EUBinding {
     /** {@code EidolonUnchained.codex.chapter(...)} / {@code .category(...)}: script-authored codex content (D31). */
     public final CodexApi codex = CodexApi.INSTANCE;
 
-    /** {@code EidolonUnchained.tasks.items(...)} / {@code .xp(...)} for research builders. */
+    /** {@code EidolonUnchained.tasks}: research task builders (items, xp, kill, biome, structure, dimension, ritual, chant, craft, on). */
     public final ResearchBuilder.Tasks tasks = ResearchBuilder.Tasks.INSTANCE;
 
     /** {@code EidolonUnchained.conditions}: the Phase 4 condition library (any script type). */
@@ -56,7 +56,7 @@ public final class EUBinding {
         return EUApi.rune(id);
     }
 
-    @Info("Declare research: .stars(n).foundOn('block or entity id').task(step, EidolonUnchained.tasks.items(...))")
+    @Info("Declare research: .stars(n).foundOn(id).foundBy(trigger, ...conditions).task(step, EidolonUnchained.tasks.kill(...)).random(bool).onResearchComplete(fn)")
     public ResearchBuilder research(String id) {
         return EUApi.research(id);
     }
@@ -94,6 +94,11 @@ public final class EUBinding {
     @Info("Declare an incense for Eidolon's censer: .item(id) required, .duration(ticks).color(r,g,b).range(n).effect(id, amplifier[, ticks]).onTick((level, pos, age) => ...)")
     public com.bluelotuscoding.eidolonunchained.api.IncenseBuilder incense(String id) {
         return EUApi.incense(id);
+    }
+
+    @Info("Eidolon particles that follow a GeckoLib entity's animated model (EntityJS avatars included): .emit(locatorOrBone, {particle, color, rate, scale, life, ring, ...})")
+    public com.bluelotuscoding.eidolonunchained.api.AvatarParticles avatarParticles(String entityType) {
+        return EUApi.avatarParticles(entityType);
     }
 
     @Info("Declare a mob caster profile: .chants(...).deity(id).mana(max, regen).castInterval(t).signDelay(t).range(min,max).requireLineOfSight(b).cooldown(spell,t).targetPolicy(p)")

@@ -1,9 +1,9 @@
 // Phase 3 example: a scripted hexblade. Hexblades Renewed's weapon system (awaken on right-click, devotion-scaled
 // power, durability as the energy pool, no invulnerability frames, on-hit effects, dialogue) bound to ANY deity:
-// here Myrkul. It is a KubeJS item of type 'eidolonunchained:hexblade', so texture, name and tier come from KubeJS.
+// here the Apostle of Myrkul. It is a KubeJS item of type 'eidolonunchained:hexblade', so texture, name and tier come from KubeJS.
 StartupEvents.registry('item', event => {
     event.create('eu_examples:bone_blade', 'eidolonunchained:hexblade')
-        .displayName('Bone Blade of Myrkul')
+        .displayName('Bone Blade of the Apostle')
         .texture('eu_examples:item/bone_blade')     // only the break particle: with geoModel the 3D model shows everywhere
         // GeckoLib look in every view (inventory, hand, ground, item frames, other players and mobs): assets/eu_examples/
         // geo/item/bone_blade.geo.json, animations/item/bone_blade.animation.json, textures/item/bone_blade_geo.png
@@ -15,10 +15,10 @@ StartupEvents.registry('item', event => {
         .attackDamageBaseline(4)                 // dormant damage = baseline + tier bonus
         .speedBaseline(-2.4)
         .maxDamage(1250)                         // the energy pool (drains while awakened, recharges while dormant)
-        .deity('eu_examples:myrkul')             // devotion with Myrkul scales the awakened powers
+        .deity('eu_examples:apostle_of_myrkul')             // required: devotion with the Apostle of Myrkul scales the awakened powers
         .rechargePerTick(5).drainPerTick(2).hitEnergy(10)
         .elementalRatio(10)                      // elemental power = devotion / 10
-        .divineDamage('eu_examples:necrotic')   // Phase 5 (opt-in): awakened, the whole hit (damage + elemental power) is Myrkul's necrotic damage
+        .divineDamage('eu_examples:necrotic')   // which of the god's divine damages (default: the first it owns): awakened, the whole hit (damage + elemental power) is necrotic
         .awakenedDamage(devotion => 2 + devotion / 10)
         .awakenedSpeed(devotion => 0.2)
         .onHit((stack, target, attacker, awakened) => {
@@ -30,7 +30,25 @@ StartupEvents.registry('item', event => {
             if (awakened && player.age % 40 == 0) player.potionEffects.add('minecraft:speed', 45, 0)
         })
         .dialogue('The grave is patient. I am not.', 'Feed me, and I will remember you.', 'Bones know the way home.')
-        .flavor('A blade that hums with Myrkul\'s hunger.')
+        .flavor('A blade that hums with the Apostle of Myrkul\'s hunger.')
         .awakenedTooltip('Awakened hits wither the target')
         .textColor(0x9AC7A0)
+})
+
+// A second hexblade that leaves the defaults alone and switches the other options: no .divineDamage (awakened hits deal
+// the Apostle's own divine damage, necrotic), elementalRatio(0) (no elemental power), noInvulnerabilityFrames(false), talkOnAwaken(false), a text colour,
+// flavour and Shift tooltip lines, no geoModel (the flat item model), and the default energy (recharge 5, drain 2, hit 10).
+StartupEvents.registry('item', event => {
+    event.create('eu_examples:hollow_blade', 'eidolonunchained:hexblade')
+        .displayName('Hollow Blade')
+        .texture('eu_examples:item/bone_blade')
+        .tier('iron')
+        .deity('eu_examples:apostle_of_myrkul')
+        .elementalRatio(0)
+        .noInvulnerabilityFrames(false)
+        .talkOnAwaken(false)
+        .dialogue('Hollow things do not speak.')
+        .flavor('Light as a ribcage.')
+        .awakenedTooltip('Awakened, it hits no harder than its edge')
+        .textColor(0x112233)
 })

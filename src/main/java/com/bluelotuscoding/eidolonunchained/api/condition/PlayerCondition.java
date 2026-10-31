@@ -29,14 +29,14 @@ public final class PlayerCondition extends Condition {
         return narrow("reputation " + deityId + " >= " + min, ctx -> h(ctx).reputation(deityId) >= min);
     }
 
-    @Info("Has reached this stage of the deity's progression (its reputation threshold)")
+    @Info("Holds this stage of the deity's progression (its reputation threshold reached and its requirements met)")
     public PlayerCondition stage(String deityId, String stageId) {
         var stage = Ids.of(stageId, "stage");
         return narrow("stage " + deityId + " " + stage, ctx -> {
             var deity = Deities.find(Ids.of(deityId, "deity"));
             if (deity == null) return false;
             double rep = h(ctx).reputation(deityId);
-            for (var s : deity.getProgression().getSteps().values()) if (s.id().equals(stage)) return rep >= s.rep();
+            for (var s : deity.getProgression().getSteps().values()) if (s.id().equals(stage)) return Patrons.holds(p(ctx), s, rep);
             return false;
         });
     }

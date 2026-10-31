@@ -6,7 +6,8 @@
   "refmap": "eidolonunchained.refmap.json",
   "mixins": [
     "AltarEntriesAccessor",
-    "BrazierTileEntityMixin"
+    "BrazierTileEntityMixin",
+    "CenserTileEntityMixin"
   ],
   "client": [
     "EidolonManaBarMixin"

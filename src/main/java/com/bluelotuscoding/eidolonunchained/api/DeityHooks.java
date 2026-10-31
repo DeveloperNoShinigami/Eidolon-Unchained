@@ -72,7 +72,11 @@ public final class DeityHooks {
 
     @SubscribeEvent
     public static void onUnlock(ReputationEvent.Unlock event) {
-        if (!(event.deity instanceof DeityBuilder.ScriptedDeity) && event.stage != null) unlocked(event.deity.getId(), event.player, event.stage.id());
+        if (event.deity instanceof DeityBuilder.ScriptedDeity || event.stage == null) return;
+        // Eidolon's Unlock carries the next stage to reach; the stage just reached (what scripted deities report, and what
+        // Eidolon hands its own onReputationUnlock) is the one below it
+        var reached = event.deity.getProgression().getSteps().lowerEntry((int) event.stage.rep());
+        if (reached != null) unlocked(event.deity.getId(), event.player, reached.getValue().id());
     }
 
     @SubscribeEvent

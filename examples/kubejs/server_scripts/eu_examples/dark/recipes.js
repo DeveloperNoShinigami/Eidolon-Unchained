@@ -10,3 +10,11 @@ ServerEvents.recipes(event => {
     event.recipes.eidolon.ritual_brazier('eu_examples:vow_of_night', 'minecraft:crying_obsidian',
         ['minecraft:ink_sac', 'minecraft:ink_sac', 'minecraft:amethyst_shard', 'minecraft:amethyst_shard'], [])
 })
+
+// Scripted imbue / protect forms (see common/chants.js): chant + tag with the shard count left out (the chant's own cost),
+// chant + item, and the chant alone.
+ServerEvents.recipes(event => {
+    event.recipes.eidolonunchained.imbue('eu_examples:shadow_bolt', '#minecraft:axes')              // axes take only shadow_bolt, 4 shards (its imbueCost default)
+    event.recipes.eidolonunchained.protect('eu_examples:dark_rebuke', 'minecraft:diamond_helmet')    // that helmet takes only dark_rebuke, 1 shard (its protectionCost)
+    event.recipes.eidolonunchained.imbue('eu_examples:dark_rebuke')                                  // the chant alone: any imbuable weapon, the chant's own cost
+})
