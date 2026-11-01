@@ -1,9 +1,11 @@
 // Phase 2 example: the Apostle's codex content (startup scripts, decision D31), in his own codex book.
 // The pantheon chapter (Light and Dark, in the standard codex) is in common/codex.js; the Storm chapter in common/codex_player_intro.js.
-// A codex book: a tab declared .book(id) leaves the standard codex and shows only in that book. The book item is a plain
-// KubeJS item; server_scripts/eu_examples/common/codex_books.js opens it on right click and gives it on pledging.
+// A codex book: a tab declared .book(id) leaves the standard codex and shows only in that book. The book item is the type
+// 'eidolonunchained:codex_book': right click opens it, and .geoModel gives it an animated GeckoLib model (assets/eu_examples/
+// geo|animations|textures|models/item/scripture_of_the_apostle*) that opens while its codex is on screen.
+// server_scripts/eu_examples/common/codex_books.js gives the book on pledging.
 StartupEvents.registry('item', event => {
-    event.create('eu_examples:scripture_of_the_apostle').texture('minecraft:item/written_book').maxStackSize(1)
+    event.create('eu_examples:scripture_of_the_apostle', 'eidolonunchained:codex_book').geoModel('eu_examples:scripture_of_the_apostle')
 })
 
 EidolonUnchained.codex.category('eu_examples:necromancy')

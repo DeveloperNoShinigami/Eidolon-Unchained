@@ -11,6 +11,7 @@ import elucent.eidolon.codex.Chapter;
 import elucent.eidolon.codex.CodexChapters;
 import elucent.eidolon.codex.CodexEvents;
 import elucent.eidolon.codex.CodexGui;
+import com.bluelotuscoding.eidolonunchained.book.CodexBookItem;
 import com.bluelotuscoding.eidolonunchained.mixin.CodexGuiAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.client.event.ScreenEvent;
@@ -238,6 +239,7 @@ public final class EUCodex {
         CodexGuiAccessor.eu$setInstance(standardGui);
         standardTabs = null;
         standardGui = null;
+        CodexBookItem.openStack = Long.MIN_VALUE;
     }
 
     /** A plain index entry, or one hidden until the chapter's requirements hold; unknown research, signs or deities are logged and dropped. */

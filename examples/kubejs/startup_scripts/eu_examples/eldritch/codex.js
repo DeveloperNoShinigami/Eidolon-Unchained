@@ -1,6 +1,6 @@
 // Phase 6 example: the Eldritch Deity's lore, in his own codex book (see apostle_of_myrkul/codex.js for how books work).
 StartupEvents.registry('item', event => {
-    event.create('eu_examples:scripture_of_the_deep').texture('minecraft:item/written_book').maxStackSize(1)
+    event.create('eu_examples:scripture_of_the_deep', 'eidolonunchained:codex_book').geoModel('eu_examples:scripture_of_the_deep')
 })
 
 EidolonUnchained.codex.category('eu_examples:deep_dark')
