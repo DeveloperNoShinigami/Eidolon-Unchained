@@ -1636,7 +1636,15 @@ public final class ContentGameTests {
     private static void codexExamples(GameTestHelper h) {
         var chapters = CodexDecls.chapters();
         var necromancy = CodexDecls.categories().get(rl("eu_examples:necromancy"));
-        check(h, necromancy != null && necromancy.icon.equals("minecraft:wither_skeleton_skull") && necromancy.color == Ids.rgb(111, 245, 216) && necromancy.entries.size() >= 2, "the necromancy category");
+        check(h, necromancy != null && necromancy.icon.equals("minecraft:wither_skeleton_skull") && necromancy.color == Ids.rgb(111, 245, 216) && !necromancy.entries.isEmpty(), "the necromancy category");
+        var deepDark = CodexDecls.categories().get(rl("eu_examples:deep_dark"));
+        check(h, rl("eu_examples:scripture_of_the_apostle").equals(necromancy.book) && deepDark != null && rl("eu_examples:scripture_of_the_deep").equals(deepDark.book)
+                && deepDark.entries.contains(rl("eu_examples:eldritch_deity_lore")), "each new god's tab is in its own codex book");
+        check(h, CodexDecls.categories().get(rl("eu_examples:player_intro")).book == null, "the Player Intro stays in the standard codex");
+        var mock = h.makeMockPlayer();
+        check(h, thrown(() -> com.bluelotuscoding.eidolonunchained.api.codex.CodexApi.INSTANCE.openBook(mock, "eu_examples:scripture_of_the_apostle")) == null, "openBook accepts a declared book");
+        check(h, thrown(() -> com.bluelotuscoding.eidolonunchained.api.codex.CodexApi.INSTANCE.openBook(mock, "eu_examples:no_such_book")) instanceof IllegalArgumentException, "openBook refuses a book no tab is in");
+        check(h, net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(rl("eu_examples:scripture_of_the_apostle")) && net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(rl("eu_examples:scripture_of_the_deep")), "the book items are KubeJS items");
         check(h, CodexDecls.categories().values().stream().anyMatch(c -> rl("eu_examples:dev_tutorial").equals(c.before)), "a category placed .before the dev tab");
         check(h, chapters.get(rl("eu_examples:pantheon")) != null && rl("eidolon:theurgy").equals(chapters.get(rl("eu_examples:pantheon")).category), "pantheon is listed in Eidolon's theurgy category");
         check(h, chapters.values().stream().anyMatch(c -> rl("eu_examples:signs").equals(c.appendTo)), "a chapter appended to an existing one");

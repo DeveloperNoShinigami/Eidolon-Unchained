@@ -117,6 +117,8 @@ EidolonUnchained.codex.chapter('eu_examples:ref_codex')
     .textPage('eu_examples.codex.ref.codex.4')
     .textPage('eu_examples.codex.ref.codex.5')
     .codePage('eu_examples.codex.ref.codex.6')
+    .textPage('eu_examples.codex.ref.codex.7')
+    .codePage('eu_examples.codex.ref.codex.8')
 
 EidolonUnchained.codex.chapter('eu_examples:ref_schemas')
     .category('eu_examples:dev_tutorial')

@@ -76,6 +76,7 @@ public final class CodexDecls {
         public int color = 0xFFFFFFFF;
         public Integer order;                      // tab position (0 = first tab); null = after Eidolon's tabs, builder order
         public ResourceLocation before, after;     // or right next to another scripted tab
+        public ResourceLocation book;              // a codex book this tab belongs to; null = the standard codex
         public final List<ResourceLocation> entries = new ArrayList<>();
 
         CategoryDecl(ResourceLocation id) {

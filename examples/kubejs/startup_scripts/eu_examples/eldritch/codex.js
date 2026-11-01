@@ -1,5 +1,14 @@
-// Phase 6 example: the Eldritch Deity's lore, an entry beside the Apostle of Myrkul's in the necromancy category
-// (apostle_of_myrkul/codex.js lists it).
+// Phase 6 example: the Eldritch Deity's lore, in his own codex book (see apostle_of_myrkul/codex.js for how books work).
+StartupEvents.registry('item', event => {
+    event.create('eu_examples:scripture_of_the_deep').texture('minecraft:item/written_book').maxStackSize(1)
+})
+
+EidolonUnchained.codex.category('eu_examples:deep_dark')
+    .book('eu_examples:scripture_of_the_deep')
+    .icon('minecraft:sculk_shrieker')
+    .color(41, 223, 235)
+    .entry('eu_examples:eldritch_deity_lore')
+
 EidolonUnchained.codex.chapter('eu_examples:eldritch_deity_lore')
     .icon('minecraft:sculk_shrieker')
     .titlePage('eu_examples.codex.eldritch_deity.intro')     // shows '.intro.title' above '.intro'

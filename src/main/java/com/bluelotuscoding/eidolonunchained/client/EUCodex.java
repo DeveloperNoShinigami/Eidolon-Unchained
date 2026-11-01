@@ -10,6 +10,10 @@ import elucent.eidolon.codex.ChantPage;
 import elucent.eidolon.codex.Chapter;
 import elucent.eidolon.codex.CodexChapters;
 import elucent.eidolon.codex.CodexEvents;
+import elucent.eidolon.codex.CodexGui;
+import com.bluelotuscoding.eidolonunchained.mixin.CodexGuiAccessor;
+import net.minecraft.client.Minecraft;
+import net.minecraftforge.client.event.ScreenEvent;
 import elucent.eidolon.codex.CraftingPage;
 import elucent.eidolon.codex.CruciblePage;
 import elucent.eidolon.codex.Index;
@@ -70,6 +74,9 @@ public final class EUCodex {
 
         // 1. scripted categories (their index pages are filled below, once chapters exist); tabs placed .before/.after
         // another scripted tab go in last, once that tab is in the list
+        // A tab declared .book(id) goes in that book's own tab list instead (shown while the book is open)
+        BOOKS.clear();
+        TAB_INDEX.clear();
         var tabs = new java.util.HashMap<ResourceLocation, Category>();
         var anchored = new ArrayList<CodexDecls.CategoryDecl>();
         for (var c : CodexDecls.categories().values()) {
@@ -77,15 +84,18 @@ public final class EUCodex {
             categories.put(c.id, index);
             var cat = new Category(c.id.getNamespace() + "." + c.id.getPath(), stack(c.icon), c.color, index);
             tabs.put(c.id, cat);
+            TAB_INDEX.put(cat, index);
+            var list = tabList(c);
             if (c.before != null || c.after != null) anchored.add(c);
-            else if (c.order != null) CodexChapters.categories.add(Math.min(c.order, CodexChapters.categories.size()), cat);
-            else CodexChapters.categories.add(cat);
+            else if (c.order != null) list.add(Math.min(c.order, list.size()), cat);
+            else list.add(cat);
         }
         for (var c : anchored) {
+            var list = tabList(c);
             var anchor = tabs.get(c.before != null ? c.before : c.after);
-            int i = anchor == null ? -1 : CodexChapters.categories.indexOf(anchor);
-            if (i < 0) EidolonUnchained.LOGGER.warn("Codex: tab '{}' is placed next to '{}', which is not a scripted tab; added last", c.id, c.before != null ? c.before : c.after);
-            CodexChapters.categories.add(i < 0 ? CodexChapters.categories.size() : c.before != null ? i : i + 1, tabs.get(c.id));
+            int i = anchor == null ? -1 : list.indexOf(anchor);
+            if (i < 0) EidolonUnchained.LOGGER.warn("Codex: tab '{}' is placed next to '{}', which is not a scripted tab in the same book; added last", c.id, c.before != null ? c.before : c.after);
+            list.add(i < 0 ? list.size() : c.before != null ? i : i + 1, tabs.get(c.id));
         }
 
         // 2. chapters
@@ -126,7 +136,8 @@ public final class EUCodex {
             if (category == null) { EidolonUnchained.LOGGER.warn("Codex: chapter '{}' is in no category and no category lists it; unreachable", d.id); continue; }
             var entry = indexEntry(d, chapter);
             entriesByCategory.computeIfAbsent(category, k -> new ArrayList<>()).add(new Entry(d, entry));
-            link(d, entry, implicitLinks, explicitLinks);
+            var tab = CodexDecls.categories().get(category);
+            if (tab == null || tab.book == null) link(d, entry, implicitLinks, explicitLinks);   // item look-ups open the standard codex, so a book's chapters link no items
         }
         // explicit chapter order (D36): .order(n) entries first by n, then the rest in builder order, honouring .before/.after
         for (var list : entriesByCategory.values()) {
@@ -185,8 +196,48 @@ public final class EUCodex {
                 CodexChapters.SIGNS_INDEX.addPage(new SignIndexPage(fallback.subList(i, Math.min(fallback.size(), i + 6)).toArray(new SignIndexPage.SignEntry[0])));
             }
         }
-        EidolonUnchained.LOGGER.info("Codex: applied {} scripted categor{}, {} chapter(s), {} fallback sign tile(s)",
-                categories.size(), categories.size() == 1 ? "y" : "ies", chapters.size(), fallback.size());
+        EidolonUnchained.LOGGER.info("Codex: applied {} scripted categor{}, {} chapter(s), {} fallback sign tile(s), {} book(s)",
+                categories.size(), categories.size() == 1 ? "y" : "ies", chapters.size(), fallback.size(), BOOKS.size());
+    }
+
+    // ---- codex books: Eidolon has one codex screen reading one tab list, so a book swaps its tabs in while it is open ----
+    static final Map<ResourceLocation, List<Category>> BOOKS = new LinkedHashMap<>();
+    private static final Map<Category, Index> TAB_INDEX = new java.util.IdentityHashMap<>();
+    private static List<Category> standardTabs;     // non-null while a book is open
+    private static CodexGui standardGui;            // the standard codex screen, kept so it reopens where the player left it
+
+    private static List<Category> tabList(CodexDecls.CategoryDecl c) {
+        return c.book == null ? CodexChapters.categories : BOOKS.computeIfAbsent(c.book, k -> new ArrayList<>());
+    }
+
+    /** Opens a book on its first tab ({@code EidolonUnchained.codex.openBook}); the standard codex comes back when it closes. */
+    public static void openBook(ResourceLocation book) {
+        var tabs = BOOKS.get(book);
+        if (tabs == null || tabs.isEmpty()) { EidolonUnchained.LOGGER.warn("Codex: book '{}' has no tabs on this client", book); return; }
+        var mc = Minecraft.getInstance();
+        if (mc.screen != null) mc.setScreen(null);  // closing first restores the standard codex if another book is open
+        standardTabs = new ArrayList<>(CodexChapters.categories);
+        standardGui = CodexGuiAccessor.eu$instance();
+        CodexChapters.categories.clear();
+        CodexChapters.categories.addAll(tabs);
+        CodexGuiAccessor.eu$setInstance(null);
+        var gui = CodexGui.getInstance();
+        ((CodexGuiAccessor) gui).eu$setChapter(TAB_INDEX.get(tabs.get(0)));
+        mc.setScreen(gui);
+    }
+
+    public static boolean bookOpen() {
+        return standardTabs != null;
+    }
+
+    @SubscribeEvent
+    public static void onScreenClosing(ScreenEvent.Closing event) {
+        if (standardTabs == null || !(event.getScreen() instanceof CodexGui)) return;
+        CodexChapters.categories.clear();
+        CodexChapters.categories.addAll(standardTabs);
+        CodexGuiAccessor.eu$setInstance(standardGui);
+        standardTabs = null;
+        standardGui = null;
     }
 
     /** A plain index entry, or one hidden until the chapter's requirements hold; unknown research, signs or deities are logged and dropped. */

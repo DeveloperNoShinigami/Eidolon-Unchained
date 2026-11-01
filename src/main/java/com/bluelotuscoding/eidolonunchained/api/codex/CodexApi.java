@@ -1,8 +1,15 @@
 package com.bluelotuscoding.eidolonunchained.api.codex;
 
 import com.bluelotuscoding.eidolonunchained.api.Ids;
+import com.bluelotuscoding.eidolonunchained.client.EUCodex;
+import com.bluelotuscoding.eidolonunchained.network.EUNetwork;
+import com.bluelotuscoding.eidolonunchained.network.OpenBookPacket;
 import dev.latvian.mods.kubejs.typings.Info;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 
 import java.util.List;
 
@@ -34,6 +41,15 @@ public final class CodexApi {
     public CategoryBuilder category(String id) {
         var rl = Ids.newId(id, "codex category");
         return new CategoryBuilder(CodexDecls.CATEGORIES.computeIfAbsent(rl, CodexDecls.CategoryDecl::new));
+    }
+
+    @Info("Open a codex book for a player: the codex with only the tabs declared .book(bookId), its own chapters, pages and locks; the standard codex is back when it closes. Call it from server scripts (sent to that player) or client scripts, e.g. ItemEvents.rightClicked('mypack:scripture', e => EidolonUnchained.codex.openBook(e.player, 'mypack:scripture'))")
+    public void openBook(Player player, String bookId) {
+        var id = Ids.of(bookId, "codex book");
+        if (CodexDecls.categories().values().stream().noneMatch(c -> id.equals(c.book)))
+            throw new IllegalArgumentException("Eidolon Unchained: no codex category is in book '" + id + "' (codex.category(...).book('" + id + "'))");
+        if (player instanceof ServerPlayer sp) EUNetwork.sendTo(sp, new OpenBookPacket(id));
+        else if (player.level().isClientSide) DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> EUCodex.openBook(id));
     }
 
     @Info("Ids of Eidolon's categories and index chapters scripts can target")
@@ -297,6 +313,12 @@ public final class CodexApi {
         @Info("Place this tab right after another scripted tab")
         public CategoryBuilder after(String categoryId) {
             decl.after = Ids.of(categoryId, "codex category");
+            return this;
+        }
+
+        @Info("Put this tab in a codex book instead of the standard codex: the book shows only its own tabs, opened with EidolonUnchained.codex.openBook(player, bookId) (e.g. from a KubeJS item's right click). .order/.before/.after place it among the book's tabs")
+        public CategoryBuilder book(String bookId) {
+            decl.book = Ids.of(bookId, "codex book");
             return this;
         }
 
