@@ -156,6 +156,7 @@ public final class CastingGameTests {
         t.add(test("casting", "rune.builder_options", 100, true, CastingGameTests::runeOptions));
         t.add(test("casting", "chant.builder_options", 100, true, CastingGameTests::chantOptions));
         t.add(test("casting", "chant.player_gates", 100, true, CastingGameTests::playerGates));
+        t.add(test("casting_goblet", "chant.goblet", 100, true, CastingGameTests::chantGoblet));
         t.add(test("casting", "chant.script_errors_are_contained", 100, true, CastingGameTests::scriptErrors));
         t.add(test("casting", "chant.helper_api", 120, true, CastingGameTests::helperApi));
         t.add(test("casting", "chant.respawn_and_logout_mid_chant", 100, true, CastingGameTests::respawnLogout));
@@ -1620,12 +1621,57 @@ public final class CastingGameTests {
             goal.stop();
             check(h, lastTarget(husk).equals(survival.getUUID().toString()), "attack_target ignores the nearer players, got " + lastTarget(husk));
             editCaster(husk, c -> c.putString("target", "allies"));
-            check(h, goal.canUse(), "allies (not implemented yet: it uses the attack target)");
+            check(h, !goal.canUse(), "allies: the attack target and players with no bond are not allies");
+            husk.setTarget(null);
+            check(h, com.bluelotuscoding.eidolonunchained.thrall.Thralls.enthrall(survival, husk), "the husk is enthralled to the survival player");
+            check(h, goal.canUse(), "allies: its owner is an ally");
             goal.start();
             goal.stop();
-            check(h, lastTarget(husk).equals(survival.getUUID().toString()), "allies currently targets the attack target");
-            husk.setTarget(null);
-            check(h, !goal.canUse(), "allies with no attack target: nothing to cast at");
+            check(h, lastTarget(husk).equals(survival.getUUID().toString()), "allies targets the owner, got " + lastTarget(husk));
+            var fellow = noAi(h, EntityType.ZOMBIE, 4, 1, 8);
+            try {
+                com.bluelotuscoding.eidolonunchained.thrall.Thralls.enthrall(survival, fellow);
+                fellow.setHealth(fellow.getMaxHealth() / 2);
+                check(h, goal.canUse(), "allies: a fellow thrall");
+                goal.start();
+                goal.stop();
+                check(h, lastTarget(husk).equals(fellow.getUUID().toString()), "allies picks the most hurt ally: the wounded fellow thrall, got " + lastTarget(husk));
+            } finally {
+                fellow.discard();
+            }
+            done.run();
+            h.succeed();
+        });
+    }
+
+    /** .goblet(): a filled goblet within 4 blocks of the caster is needed, and the cast empties it (players and mobs). */
+    private static void chantGoblet(GameTestHelper h) {
+        var spell = (ScriptedSpell) Spells.find(rl("eu_examples:opt_goblet"));
+        var p = chanter(h);
+        var husk = noAi(h, EntityType.HUSK, 4, 1, 3);
+        var level = h.getLevel();
+        var cup = h.absolutePos(new net.minecraft.core.BlockPos(4, 1, 5));
+        Runnable done = () -> { husk.discard(); cleanup(p); level.setBlockAndUpdate(cup, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()); };
+        guard(done, () -> {
+            check(h, spell != null, "opt_goblet is declared");
+            move(h, p, 4, 1, 7);
+            told(p);
+            check(h, !spell.canCast(level, p.blockPosition(), p), "no goblet: the chant is refused");
+            check(h, told(p).stream().anyMatch(l -> l.contains("goblet of blood") || l.contains("eidolonunchained.chant.no_goblet")), "the player is told it needs a goblet");
+            check(h, !spell.canMobCast(level, husk.blockPosition(), husk, p), "no goblet: a mob cannot cast it either");
+            level.setBlockAndUpdate(cup, elucent.eidolon.registries.Registry.GOBLET.get().defaultBlockState());
+            var goblet = (elucent.eidolon.common.tile.GobletTileEntity) level.getBlockEntity(cup);
+            check(h, !spell.canCast(level, p.blockPosition(), p), "an empty goblet is not enough");
+            goblet.setEntityType(EntityType.PIG);
+            check(h, spell.canCast(level, p.blockPosition(), p), "a filled goblet 2 blocks away lets the chant cast");
+            spell.cast(level, p.blockPosition(), p);
+            check(h, "goblet".equals(said(p, "eu_opt_cast")) && goblet.getEntityType() == null, "the cast ran and emptied the goblet");
+            move(h, p, 4, 1, 12);
+            goblet.setEntityType(EntityType.PIG);
+            check(h, !spell.canCast(level, p.blockPosition(), p), "7 blocks from the goblet: out of reach");
+            check(h, spell.canMobCast(level, husk.blockPosition(), husk, p), "a mob next to the filled goblet can cast it");
+            spell.castByMob(level, husk.blockPosition(), husk, p);
+            check(h, "goblet".equals(said(husk, "eu_opt_mob")) && goblet.getEntityType() == null, "the mob's cast ran and emptied the goblet");
             done.run();
             h.succeed();
         });

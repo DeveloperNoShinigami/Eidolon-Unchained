@@ -102,7 +102,10 @@ public final class PlayerChantState {
 
     public void addSign(Sign sign) {
         if (isBusy()) return;                                           // a chant is already building or winding up
-        if (!KnowledgeUtil.knowsSign(player, sign)) return;             // Eidolon's rule: only known signs
+        if (!KnowledgeUtil.knowsSign(player, sign)) {                   // Eidolon's rule: only known signs
+            tell("eidolonunchained.chant.unknown_sign", signName(sign));
+            return;
+        }
         if (sequence.size() >= EUConfig.MAX_CHANT_LENGTH.get()) { fizzle(); return; }
         if (!onSign.apply(player, sign)) return;
         sequence.add(sign);
@@ -114,6 +117,7 @@ public final class PlayerChantState {
             commitAt = longer ? now() + EUConfig.CHANT_COMMIT_DELAY_TICKS.get() : now();
             if (!longer) fire();
         } else if (!longer) {
+            tell("eidolonunchained.chant.no_match", net.minecraft.network.chat.ComponentUtils.formatList(sequence, PlayerChantState::signName));
             fizzle();
         } else {
             commitAt = -1;
@@ -224,6 +228,16 @@ public final class PlayerChantState {
             sl.playSound(null, player.blockPosition(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.5f, 1.4f);
         }
         clear(ClearReason.FIZZLE);
+    }
+
+    /** Why a sign or sequence did nothing, on the action bar (a fizzle alone reads as a broken sign). */
+    private void tell(String key, Object arg) {
+        player.displayClientMessage(net.minecraft.network.chat.Component.translatable(key, arg), true);
+    }
+
+    private static net.minecraft.network.chat.Component signName(Sign sign) {
+        var id = sign.getRegistryName();
+        return net.minecraft.network.chat.Component.translatable(id.getNamespace() + ".sign." + id.getPath());
     }
 
     private void showSign(Sign sign) {

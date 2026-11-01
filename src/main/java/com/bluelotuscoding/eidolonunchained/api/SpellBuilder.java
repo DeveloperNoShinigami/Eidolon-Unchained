@@ -32,6 +32,7 @@ public final class SpellBuilder {
     int imbueCost = 4;
     int protectionCost = 2;
     com.bluelotuscoding.eidolonunchained.api.condition.Condition requires;
+    boolean goblet;
 
     SpellBuilder(ResourceLocation id) {
         this.id = id;
@@ -116,6 +117,12 @@ public final class SpellBuilder {
         return requires(com.bluelotuscoding.eidolonunchained.api.condition.Condition.of(fn));
     }
 
+    @Info("Needs a filled goblet within 4 blocks of the caster (player or mob), which the cast empties, as Eidolon's sacrifice prayers do")
+    public SpellBuilder goblet() {
+        this.goblet = true;
+        return this;
+    }
+
     @Info("Soul shards needed to bind this (deity-bound) chant to a Deity's Protection piece (1-4, default 2)")
     public SpellBuilder protectionCost(int shards) {
         this.protectionCost = Math.max(1, Math.min(4, shards));
@@ -134,6 +141,7 @@ public final class SpellBuilder {
         spell.imbueCost = imbueCost;
         spell.protectionCost = protectionCost;
         spell.requires = requires;
+        spell.goblet = goblet;
         Spells.register(spell);
     }
 

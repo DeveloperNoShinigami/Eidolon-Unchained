@@ -52,7 +52,6 @@ public final class ChantRingRenderer {
             var signs = new ArrayList<Sign>();
             for (var id : e.getValue()) { var s = Signs.find(ResourceLocation.tryParse(id)); if (s != null) signs.add(s); }
             if (signs.isEmpty()) continue;
-            boolean self = caster == mc.player && mc.options.getCameraType().isFirstPerson();
             Vec3 look = caster instanceof Mob m ? Vec3.directionFromRotation(Mth.lerp(pt, m.xRotO, m.getXRot()), Mth.lerp(pt, m.yHeadRotO, m.yHeadRot)).normalize()
                     : caster.getViewVector(pt);
             double x = Mth.lerp(pt, caster.xOld, caster.getX()) - cam.x;
@@ -60,8 +59,11 @@ public final class ChantRingRenderer {
             double z = Mth.lerp(pt, caster.zOld, caster.getZ()) - cam.z;
             float pulse = ChantClient.WINDING.contains(e.getKey()) ? 0.75f + 0.25f * Mth.sin(caster.tickCount * 0.6f) : 1f;
             pose.pushPose();
-            pose.translate(x, y + caster.getBbHeight() * 0.55, z);
-            render(pose, caster, signs, look, self ? 0.55f * pulse : pulse);
+            // centre = eyes + look + 0.5 up - 0.85: a little below the line of sight, so it frames the target without hiding it
+            pose.translate(x, y + caster.getEyeHeight() - 0.85, z);
+            if (caster == mc.player && mc.options.getCameraType().isFirstPerson())   // own view: further out, so it frames the view instead of filling it
+                pose.translate(look.x * 0.9, look.y * 0.9 - 0.2, look.z * 0.9);
+            render(pose, caster, signs, look, pulse);
             pose.popPose();
         }
     }
@@ -75,9 +77,11 @@ public final class ChantRingRenderer {
         float yaw = (float) Mth.atan2(look.x, look.z);
         Vec3 left = new Vec3(Math.cos(yaw), 0, -Math.sin(yaw));
         Vec3 up = left.cross(look);
+        // larger than Eidolon's chanter ring (radius sqrt(n-1)/4, signs 0.175): that one floats in the open, this one sits at the
+        // caster and has to read past their own head in third person and against daylight (additive glow fades on bright skies)
         int sz = Math.max(0, signs.size() - 1);
-        float r = Mth.sqrt(sz) / 4f;
-        if (sz > 0) r = Math.max(0.3f, r);
+        float r = Mth.sqrt(sz) * 0.4f;
+        if (sz > 0) r = Math.max(0.5f, r);
         Vec3 center = look.add(0, 0.5f, 0);
         var m = pose.last().pose();
 
@@ -86,7 +90,7 @@ public final class ChantRingRenderer {
             float a = -Mth.PI / 2 - i * 2 * Mth.PI / signs.size();
             float sa = Mth.sin(a), ca = Mth.cos(a);
             Vec3 od = center.add(left.scale(r * ca)).add(up.scale(r * sa));
-            Vec3 dxd = left.scale(0.175), dyd = up.scale(0.175);
+            Vec3 dxd = left.scale(0.25), dyd = up.scale(0.25);
             Vector3f o = new Vector3f((float) od.x, (float) od.y, (float) od.z);
             Vector3f dx = new Vector3f((float) dxd.x, (float) dxd.y, (float) dxd.z);
             Vector3f dy = new Vector3f((float) dyd.x, (float) dyd.y, (float) dyd.z);
@@ -94,7 +98,7 @@ public final class ChantRingRenderer {
             float bright = Mth.clamp(Mth.sin(a + Mth.TWO_PI * caster.tickCount / 20), 0, 1);
             bright *= bright;
             bright = 0.6f + 0.4f * bright;
-            for (int j = 0; j < 2; j++) quad(sb, m, o, dx, dy, spr, s.getRed(), s.getGreen(), s.getBlue(), bright * alphaMod, j == 1);
+            for (int j = 0; j < 4; j++) quad(sb, m, o, dx, dy, spr, s.getRed(), s.getGreen(), s.getBlue(), bright * alphaMod, j % 2 == 1);   // twice per side: additive, so brighter
             dx.mul(1.75f);
             dy.mul(1.75f);
             quad(sb, m, o, dx, dy, ring, s.getRed(), s.getGreen(), s.getBlue(), alphaMod * 0.5f, false);
@@ -120,8 +124,8 @@ public final class ChantRingRenderer {
             float r1 = Mth.lerp(f1, cur.getRed(), next.getRed()), r2 = Mth.lerp(f2, cur.getRed(), next.getRed());
             float g1 = Mth.lerp(f1, cur.getGreen(), next.getGreen()), g2 = Mth.lerp(f2, cur.getGreen(), next.getGreen());
             float b1 = Mth.lerp(f1, cur.getBlue(), next.getBlue()), b2 = Mth.lerp(f2, cur.getBlue(), next.getBlue());
-            band(sb, m, center, left, up, rr, rr2, a1, a2, beam, r1, g1, b1, r2, g2, b2, alphaMod * 0.5f);
-            band(sb, m, center, left, up, rs, rs2, a1, a2, beam, r1, g1, b1, r2, g2, b2, alphaMod * 0.5f);
+            band(sb, m, center, left, up, rr, rr2, a1, a2, beam, r1, g1, b1, r2, g2, b2, alphaMod * 0.8f);
+            band(sb, m, center, left, up, rs, rs2, a1, a2, beam, r1, g1, b1, r2, g2, b2, alphaMod * 0.8f);
         }
     }
 

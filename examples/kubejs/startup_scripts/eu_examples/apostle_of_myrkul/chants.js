@@ -37,6 +37,46 @@ EidolonUnchained.prayer('eu_examples:apostle_of_myrkul_prayer')
     .power(1.0)
     .signs('eidolon:soul', 'eidolon:wicked', 'eidolon:soul')
 
+// Wave B: a goblet chant. .goblet() needs a goblet of blood within 4 blocks and empties it; the blood binds the creature you
+// look at to you (any mob, not only the undead Eidolon's Enthrall takes): it follows you and fights what hurts you.
+EidolonUnchained.chant('eu_examples:blood_bond')
+    .deity('eu_examples:apostle_of_myrkul')
+    .cost(20)
+    .delay(8)
+    .goblet()
+    .notImbuable()
+    .canCast((level, pos, player) => {
+        const hit = player.rayTrace(8)
+        return !!(hit.entity && hit.entity.living && !hit.entity.player)
+    })
+    .cast((level, pos, player) => {
+        const hit = player.rayTrace(8)
+        if (hit.entity && EidolonUnchained.enthrall(player, hit.entity))
+            level.spawnParticles('minecraft:soul', true, hit.entity.x, hit.entity.y + 1, hit.entity.z, 0.3, 0.5, 0.3, 16, 0.02)
+    })
+
+// Wave B: a support chant for mobs with the 'allies' target policy. The caster profile picks its most hurt ally in range (its
+// owner and fellow thralls if it is a thrall, its own thralls, and the Apostle's other followers) and mends it.
+EidolonUnchained.chant('eu_examples:grave_mend')
+    .deity('eu_examples:apostle_of_myrkul')
+    .cost(10)
+    .delay(4)
+    .cast((level, pos, player) => player.heal(4))
+    .mobCanCast((level, pos, caster, target) => target && target.health < target.maxHealth)
+    .targetCast((level, caster, target) => {
+        target.heal(4)
+        level.spawnParticles('minecraft:soul', true, target.x, target.y + 1, target.z, 0.3, 0.5, 0.3, 8, 0.02)
+    })
+
+EidolonUnchained.caster('eu_examples:grave_mender')
+    .chants('eu_examples:grave_mend')
+    .deity('eu_examples:apostle_of_myrkul')
+    .mana(40, 2)
+    .castInterval(60)
+    .signDelay(8)
+    .range(0, 12)
+    .targetPolicy('allies')
+
 // An Apostle of Myrkul chant that throws the spear (players: where you look; mobs / imbued / Deity's Protection: at the target).
 // The spear (eu_examples:bone_spear) is registered in apostle_of_myrkul/avatar.js.
 EidolonUnchained.chant('eu_examples:bone_volley')

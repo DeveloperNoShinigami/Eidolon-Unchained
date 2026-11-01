@@ -51,6 +51,13 @@ EidolonUnchained.codex.chapter('eu_examples:ref_chants')
     .codePage('eu_examples.codex.ref.chants.1')
     .codePage('eu_examples.codex.ref.chants.2')
 
+EidolonUnchained.codex.chapter('eu_examples:ref_thralls')
+    .category('eu_examples:dev_tutorial')
+    .icon('eidolon:goblet')
+    .titlePage('eu_examples.codex.ref.thralls.intro')
+    .codePage('eu_examples.codex.ref.thralls.1')
+    .codePage('eu_examples.codex.ref.thralls.2')
+
 EidolonUnchained.codex.chapter('eu_examples:ref_casting')
     .category('eu_examples:dev_tutorial')
     .icon('minecraft:skeleton_skull')

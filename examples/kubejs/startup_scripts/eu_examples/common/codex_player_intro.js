@@ -67,16 +67,6 @@ EidolonUnchained.codex.chapter('eu_examples:guide_chanting')
     .textPage('eu_examples.codex.guide.chanting.cost')
     .textPage('eu_examples.codex.guide.chanting.next')
 
-// One Storm chapter with the sign, its chant and its ritual together (the sign page is where the Signs chapter sends you)
-EidolonUnchained.codex.chapter('eu_examples:storm_lore')
-    .category('eu_examples:player_intro')
-    .icon('minecraft:lightning_rod')
-    .titlePage('eu_examples.codex.storm.intro')                            // heading: '.intro.title'
-    .textPage('eu_examples.codex.storm.body')
-    .signPage('eu_examples:storm')
-    .chantPage('eu_examples.codex.storm.chant', 'eu_examples:call_storm')   // Call of the Storm
-    .ritualPage('eu_examples:storm_rite')                                  // Storm Rite
-
 // ---- opened by play ----
 // After the first chant cast (discovery eu_examples:guide_first_chant)
 EidolonUnchained.codex.chapter('eu_examples:guide_imbuing')

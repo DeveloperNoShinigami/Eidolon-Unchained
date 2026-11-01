@@ -1,5 +1,5 @@
 // Phase 2 example: the Apostle's codex content (startup scripts, decision D31), in his own codex book.
-// The pantheon chapter (Light and Dark, in the standard codex) is in common/codex.js; the Storm chapter in common/codex_player_intro.js.
+// The pantheon chapter (Light and Dark, in the standard codex) is in common/codex.js; his Storm sign's tiles in common/codex_signs.js.
 // A codex book: a tab declared .book(id) leaves the standard codex and shows only in that book. The book item is the type
 // 'eidolonunchained:codex_book': right click opens it, and .geoModel gives it an animated GeckoLib model (assets/eu_examples/
 // geo|animations|textures|models/item/scripture_of_the_apostle*) that opens while its codex is on screen.
@@ -20,5 +20,14 @@ EidolonUnchained.codex.chapter('eu_examples:apostle_of_myrkul_lore')
     .textPage('eu_examples.codex.apostle_of_myrkul.body')
     .entityPage('eu_examples:apostle_of_myrkul_avatar', { text: 'eu_examples.codex.apostle_of_myrkul.avatar', rotate: -20,
         animation: 'manifest', then: 'idle', arrivalScale: 0.9, hideBelowGround: true })   // rises out of his rift, then idles at full size
-    .ritualPage('eu_examples:storm_rite')            // the ritual's id: its brazier recipe carries the same id
     .ritualPage('eu_examples:pact_of_the_grave')     // Phase 5: pledges the performer to the Apostle of Myrkul
+
+// The Storm sign is his (his first stage requires it), so its chapter lives in his book: the sign, its chant and its rite together
+EidolonUnchained.codex.chapter('eu_examples:storm_lore')
+    .category('eu_examples:necromancy')
+    .icon('minecraft:lightning_rod')
+    .titlePage('eu_examples.codex.storm.intro')                            // heading: '.intro.title'
+    .textPage('eu_examples.codex.storm.body')
+    .signPage('eu_examples:storm')
+    .chantPage('eu_examples.codex.storm.chant', 'eu_examples:call_storm')   // Call of the Storm
+    .ritualPage('eu_examples:storm_rite')                                  // the ritual's id: its brazier recipe carries the same id

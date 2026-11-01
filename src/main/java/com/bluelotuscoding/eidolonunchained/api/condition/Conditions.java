@@ -80,6 +80,12 @@ public final class Conditions {
         });
     }
 
+    @Info("A goblet within 4 blocks: goblet(true) = one holding blood, goblet(false) = an empty one")
+    public Condition goblet(boolean filled) {
+        return new Condition(filled ? "near a filled goblet" : "near an empty goblet", ctx -> ctx.getLevel() != null && ctx.getPos() != null
+                && com.bluelotuscoding.eidolonunchained.altar.Goblets.nearest(ctx.getLevel(), ctx.getPos(), filled) != null);
+    }
+
     @Info("Daytime (sun up) in the event's level")
     public Condition day() {
         return new Condition("day", ctx -> ctx.getLevel() != null && ctx.getLevel().isDay());

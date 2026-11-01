@@ -9,6 +9,7 @@ import com.bluelotuscoding.eidolonunchained.api.codex.CodexDecls;
 import com.bluelotuscoding.eidolonunchained.api.condition.Conditions;
 import com.bluelotuscoding.eidolonunchained.api.condition.Discoveries;
 import com.bluelotuscoding.eidolonunchained.api.condition.EventContext;
+import com.bluelotuscoding.eidolonunchained.thrall.Thralls;
 import com.bluelotuscoding.eidolonunchained.mixin.AltarEntriesAccessor;
 import com.bluelotuscoding.eidolonunchained.research.ResearchEvents;
 import elucent.eidolon.api.altar.AltarKeys;
@@ -141,6 +142,8 @@ public final class ContentGameTests {
         t.add(test("_r_noperf", "ritual.no_performer_refusal", ContentGameTests::ritualNoPerformer));
         t.add(test("_r_matrix", "ritual.patron_matrix", ContentGameTests::ritualPatronMatrix));
         t.add(test("_r_health", "ritual.require_health", ContentGameTests::ritualRequireHealth));
+        t.add(test("_r_goblet", "ritual.require_goblet_and_condition", ContentGameTests::ritualGoblet));
+        t.add(test("_thrall", "thrall.enthrall_core", ContentGameTests::enthrallCore));
         t.add(test("", "altar.entry_kinds_and_errors", ContentGameTests::altarEntryKinds));
         t.add(test("", "avatar.emit_options_and_defaults", ContentGameTests::avatarEmitOptions));
         t.add(test("", "avatar.reset_clears", ContentGameTests::avatarReset));
@@ -885,6 +888,85 @@ public final class ContentGameTests {
             h.succeed();
         } finally {
             for (var e : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(4))) e.discard();
+            leave(p);
+        }
+    }
+
+    /** .requireGoblet(): refused at setup without a filled goblet within 4 blocks, emptied at start; and C.goblet(filled). */
+    private static void ritualGoblet(GameTestHelper h) {
+        var p = player(h);
+        var level = h.getLevel();
+        var pos = h.absolutePos(BRAZIER);
+        var cup = h.absolutePos(new BlockPos(4, 1, 6));
+        try {
+            var ran = new AtomicBoolean(false);
+            var r = regRitual(h, ritual("eu_probe:goblet_rite").color(1, 2, 3).requireGoblet().onComplete((l, at) -> ran.set(true)), "eu_probe:goblet_rite");
+            r.reagent = new ItemStack(Items.FEATHER);
+            told(p);
+            check(h, r.setup(level, pos, 0) == Ritual.SetupResult.FAIL, "no goblet: refused at setup step 0");
+            check(h, told(p).stream().anyMatch(l -> l.contains("goblet of blood") || l.contains("eidolonunchained.ritual.no_goblet")), "the performer was told it needs a goblet");
+            check(h, level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2), e -> e.getItem().is(Items.FEATHER)).size() == 1, "the reagent came back");
+            for (var e : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(4))) e.discard();
+            level.setBlockAndUpdate(cup, Registry.GOBLET.get().defaultBlockState());
+            var goblet = (elucent.eidolon.common.tile.GobletTileEntity) level.getBlockEntity(cup);
+            var ctx = new EventContext("test").at(level, pos);
+            check(h, C.goblet(false).matches(ctx) && !C.goblet(true).matches(ctx), "C.goblet: an empty goblet nearby");
+            r.reagent = new ItemStack(Items.FEATHER);
+            check(h, r.setup(level, pos, 0) == Ritual.SetupResult.FAIL, "an empty goblet is not enough");
+            for (var e : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(4))) e.discard();
+            goblet.setEntityType(EntityType.PIG);
+            check(h, C.goblet(true).matches(ctx) && !C.goblet(false).matches(ctx), "C.goblet: a filled goblet nearby");
+            check(h, !C.goblet(true).matches(new EventContext("test").at(level, pos.offset(0, 0, 9))) && !C.goblet(false).matches(new EventContext("test").at(level, pos.offset(0, 0, 9))),
+                    "C.goblet: 7 blocks from it, no goblet either way");
+            check(h, r.setup(level, pos, 0) == Ritual.SetupResult.SUCCEED, "a filled goblet 2 blocks away lets it set up");
+            check(h, r.start(level, pos) == Ritual.RitualResult.TERMINATE && ran.get() && goblet.getEntityType() == null, "start empties the goblet and runs onComplete");
+            ran.set(false);
+            check(h, r.start(level, pos) == Ritual.RitualResult.TERMINATE && !ran.get(), "emptied while setting up: start refuses");
+            check(h, RitualBuilder.ScriptedRitual.consumeRefusal(level, pos), "and leaves the start-refusal mark (not reported as completed)");
+            h.succeed();
+        } finally {
+            for (var e : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(4))) e.discard();
+            level.setBlockAndUpdate(cup, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            leave(p);
+        }
+    }
+
+    /** EidolonUnchained.enthrall: any pathfinding mob follows and defends its owner, survives a reload, fires the enthrall discovery. */
+    private static void enthrallCore(GameTestHelper h) {
+        var p = player(h);
+        var level = h.getLevel();
+        var cow = (net.minecraft.world.entity.animal.Cow) h.spawn(EntityType.COW, new BlockPos(2, 1, 2));
+        var zombie = (net.minecraft.world.entity.monster.Zombie) h.spawn(EntityType.ZOMBIE, new BlockPos(6, 1, 6));
+        try {
+            regResearch(h, research("eu_probe:thrall_found").stars(1).discoveredBy("enthrall", C.entity("minecraft:cow")), "eu_probe:thrall_found");
+            java.util.function.Function<net.minecraft.world.entity.Mob, Long> thrallGoals = m -> m.targetSelector.getAvailableGoals().stream()
+                    .filter(g -> g.getGoal() instanceof elucent.eidolon.common.entity.ai.ThrallTargetGoal).count();
+            long zombieGoals = thrallGoals.apply(zombie);
+            check(h, thrallGoals.apply(cow) == 0 && zombieGoals == 1, "before: Eidolon gave the thrall goals to the zombie (undead) only");
+            check(h, !Thralls.enthrall(p, p) && !Thralls.enthrall(cow, p), "a player cannot be enthralled");
+            check(h, Thralls.enthrall(p, cow), "the cow is enthralled");
+            check(h, elucent.eidolon.util.EntityUtil.isEnthralledBy(cow, p) && cow.isPersistenceRequired(), "Eidolon's thrall bond, kept from despawning");
+            check(h, thrallGoals.apply(cow) == 1 && cow.getPersistentData().getBoolean("eidolonunchained:thrall_goals"), "EU gave the cow Eidolon's follow and defend goals, and marked it");
+            check(h, KnowledgeUtil.knowsResearch(p, rl("eu_probe:thrall_found")), "a player owner fires the enthrall discovery");
+            check(h, Thralls.enthrall(p, zombie) && thrallGoals.apply(zombie) == zombieGoals && !zombie.getPersistentData().getBoolean("eidolonunchained:thrall_goals"),
+                    "an undead mob keeps Eidolon's goals, none added twice");
+            check(h, !Thralls.enthrall(p, cow) || thrallGoals.apply(cow) == 1, "enthralling again adds no second goals");
+            // a reload: the saved cow comes back as a new entity with the bond and EU's goals
+            var tag = cow.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+            var copy = EntityType.COW.create(level);
+            copy.load(tag);
+            copy.setUUID(java.util.UUID.randomUUID());
+            level.addFreshEntity(copy);
+            try {
+                check(h, elucent.eidolon.util.EntityUtil.isEnthralledBy(copy, p) && thrallGoals.apply(copy) == 1, "after a reload the cow is still a thrall with its goals");
+            } finally {
+                copy.discard();
+            }
+            h.succeed();
+        } finally {
+            purgeDiscoveries("eu_probe");
+            cow.discard();
+            zombie.discard();
             leave(p);
         }
     }

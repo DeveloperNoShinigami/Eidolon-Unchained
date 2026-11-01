@@ -180,7 +180,13 @@ public final class MobChantGoal extends Goal {
                 yield mob.level().getNearestPlayer(mob.getX(), mob.getY(), mob.getZ(), p.maxRange,
                         e -> e instanceof Player pl && !pl.isCreative() && !pl.isSpectator());
             }
-            case ALLIES -> mob.getTarget();      // thrall support arrives with the enthrall integration
+            case ALLIES -> {
+                // the most hurt ally in range: its thrall owner, fellow thralls, its own thralls, team mates, the same patron's followers
+                var box = mob.getBoundingBox().inflate(p.maxRange);
+                yield mob.level().getEntitiesOfClass(LivingEntity.class, box, e -> com.bluelotuscoding.eidolonunchained.thrall.Thralls.allied(mob, e) && inRange(p, e))
+                        .stream().min(java.util.Comparator.<LivingEntity>comparingDouble(e -> e.getHealth() / e.getMaxHealth())
+                                .thenComparingDouble(mob::distanceToSqr)).orElse(null);
+            }
         };
     }
 

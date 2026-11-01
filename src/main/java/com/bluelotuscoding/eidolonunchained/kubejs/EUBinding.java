@@ -148,6 +148,11 @@ public final class EUBinding {
         return id == null ? null : id.toString();
     }
 
+    @Info("Enthrall a mob to an owner (player or mob), as Eidolon's Enthrall chant does, for any pathfinding mob: it follows and defends its owner. Fires the 'enthrall' discovery for a player owner. False for players, the owner itself or a dead target")
+    public boolean enthrall(LivingEntity owner, LivingEntity target) {
+        return com.bluelotuscoding.eidolonunchained.thrall.Thralls.enthrall(owner, target);
+    }
+
     @Info("Eidolon's soul of any living entity: mana, maxMana, takeMana, giveMana, setMaxMana, ethereal health")
     public SoulHelper soul(LivingEntity entity) {
         return EUApi.soul(entity);

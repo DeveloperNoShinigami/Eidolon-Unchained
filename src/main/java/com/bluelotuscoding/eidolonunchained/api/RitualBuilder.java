@@ -49,6 +49,7 @@ public final class RitualBuilder {
     boolean revoke;
     ResourceLocation revokeDeity;
     double revokeReputation;
+    boolean goblet;
 
     RitualBuilder(ResourceLocation id) {
         this.id = id;
@@ -122,6 +123,12 @@ public final class RitualBuilder {
         return requires(com.bluelotuscoding.eidolonunchained.api.condition.Condition.of(fn));
     }
 
+    @Info("Needs a filled goblet within 4 blocks of the brazier, emptied when the ritual starts; without one the ritual is refused before any pedestal item is taken")
+    public RitualBuilder requireGoblet() {
+        this.goblet = true;
+        return this;
+    }
+
     @Info("Pledges the performer (the nearest player) to these deities when the ritual completes. At most one may be a major (patronRequired) god; if the performer already follows a different major god the ritual is refused and the reagents are kept")
     public RitualBuilder grantsPatron(String... deityIds) {
         if (deityIds.length == 0) throw new IllegalArgumentException("Eidolon Unchained: ritual '" + id + "': grantsPatron needs at least one deity");
@@ -165,7 +172,7 @@ public final class RitualBuilder {
         if (revokeDeity != null && elucent.eidolon.common.deity.Deities.find(revokeDeity) == null)
             throw new IllegalStateException("ritual '" + id + "': revokePatron: unknown deity '" + revokeDeity + "'");
         var rite = patronRite ? new PatronRite(List.copyOf(grants), revoke, revokeDeity, revokeReputation) : null;
-        var ritual = new ScriptedRitual(symbolSprite(), color, onStart, onTick, onComplete, requires, rite);
+        var ritual = new ScriptedRitual(symbolSprite(), color, onStart, onTick, onComplete, requires, rite, goblet);
         for (var r : requirements) ritual.addRequirement(r.get());
         RitualRegistry.register(id, ritual);
     }
@@ -219,13 +226,15 @@ public final class RitualBuilder {
         private final RitualHook onComplete;
         private final com.bluelotuscoding.eidolonunchained.api.condition.Condition requires;
         private final PatronRite rite;
+        private final boolean goblet;
         private static final java.util.Set<String> REFUSED = java.util.concurrent.ConcurrentHashMap.newKeySet();
         /** The reagent this brazier burned, recorded as the recipe matched (BrazierTileEntityMixin), for the refusal refund. */
         public net.minecraft.world.item.ItemStack reagent = net.minecraft.world.item.ItemStack.EMPTY;
 
         ScriptedRitual(ResourceLocation symbol, int color, RitualHook onStart, RitualTick onTick, RitualHook onComplete,
-                       com.bluelotuscoding.eidolonunchained.api.condition.Condition requires, PatronRite rite) {
+                       com.bluelotuscoding.eidolonunchained.api.condition.Condition requires, PatronRite rite, boolean goblet) {
             super(symbol, color);
+            this.goblet = goblet;
             this.onStart = onStart;
             this.onTick = onTick;
             this.onComplete = onComplete;
@@ -246,8 +255,10 @@ public final class RitualBuilder {
             return REFUSED.remove(key(level, pos));
         }
 
-        /** Why this ritual won't start for the performer (conditions, then the patron rite), or null. */
+        /** Why this ritual won't start for the performer (goblet, conditions, then the patron rite), or null. */
         private net.minecraft.network.chat.Component refusal(Level level, BlockPos pos, net.minecraft.world.entity.player.Player player) {
+            if (goblet && com.bluelotuscoding.eidolonunchained.altar.Goblets.filled(level, pos) == null)
+                return net.minecraft.network.chat.Component.translatable("eidolonunchained.ritual.no_goblet");
             if (requires != null) {
                 var ctx = new com.bluelotuscoding.eidolonunchained.api.condition.EventContext("ritual").at(level, pos)
                         .id(getRegistryName()).with("ritual", getRegistryName()).player(player);
@@ -267,7 +278,7 @@ public final class RitualBuilder {
          */
         @Override
         public SetupResult setup(Level level, BlockPos pos, int step) {
-            if (step == 0 && !level.isClientSide() && (requires != null || rite != null)) {
+            if (step == 0 && !level.isClientSide() && (requires != null || rite != null || goblet)) {
                 var player = performer(level, pos);
                 var why = refusal(level, pos, player);
                 if (why != null) {
@@ -290,7 +301,7 @@ public final class RitualBuilder {
 
         @Override
         public Ritual cloneRitual() {
-            var copy = new ScriptedRitual(getSymbol(), getColor(), onStart, onTick, onComplete, requires, rite);
+            var copy = new ScriptedRitual(getSymbol(), getColor(), onStart, onTick, onComplete, requires, rite, goblet);
             copy.addRequirements(getRequirements());
             return copy;
         }
@@ -307,6 +318,13 @@ public final class RitualBuilder {
                     return RitualResult.TERMINATE;
                 }
                 rite.apply((net.minecraft.server.level.ServerPlayer) player);
+            }
+            if (!level.isClientSide() && goblet && !com.bluelotuscoding.eidolonunchained.altar.Goblets.drain(level, pos)) {
+                // emptied while the ritual set up
+                var player = performer(level, pos);
+                if (player != null) player.displayClientMessage(net.minecraft.network.chat.Component.translatable("eidolonunchained.ritual.no_goblet"), true);
+                REFUSED.add(key(level, pos));
+                return RitualResult.TERMINATE;
             }
             try {
                 if (onComplete != null) {

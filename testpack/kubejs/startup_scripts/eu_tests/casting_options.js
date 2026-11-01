@@ -63,6 +63,12 @@ EidolonUnchained.chant('eu_examples:opt_nether')
     .cast((level, pos, player) => player.persistentData.putString('eu_opt_cast', 'nether'))
     .mobCast((level, pos, caster, target) => caster.persistentData.putString('eu_opt_mob', 'nether'))
 
+// .goblet(): needs a filled goblet within 4 blocks and empties it, for players and mobs.
+EidolonUnchained.chant('eu_examples:opt_goblet')
+    .goblet()
+    .cast((level, pos, player) => player.persistentData.putString('eu_opt_cast', 'goblet'))
+    .mobCast((level, pos, caster, target) => caster.persistentData.putString('eu_opt_mob', 'goblet'))
+
 // A chant that is the start of a longer one (commit window): opt_c, opt_c and opt_c, opt_c, opt_a.
 EidolonUnchained.chant('eu_examples:opt_short').cost(2).delay(2)
     .cast((level, pos, player) => player.persistentData.putString('eu_opt_cast', 'short'))

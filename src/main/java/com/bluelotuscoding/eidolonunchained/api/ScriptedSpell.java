@@ -54,6 +54,7 @@ public final class ScriptedSpell extends StaticSpell {
     int imbueCost = 4;
     int protectionCost = 2;
     @Nullable com.bluelotuscoding.eidolonunchained.api.condition.Condition requires;
+    boolean goblet;
 
     private final @Nullable CastCheck canCast;
     private final CastAction cast;
@@ -104,6 +105,7 @@ public final class ScriptedSpell extends StaticSpell {
     public boolean canMobCast(Level level, BlockPos pos, LivingEntity caster, @Nullable LivingEntity target) {
         if (!com.bluelotuscoding.eidolonunchained.patron.Patrons.isFollower(caster, deity)) return false;   // D55: a mob needs that patron
         if (!requirementsMet(level, caster.blockPosition(), null, target)) return false;
+        if (goblet && com.bluelotuscoding.eidolonunchained.altar.Goblets.filled(level, caster.blockPosition()) == null) return false;
         if (mobCanCast == null) return true;
         try {
             return mobCanCast.test(level, pos, caster, target);
@@ -114,6 +116,7 @@ public final class ScriptedSpell extends StaticSpell {
     }
 
     public void castByMob(Level level, BlockPos pos, LivingEntity caster, @Nullable LivingEntity target) {
+        if (goblet) com.bluelotuscoding.eidolonunchained.altar.Goblets.drain(level, caster.blockPosition());
         try {
             if (mobCast != null) mobCast.cast(level, pos, caster, target);
             else if (targetCast != null && target != null) targetCast.cast(level, caster, target);
@@ -158,6 +161,10 @@ public final class ScriptedSpell extends StaticSpell {
             if (player instanceof ServerPlayer sp) sp.displayClientMessage(Component.translatable("eidolonunchained.chant.conditions_unmet"), true);
             return false;
         }
+        if (goblet && com.bluelotuscoding.eidolonunchained.altar.Goblets.filled(level, pos) == null) {
+            if (player instanceof ServerPlayer sp) sp.displayClientMessage(Component.translatable("eidolonunchained.chant.no_goblet"), true);
+            return false;
+        }
         if (canCast == null) return true;
         try {
             return canCast.test(level, pos, player);
@@ -171,6 +178,7 @@ public final class ScriptedSpell extends StaticSpell {
     public void cast(Level level, BlockPos pos, Player player) {
         if (level.isClientSide) return;               // Eidolon's SpellCastPacket replays cast() on tracking clients: scripts and mana run once, on the server
         ISoul.expendMana(player, getCost());          // as Eidolon's own spells do in their cast (creative pays nothing)
+        if (goblet) com.bluelotuscoding.eidolonunchained.altar.Goblets.drain(level, pos);
         try {
             cast.cast(level, pos, player);
         } catch (RuntimeException e) {

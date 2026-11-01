@@ -5,6 +5,8 @@ ServerEvents.recipes(event => {
     event.recipes.eidolon.chant('eu_examples:bone_shield', ['eidolon:soul', 'eidolon:wicked', 'eidolon:wicked'])   // wicked, soul, wicked is Hexblades' hex_pray
     event.recipes.eidolon.chant('eu_examples:grave_curse', ['eidolon:death', 'eidolon:wicked', 'eidolon:death'])   // wicked x3 is Eidolon's Dark Prayer
     event.recipes.eidolon.chant('eu_examples:bone_volley', ['eidolon:soul', 'eidolon:death', 'eidolon:soul'])   // soul, wicked, soul is the Apostle's prayer
+    event.recipes.eidolon.chant('eu_examples:blood_bond', ['eidolon:death', 'eidolon:blood', 'eidolon:death'])   // Wave B: needs a goblet of blood
+    event.recipes.eidolon.chant('eu_examples:grave_mend', ['eidolon:soul', 'eidolon:soul', 'eidolon:death'])
 
     // Scripted imbue recipes (see common/chants.js for how they work):
     // - the bone blade (the Apostle's): only the Apostle's chants, one line per allowed chant; 3 shard slots each
