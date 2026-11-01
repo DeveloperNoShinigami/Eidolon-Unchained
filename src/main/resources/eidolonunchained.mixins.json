@@ -10,7 +10,11 @@
     "CenserTileEntityMixin"
   ],
   "client": [
-    "EidolonManaBarMixin"
+    "CodexGuiAccessor",
+    "EidolonManaBarMixin",
+    "SignEntryAccessor",
+    "SignIndexPageAccessor",
+    "SignPageAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

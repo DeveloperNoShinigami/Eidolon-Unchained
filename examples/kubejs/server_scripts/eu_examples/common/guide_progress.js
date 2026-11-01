@@ -13,7 +13,9 @@ EidolonUnchainedEvents.discoveries(event => {
     // Altar and Incense: the first ritual the player completes, any ritual
     event.discover('eu_examples:guide_first_ritual').on('ritual')
 
-    // Discoveries (research): holding note-taking tools
+    // Crafting: holding a crucible
+    event.discover('eu_examples:guide_crucible').on('equip', 'eidolon:crucible')
+    // Research: holding note-taking tools
     event.discover('eu_examples:guide_notes').on('equip', 'eidolon:notetaking_tools')
 
     // Hexblades (one of two ways): holding any hexblade

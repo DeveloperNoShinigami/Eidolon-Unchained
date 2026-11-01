@@ -2,6 +2,7 @@
 // The first chapters are open; the others show as blank locked slots in the index until the player does something, through the
 // chapter locks .requiresDiscovery(id) / .requiresFact(id) (also .requiresResearch, .requiresSign, .requiresReputation).
 // The discoveries and facts that open them are in server_scripts/eu_examples/common/guide_progress.js.
+// Every chapter ends with a page saying what opens next, so the player always knows where to go.
 // Items open chapters from their tooltip (codex in the hotbar, hold the Open Codex key): a chapter's icon and title-page
 // items link by themselves, .linkItems(...) adds more.
 // Text is in assets/eu_examples/lang/en_us.json under eu_examples.codex.guide.*; titlePage('k') shows 'k.title' above 'k'.
@@ -10,7 +11,7 @@ EidolonUnchained.codex.category('eu_examples:player_intro')
     .color(214, 190, 120)
     .before('eu_examples:dev_tutorial')             // the tab's place: right before the dev tab (.after(id) and .order(n) also work)
 
-// Open from the start
+// ---- open from the start ----
 EidolonUnchained.codex.chapter('eu_examples:guide_start')
     .category('eu_examples:player_intro')
     .icon('eidolon:codex')
@@ -49,16 +50,24 @@ EidolonUnchained.codex.chapter('eu_examples:guide_reputation')
     .textPage('eu_examples.codex.guide.reputation.mana')
     .textPage('eu_examples.codex.guide.reputation.next')
 
-// Open from the start
+// Signs on slots: hover a known sign in the codex and press a slot key (no command needed)
+EidolonUnchained.codex.chapter('eu_examples:guide_signs')
+    .category('eu_examples:player_intro')
+    .icon('minecraft:paper')
+    .titlePage('eu_examples.codex.guide.signs.intro')
+    .textPage('eu_examples.codex.guide.signs.slots')
+    .textPage('eu_examples.codex.guide.signs.speak')
+    .textPage('eu_examples.codex.guide.signs.next')
+
 EidolonUnchained.codex.chapter('eu_examples:guide_chanting')
     .category('eu_examples:player_intro')
     .icon('minecraft:lightning_rod')
     .titlePage('eu_examples.codex.guide.chanting.intro')
-    .textPage('eu_examples.codex.guide.chanting.slots')
+    .textPage('eu_examples.codex.guide.chanting.how')
     .textPage('eu_examples.codex.guide.chanting.cost')
     .textPage('eu_examples.codex.guide.chanting.next')
 
-// Open from the start, next to Chanting: one Storm chapter with the sign, its chant and its ritual together
+// One Storm chapter with the sign, its chant and its ritual together (the sign page is where the Signs chapter sends you)
 EidolonUnchained.codex.chapter('eu_examples:storm_lore')
     .category('eu_examples:player_intro')
     .icon('minecraft:lightning_rod')
@@ -68,7 +77,8 @@ EidolonUnchained.codex.chapter('eu_examples:storm_lore')
     .chantPage('eu_examples.codex.storm.chant', 'eu_examples:call_storm')   // Call of the Storm
     .ritualPage('eu_examples:storm_rite')                                  // Storm Rite
 
-// Opens after the first chant cast (discovery eu_examples:guide_first_chant)
+// ---- opened by play ----
+// After the first chant cast (discovery eu_examples:guide_first_chant)
 EidolonUnchained.codex.chapter('eu_examples:guide_imbuing')
     .category('eu_examples:player_intro')
     .icon('minecraft:golden_sword')
@@ -78,7 +88,7 @@ EidolonUnchained.codex.chapter('eu_examples:guide_imbuing')
     .textPage('eu_examples.codex.guide.imbuing.protect')
     .textPage('eu_examples.codex.guide.imbuing.next')
 
-// Opens after casting from an imbued weapon or holding a hexblade (fact eu_examples:guide_weapons)
+// After casting from an imbued weapon or holding a hexblade (fact eu_examples:guide_weapons)
 EidolonUnchained.codex.chapter('eu_examples:guide_hexblades')
     .category('eu_examples:player_intro')
     .icon('eu_examples:bone_blade')
@@ -88,7 +98,7 @@ EidolonUnchained.codex.chapter('eu_examples:guide_hexblades')
     .textPage('eu_examples.codex.guide.hexblades.divine')
     .textPage('eu_examples.codex.guide.hexblades.next')
 
-// Opens with the pledge, like Reputation and Mana
+// With the pledge, like Reputation and Mana
 EidolonUnchained.codex.chapter('eu_examples:guide_damage')
     .category('eu_examples:player_intro')
     .icon('minecraft:wither_skeleton_skull')
@@ -96,18 +106,20 @@ EidolonUnchained.codex.chapter('eu_examples:guide_damage')
     .titlePage('eu_examples.codex.guide.damage.intro')
     .textPage('eu_examples.codex.guide.damage.rules')
     .textPage('eu_examples.codex.guide.damage.followers')
+    .textPage('eu_examples.codex.guide.damage.mobs')
     .textPage('eu_examples.codex.guide.damage.next')
 
-// Opens when the player holds a brazier (discovery eu_examples:guide_brazier)
+// When the player holds a brazier (discovery eu_examples:guide_brazier)
 EidolonUnchained.codex.chapter('eu_examples:guide_rituals')
     .category('eu_examples:player_intro')
     .icon('eidolon:brazier')
     .requiresDiscovery('eu_examples:guide_brazier')
     .titlePage('eu_examples.codex.guide.rituals.intro')
     .textPage('eu_examples.codex.guide.rituals.parts')
+    .textPage('eu_examples.codex.guide.rituals.kinds')
     .textPage('eu_examples.codex.guide.rituals.next')
 
-// Opens after the first completed ritual (discovery eu_examples:guide_first_ritual)
+// After the first completed ritual (discovery eu_examples:guide_first_ritual)
 EidolonUnchained.codex.chapter('eu_examples:guide_altar')
     .category('eu_examples:player_intro')
     .icon('eidolon:censer')
@@ -118,11 +130,22 @@ EidolonUnchained.codex.chapter('eu_examples:guide_altar')
     .textPage('eu_examples.codex.guide.altar.incense')
     .textPage('eu_examples.codex.guide.altar.next')
 
-// Opens when the player holds note-taking tools (discovery eu_examples:guide_notes)
+// When the player holds a crucible (discovery eu_examples:guide_crucible)
+EidolonUnchained.codex.chapter('eu_examples:guide_crafting')
+    .category('eu_examples:player_intro')
+    .icon('eidolon:crucible')
+    .requiresDiscovery('eu_examples:guide_crucible')
+    .titlePage('eu_examples.codex.guide.crafting.intro')
+    .textPage('eu_examples.codex.guide.crafting.crucible')
+    .textPage('eu_examples.codex.guide.crafting.more')
+    .textPage('eu_examples.codex.guide.crafting.next')
+
+// When the player holds note-taking tools (discovery eu_examples:guide_notes)
 EidolonUnchained.codex.chapter('eu_examples:guide_research')
     .category('eu_examples:player_intro')
     .icon('eidolon:notetaking_tools')
     .requiresDiscovery('eu_examples:guide_notes')
     .titlePage('eu_examples.codex.guide.research.intro')
+    .textPage('eu_examples.codex.guide.research.tasks')
     .textPage('eu_examples.codex.guide.research.discoveries')
     .textPage('eu_examples.codex.guide.research.end')

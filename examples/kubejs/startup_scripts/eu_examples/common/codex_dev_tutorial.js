@@ -79,6 +79,13 @@ EidolonUnchained.codex.chapter('eu_examples:ref_hexblades')
     .codePage('eu_examples.codex.ref.hexblades.1')
     .codePage('eu_examples.codex.ref.hexblades.2')
 
+EidolonUnchained.codex.chapter('eu_examples:ref_avatars')
+    .category('eu_examples:dev_tutorial')
+    .icon('minecraft:totem_of_undying')
+    .titlePage('eu_examples.codex.ref.avatars.intro')
+    .codePage('eu_examples.codex.ref.avatars.1')
+    .codePage('eu_examples.codex.ref.avatars.2')
+
 EidolonUnchained.codex.chapter('eu_examples:ref_damage')
     .category('eu_examples:dev_tutorial')
     .icon('minecraft:wither_skeleton_skull')
