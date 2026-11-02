@@ -42,34 +42,51 @@ public final class ChantRingRenderer {
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
         var mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null || ChantClient.RINGS.isEmpty()) return;
-        var pose = event.getPoseStack();
-        var cam = mc.gameRenderer.getMainCamera().getPosition();
+        if (mc.level == null || mc.player == null || ChantClient.RINGS.isEmpty() && ChantClient.ENDINGS.isEmpty()) return;
         float pt = event.getPartialTick();
         for (var e : new ArrayList<>(ChantClient.RINGS.entrySet())) {
             var entity = mc.level.getEntity(e.getKey());
             if (!(entity instanceof LivingEntity caster) || !caster.isAlive()) { ChantClient.RINGS.remove(e.getKey()); continue; }
-            var signs = new ArrayList<Sign>();
-            for (var id : e.getValue()) { var s = Signs.find(ResourceLocation.tryParse(id)); if (s != null) signs.add(s); }
-            if (signs.isEmpty()) continue;
-            Vec3 look = caster instanceof Mob m ? Vec3.directionFromRotation(Mth.lerp(pt, m.xRotO, m.getXRot()), Mth.lerp(pt, m.yHeadRotO, m.yHeadRot)).normalize()
-                    : caster.getViewVector(pt);
-            double x = Mth.lerp(pt, caster.xOld, caster.getX()) - cam.x;
-            double y = Mth.lerp(pt, caster.yOld, caster.getY()) - cam.y;
-            double z = Mth.lerp(pt, caster.zOld, caster.getZ()) - cam.z;
             float pulse = ChantClient.WINDING.contains(e.getKey()) ? 0.75f + 0.25f * Mth.sin(caster.tickCount * 0.6f) : 1f;
-            pose.pushPose();
-            // centre = eyes + look + 0.5 up - 0.85: a little below the line of sight, so it frames the target without hiding it
-            pose.translate(x, y + caster.getEyeHeight() - 0.85, z);
-            if (caster == mc.player && mc.options.getCameraType().isFirstPerson())   // own view: further out, so it frames the view instead of filling it
-                pose.translate(look.x * 0.9, look.y * 0.9 - 0.2, look.z * 0.9);
-            render(pose, caster, signs, look, pulse);
-            pose.popPose();
+            draw(event.getPoseStack(), caster, e.getValue(), pt, pulse, 1, 0);
+        }
+        // a ring that just ended (Eidolon's chanter deathTimer): a cast one is drawn three times over (additive, so it flares)
+        // and fades; a failed one fades faster while drifting forward and widening
+        for (var e : new ArrayList<>(ChantClient.ENDINGS.entrySet())) {
+            var end = e.getValue();
+            float left = 1 - (mc.level.getGameTime() - end.start() + pt) / ChantClient.ENDING_TICKS;
+            if (left <= 0 || !(mc.level.getEntity(e.getKey()) instanceof LivingEntity caster)) { ChantClient.ENDINGS.remove(e.getKey()); continue; }
+            float a = left * left;
+            if (end.cast()) draw(event.getPoseStack(), caster, end.signs(), pt, a, 3, 0);
+            else draw(event.getPoseStack(), caster, end.signs(), pt, a * a, 1, 1 - a * a);
         }
     }
 
-    /** Port of Eidolon's ChantCasterRenderer geometry, centred on the caster. */
-    public static void render(PoseStack pose, LivingEntity caster, List<Sign> signs, Vec3 look, float alphaMod) {
+    private static void draw(PoseStack pose, LivingEntity caster, List<String> ids, float pt, float alphaMod, int passes, float drift) {
+        var mc = Minecraft.getInstance();
+        var signs = new ArrayList<Sign>();
+        for (var id : ids) { var s = Signs.find(ResourceLocation.tryParse(id)); if (s != null) signs.add(s); }
+        if (signs.isEmpty()) return;
+        var cam = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 look = caster instanceof Mob m ? Vec3.directionFromRotation(Mth.lerp(pt, m.xRotO, m.getXRot()), Mth.lerp(pt, m.yHeadRotO, m.yHeadRot)).normalize()
+                : caster.getViewVector(pt);
+        double x = Mth.lerp(pt, caster.xOld, caster.getX()) - cam.x;
+        double y = Mth.lerp(pt, caster.yOld, caster.getY()) - cam.y;
+        double z = Mth.lerp(pt, caster.zOld, caster.getZ()) - cam.z;
+        pose.pushPose();
+        if (caster == mc.player && mc.options.getCameraType().isFirstPerson()) {
+            // own view: centre on the crosshair (eyes + 1.9 along the look; render() adds look + 0.5 up), so the circle frames the aim
+            pose.translate(x + look.x * 0.9, y + caster.getEyeHeight() - 0.5 + look.y * 0.9, z + look.z * 0.9);
+        } else {
+            // centre = eyes + look + 0.5 up - 0.85: a little below the line of sight, so it frames the target without hiding it
+            pose.translate(x, y + caster.getEyeHeight() - 0.85, z);
+        }
+        for (int i = 0; i < passes; i++) render(pose, caster, signs, look, alphaMod, drift);
+        pose.popPose();
+    }
+
+    /** Port of Eidolon's ChantCasterRenderer geometry, centred on the caster; {@code drift} (0..1) is its failing ring's push out. */
+    public static void render(PoseStack pose, LivingEntity caster, List<Sign> signs, Vec3 look, float alphaMod, float drift) {
         var mc = Minecraft.getInstance();
         VertexConsumer sb = ClientEvents.getDelayedRender().getBuffer(RenderUtil.GLOWING_BLOCK_PARTICLE);
         TextureAtlasSprite beam = mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(new ResourceLocation(Eidolon.MODID, "particle/beam"));
@@ -82,7 +99,8 @@ public final class ChantRingRenderer {
         int sz = Math.max(0, signs.size() - 1);
         float r = Mth.sqrt(sz) * 0.4f;
         if (sz > 0) r = Math.max(0.5f, r);
-        Vec3 center = look.add(0, 0.5f, 0);
+        r += 0.25f * drift;
+        Vec3 center = look.add(0, 0.5f, 0).add(look.scale(drift));
         var m = pose.last().pose();
 
         int i = 0;

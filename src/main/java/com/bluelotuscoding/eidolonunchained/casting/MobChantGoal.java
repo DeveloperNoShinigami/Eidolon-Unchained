@@ -55,6 +55,7 @@ public final class MobChantGoal extends Goal {
     private int timer;
     private int windup = -1;                    // ticks left before the built chant releases (-1 = still building)
     private boolean interrupted;
+    private boolean castDone;                   // the chant went off (stop() tells clients, so the ring flares)
 
     public MobChantGoal(Mob mob) {
         this.mob = mob;
@@ -147,7 +148,8 @@ public final class MobChantGoal extends Goal {
         current = null;
         target = null;
         built.clear();
-        syncRing();
+        EUNetwork.sendToTracking(mob, new MobChantStatePacket(mob.getId(), List.of(), castDone));   // a cast ring flares, others fail outward
+        castDone = false;
     }
 
     private void syncRing() {
@@ -167,6 +169,7 @@ public final class MobChantGoal extends Goal {
 
     private void finish(String reason) {
         if (!"cast".equals(reason)) onInterrupted.on(mob, current, target, null, List.copyOf(built), reason);
+        else castDone = true;
         current = null;
     }
 

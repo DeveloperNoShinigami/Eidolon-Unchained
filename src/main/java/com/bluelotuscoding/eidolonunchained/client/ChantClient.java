@@ -66,12 +66,28 @@ public final class ChantClient {
     }
 
     public static void acceptMob(com.bluelotuscoding.eidolonunchained.network.MobChantStatePacket p) {
-        setRing(p.entityId(), p.signs(), false);
+        setRing(p.entityId(), p.signs(), p.cast());
     }
 
+    /** A ring that just ended, shown for {@link #ENDING_TICKS} like Eidolon's chanter: flaring if cast, failing outward if not. */
+    public record Ending(List<String> signs, boolean cast, long start) {
+    }
+
+    public static final int ENDING_TICKS = 20;
+    public static final java.util.Map<Integer, Ending> ENDINGS = new java.util.HashMap<>();
+
+    /** An empty list ends the ring; {@code winding} then means the chant went off. */
     private static void setRing(int entityId, List<String> ringSigns, boolean winding) {
-        if (ringSigns.isEmpty()) { RINGS.remove(entityId); WINDING.remove(entityId); }
-        else { RINGS.put(entityId, ringSigns); if (winding) WINDING.add(entityId); else WINDING.remove(entityId); }
+        if (ringSigns.isEmpty()) {
+            var old = RINGS.remove(entityId);
+            WINDING.remove(entityId);
+            var level = Minecraft.getInstance().level;
+            if (old != null && level != null) ENDINGS.put(entityId, new Ending(old, winding, level.getGameTime()));
+        } else {
+            ENDINGS.remove(entityId);
+            RINGS.put(entityId, ringSigns);
+            if (winding) WINDING.add(entityId); else WINDING.remove(entityId);
+        }
     }
 
     @Mod.EventBusSubscriber(modid = EidolonUnchained.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
@@ -95,6 +111,7 @@ public final class ChantClient {
         public static void onLoggingOut(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
             RINGS.clear();
             WINDING.clear();
+            ENDINGS.clear();
         }
 
         @SubscribeEvent

@@ -239,7 +239,7 @@ public final class ImbueCasting {
                     b.nextAt = t + EUConfig.CHANT_BUILD_SIGN_DELAY_TICKS.get();
                     if (b.shown == b.signs.size()) { b.nextAt = t + b.windup; b.winding = true; }
                 } else {
-                    EUNetwork.sendToTrackingAndSelf(entity, new MobChantStatePacket(entity.getId(), List.of()));
+                    EUNetwork.sendToTrackingAndSelf(entity, new MobChantStatePacket(entity.getId(), List.of(), true));
                     it.remove();
                     try { b.action.run(); } catch (RuntimeException ex) { EidolonUnchained.LOGGER.error("chant build action threw: {}", ex.toString()); }
                 }
@@ -250,7 +250,7 @@ public final class ImbueCasting {
             var e = it.next();
             var entity = e.getKey();
             if (entity == null || !entity.isAlive() || entity.level().getGameTime() >= e.getValue()) {
-                if (entity != null) EUNetwork.sendToTrackingAndSelf(entity, new MobChantStatePacket(entity.getId(), List.of()));
+                if (entity != null) EUNetwork.sendToTrackingAndSelf(entity, new MobChantStatePacket(entity.getId(), List.of(), true));
                 it.remove();
             }
         }

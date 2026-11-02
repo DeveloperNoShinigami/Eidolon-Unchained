@@ -67,6 +67,7 @@ public final class PlayerChantState {
     private @Nullable Spell buildingSpell;
     private long nextSignAt = -1;
     private @Nullable Runnable releaseAction;
+    private boolean casting;                     // only during release()'s sync: tells clients the chant went off
 
     private PlayerChantState(ServerPlayer player) {
         this.player = player;
@@ -206,14 +207,17 @@ public final class PlayerChantState {
     private void release() {
         var spell = winding; var seq = windingSeq; var action = releaseAction;
         winding = null; windingSeq = null; castAt = -1; releaseAction = null;
-        sync();                                                             // the ring disappears on release
-        if (spell == null || seq == null) return;
         var level = player.level();
         var pos = player.blockPosition();
+        boolean ok = spell != null && seq != null && (action != null || spell.canCast(level, pos, player, seq));
+        casting = ok;
+        sync();                                                             // the ring ends on release: flares if cast, else fails
+        casting = false;
+        if (spell == null || seq == null) return;
         if (action != null) {
             action.run();
             Networking.sendToTracking(level, pos, new SpellCastPacket(player, pos, spell, seq));
-        } else if (spell.canCast(level, pos, player, seq)) {
+        } else if (ok) {
             spell.cast(level, pos, player, seq);
             Networking.sendToTracking(level, pos, new SpellCastPacket(player, pos, spell, seq));
         } else if (level instanceof ServerLevel sl) {
@@ -342,7 +346,7 @@ public final class PlayerChantState {
         var shown = isWinding ? java.util.Arrays.asList(windingSeq.toArray()) : sequence;
         var spell = isWinding ? winding : resolved();
         var ids = shown.stream().map(s -> s.getRegistryName().toString()).toList();
-        return new ChantStatePacket(player.getId(), isWinding, ids,
+        return new ChantStatePacket(player.getId(), isWinding || casting, ids,   // winding with no signs = just cast (D41 flare)
                 spell == null ? "" : spell.getRegistryName().toString(), spell == null ? 0 : spell.getCost(), slotIds());
     }
 }
