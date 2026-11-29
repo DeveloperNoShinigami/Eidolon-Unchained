@@ -263,6 +263,14 @@ public final class EUGameTests {
         if (ch != null) ch.close();
     }
 
+    /** Every packet the server sent the test player since last asked (drains the connection). */
+    static List<Object> outbound(ServerPlayer p) {
+        var packets = new ArrayList<Object>();
+        var ch = CHANNELS.get(p.getUUID());
+        for (Object m; (m = ch.readOutbound()) != null; ) packets.add(m);
+        return packets;
+    }
+
     /** System chat lines the player got since last asked, as plain text. */
     static List<String> told(ServerPlayer p) {
         var lines = new ArrayList<String>();
