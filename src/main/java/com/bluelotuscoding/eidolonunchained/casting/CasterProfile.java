@@ -30,6 +30,8 @@ public final class CasterProfile {
     public final Map<ResourceLocation, Integer> cooldowns = new HashMap<>();
     public TargetPolicy targetPolicy = TargetPolicy.ATTACK_TARGET;
     public boolean suppressMeleeWhileCasting = true;
+    /** The reputation a hexblade this mob wields counts as its devotion (thralls use their owner's instead). */
+    public double devotion = 0;
 
     public CasterProfile(ResourceLocation id) {
         this.id = id;
@@ -49,6 +51,7 @@ public final class CasterProfile {
         c.cooldowns.putAll(cooldowns);
         c.targetPolicy = targetPolicy;
         c.suppressMeleeWhileCasting = suppressMeleeWhileCasting;
+        c.devotion = devotion;
         return c;
     }
 

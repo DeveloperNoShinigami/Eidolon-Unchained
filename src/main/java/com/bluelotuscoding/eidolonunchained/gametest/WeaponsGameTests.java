@@ -2,7 +2,12 @@ package com.bluelotuscoding.eidolonunchained.gametest;
 
 import com.bluelotuscoding.eidolonunchained.EUConfig;
 import com.bluelotuscoding.eidolonunchained.EidolonUnchained;
+import com.bluelotuscoding.eidolonunchained.casting.CasterProfile;
+import com.bluelotuscoding.eidolonunchained.casting.CasterProfileResolver;
+import com.bluelotuscoding.eidolonunchained.casting.MobCasting;
 import com.bluelotuscoding.eidolonunchained.casting.PlayerChantState;
+import elucent.eidolon.capability.IReputation;
+import elucent.eidolon.util.EntityUtil;
 import com.bluelotuscoding.eidolonunchained.api.EUApi;
 import com.bluelotuscoding.eidolonunchained.api.HexbladeHelper;
 import com.bluelotuscoding.eidolonunchained.api.ScriptedSpell;
@@ -134,6 +139,12 @@ public final class WeaponsGameTests {
         t.add(test("", "hexblade.builder_base_stats", 100, WeaponsGameTests::hexbladeBaseStats));
         t.add(test("", "hexblade.helper_api_and_hexblades_renewed", 100, WeaponsGameTests::hexbladeHelperApi));
         t.add(test("_timed", "hexblade.mob_wielder_hit_is_divine", 200, WeaponsGameTests::hexbladeMobWielder));
+        // mobs awaken hexblades (Wave C step 10)
+        t.add(test("", "hexblade.mob_devotion_sources", 100, WeaponsGameTests::hexbladeMobDevotion));
+        t.add(test("", "hexblade.mob_tick_awaken_drain_sleep", 100, WeaponsGameTests::hexbladeMobTick));
+        t.add(test("_timed", "hexblade.mob_real_ticks_awaken_and_divine_hit", 200, WeaponsGameTests::hexbladeMobRealTicks));
+        t.add(test("_timed", "hexblade.player_awakened_swing_damages_zombie_then_kills_it", 200, WeaponsGameTests::hexbladePlayerSwingZombie));
+        t.add(test("_timed", "hexblade.mob_hit_fires_on_hit_once", 200, WeaponsGameTests::hexbladeMobOnHitOnce));
         return EUGameTests.only(t);
     }
 
@@ -1400,6 +1411,291 @@ public final class WeaponsGameTests {
         } finally {
             if (!handedOff) EUGameTests.leave(p);
         }
+    }
+
+    // ---- mobs wield hexblades (Wave C step 10) ----
+
+    private static final ResourceLocation BLADE_WIELDER = EUGameTests.rl("eu_examples:blade_wielder");   // hexblade.js: .devotion(60), no chants
+
+    /** A mob's devotion: the entity's own NBT, else its profile's .devotion, but a thrall of a player uses that player's reputation. */
+    private static void hexbladeMobDevotion(GameTestHelper h) {
+        var hb = blade(h);
+        var p = EUGameTests.player(h);
+        try {
+            p.setGameMode(GameType.SURVIVAL);
+            follow(h, p, 10);
+            var profile = CasterProfile.find(BLADE_WIELDER);
+            check(h, profile != null && profile.devotion == 60 && profile.spells.isEmpty(), "eu_examples:blade_wielder: devotion 60 and no chants, got " + (profile == null ? null : profile.devotion + "/" + profile.spells));
+            check(h, new CasterProfile(BLADE_WIELDER).devotion == 0, "the default devotion is 0");
+            var skel = mob(h, EntityType.WITHER_SKELETON, 6, 6);
+            check(h, hb.devotion(skel) == 0, "a mob with no profile and no owner has devotion 0, got " + hb.devotion(skel));
+
+            CasterProfileResolver.setEntityProfile(skel, BLADE_WIELDER);
+            check(h, MobCasting.refresh(skel) == null && CasterProfileResolver.cached(skel) == null, "a profile without chants makes no caster");
+            check(h, hb.devotion(skel) == 60, "the profile's devotion, got " + hb.devotion(skel));
+            var stack = new ItemStack(hb);
+            check(h, hb.setAwakened(stack, skel, true), "a follower mob awakens a charged blade");
+            check(h, Math.abs(HexbladeItem.awakenedDamage(stack) - (2 + 6)) < EPS && Math.abs(HexbladeItem.elementalPower(stack) - 6) < EPS, "devotion 60 feeds awakenedDamage (2 + 60/10) and elemental power (60/10), got " + HexbladeItem.awakenedDamage(stack) + " / " + HexbladeItem.elementalPower(stack));
+
+            var root = skel.getPersistentData().getCompound(EidolonUnchained.MOD_ID);
+            var caster = root.getCompound("caster");
+            caster.putDouble("devotion", 25);                                // the entity NBT beats the profile
+            root.put("caster", caster);
+            skel.getPersistentData().put(EidolonUnchained.MOD_ID, root);
+            check(h, hb.devotion(skel) == 25, "entity NBT caster.devotion overrides the profile, got " + hb.devotion(skel));
+
+            EntityUtil.enthrall(p, skel);                                    // a thrall: the owner's reputation, not the profile's
+            check(h, hb.devotion(skel) == 10, "a thrall of a player uses the owner's reputation (10), got " + hb.devotion(skel));
+            var reputation = h.getLevel().getServer().overworld().getCapability(IReputation.INSTANCE).resolve().orElseThrow();
+            reputation.setReputation(p.getUUID(), APOSTLE, 40);              // straight on the capability: Patrons.setReputation stops at the acolyte stage (10)
+            check(h, hb.devotion(skel) == 40, "...and follows it as it changes, got " + hb.devotion(skel));
+
+            var offline = UUID.randomUUID();                                 // an owner who is not online but has reputation
+            reputation.setReputation(offline, APOSTLE, 33);
+            skel.getPersistentData().putUUID(EntityUtil.THRALL_KEY, offline);
+            check(h, hb.devotion(skel) == 33, "an offline owner's reputation counts too, got " + hb.devotion(skel));
+
+            var g = golem(h, 2, 6);                                          // owned by a mob (no reputation): back to the mob's own devotion
+            skel.getPersistentData().putUUID(EntityUtil.THRALL_KEY, g.getUUID());
+            check(h, hb.devotion(skel) == 25 && !reputation.getReputationMap().containsKey(g.getUUID()), "a mob-owned thrall falls back to its own devotion (25) without touching the reputation map, got " + hb.devotion(skel));
+
+            var plain = mob(h, EntityType.ZOMBIE, 1, 6);                     // a profile through an equipped grant counts as well
+            var grant = new ItemStack(Items.IRON_SWORD);
+            CasterProfileResolver.writeGrant(grant, BLADE_WIELDER, List.of(), null);
+            plain.setItemSlot(EquipmentSlot.OFFHAND, grant);
+            check(h, hb.devotion(plain) == 60, "a grant's profile reference gives the devotion, got " + hb.devotion(plain));
+
+            EUGameTests.told(p);                                             // the blade speaks to the players near a mob wielder
+            hb.setAwakened(new ItemStack(hb), skel, false);
+            check(h, EUGameTests.told(p).isEmpty(), "sleeping says nothing");
+            check(h, hb.setAwakened(new ItemStack(hb), skel, true), "awakens again");
+            check(h, EUGameTests.told(p).stream().anyMatch(hb.settings().dialogue::contains), "a mob's blade speaks to the player within 16 blocks");
+            check(h, hb.devotion(p) == 40 && EUGameTests.reputation(p, APOSTLE) == 40, "a player's own devotion is still their reputation, got " + hb.devotion(p));
+            h.succeed();
+        } finally {
+            EUGameTests.leave(p);
+        }
+    }
+
+    /** MobCasting.tickHexblade by hand: recharge, awaken with a target at full charge, drain, spend, sleep, follower rules, whileHeld. */
+    private static void hexbladeMobTick(GameTestHelper h) {
+        var hb = blade(h);
+        var s = hb.settings();
+        var skel = mob(h, EntityType.WITHER_SKELETON, 6, 6);
+        var zombie = mob(h, EntityType.ZOMBIE, 1, 6);
+        var g = golem(h, 3, 6);
+        skel.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(hb));
+        var held = skel.getMainHandItem();
+        check(h, held.getItem() == hb, "the blade is in the mob's hand");
+
+        held.setDamageValue(100);
+        MobCasting.tickHexblade(skel);
+        check(h, !HexbladeItem.isAwakened(held) && held.getDamageValue() == 100 - s.rechargePerTick, "no target: dormant and recharging, damage " + held.getDamageValue());
+        skel.setTarget(g);
+        MobCasting.tickHexblade(skel);
+        check(h, !HexbladeItem.isAwakened(held) && held.getDamageValue() == 100 - 2 * s.rechargePerTick, "a target but not fully charged: stays dormant, recharges, damage " + held.getDamageValue());
+
+        held.setDamageValue(0);
+        MobCasting.tickHexblade(skel);
+        check(h, HexbladeItem.isAwakened(held) && held.getDamageValue() == s.drainPerTick, "a target at full charge: awakens and drains " + s.drainPerTick + ", damage " + held.getDamageValue());
+        check(h, Math.abs(HexbladeItem.awakenedDamage(held) - 2) < EPS && HexbladeItem.elementalPower(held) == 0f, "devotion 0 (no profile): awakenedDamage 2, elemental 0");
+        MobCasting.tickHexblade(skel);
+        check(h, HexbladeItem.isAwakened(held) && held.getDamageValue() == 2 * s.drainPerTick, "it keeps draining while awake, damage " + held.getDamageValue());
+
+        skel.removeAllEffects();                                             // .whileHeld (hexblade.js): awakened, age % 40 == 0 gives Speed I
+        skel.tickCount = 40;
+        MobCasting.tickHexblade(skel);
+        check(h, skel.hasEffect(MobEffects.MOVEMENT_SPEED), ".whileHeld runs for a mob wielder");
+        skel.removeAllEffects();
+        skel.tickCount = 41;
+        MobCasting.tickHexblade(skel);
+        check(h, !skel.hasEffect(MobEffects.MOVEMENT_SPEED), "age 41: the script does nothing");
+
+        int spent = hb.getMaxDamage(held) - (s.rechargePerTick + 1);         // spent: sleeps, and cannot awaken again until recharged
+        held.setDamageValue(spent);
+        MobCasting.tickHexblade(skel);
+        check(h, !HexbladeItem.isAwakened(held) && held.getDamageValue() == spent, "spent: the blade sleeps");
+        MobCasting.tickHexblade(skel);
+        check(h, !HexbladeItem.isAwakened(held) && held.getDamageValue() == spent - s.rechargePerTick, "an uncharged blade does not re-awaken, it recharges");
+
+        held.setDamageValue(0);
+        MobCasting.tickHexblade(skel);
+        check(h, HexbladeItem.isAwakened(held), "charged again: awake");
+        skel.setTarget(null);
+        MobCasting.tickHexblade(skel);
+        check(h, !HexbladeItem.isAwakened(held) && HexbladeItem.awakenedDamage(held) == 0 && held.getDamageValue() == 0, "no target: the blade sleeps, its powers are cleared and it recharges, damage " + held.getDamageValue());
+
+        zombie.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(hb));       // a zombie does not follow the Apostle: the blade stays dormant
+        var zheld = zombie.getMainHandItem();
+        zombie.setTarget(g);
+        MobCasting.tickHexblade(zombie);
+        check(h, !Patrons.isFollower(zombie, APOSTLE) && !HexbladeItem.isAwakened(zheld), "a non-follower never awakens the blade");
+        Patrons.setMobPatron(zombie, APOSTLE);                               // /eu patron set: now it does
+        MobCasting.tickHexblade(zombie);
+        check(h, HexbladeItem.isAwakened(zheld), "a mob given the Apostle as patron awakens it");
+        Patrons.setMobPatron(zombie, null);                                  // patron revoked: asleep on the next tick (D47.7)
+        MobCasting.tickHexblade(zombie);
+        check(h, !HexbladeItem.isAwakened(zheld), "patron removed: the next tick puts the blade to sleep");
+
+        var iron = mob(h, EntityType.WITHER_SKELETON, 5, 5);                 // a mob holding anything else is left alone
+        iron.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+        iron.setTarget(g);
+        MobCasting.tickHexblade(iron);
+        check(h, iron.getMainHandItem().getItem() == Items.IRON_SWORD && !HexbladeItem.isAwakened(iron.getMainHandItem()) && !iron.getMainHandItem().getOrCreateTag().contains(EidolonUnchained.MOD_ID), "no hexblade: nothing happens, got " + iron.getMainHandItem().getTag());
+        h.succeed();
+    }
+
+    /** The same through Minecraft's own ticking: the awakened mob's hit is the god's necrotic damage, exactly like a player's. */
+    private static void hexbladeMobRealTicks(GameTestHelper h) {
+        var hb = blade(h);
+        var skel = mob(h, EntityType.WITHER_SKELETON, 6, 6);
+        var g = golem(h, 3, 6);
+        clear(h, g, skel);
+        skel.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(hb));
+        var held = skel.getMainHandItem();
+        skel.setTarget(g);
+        h.runAfterDelay(5, () -> {
+            check(h, HexbladeItem.isAwakened(held) && held.getDamageValue() > 0, "ticking on its own, the mob with a target awakened the blade and drained it, damage " + held.getDamageValue());
+            float full = g.getHealth();
+            g.hurt(skel.damageSources().mobAttack(skel), 6f);
+            check(h, g.getHealth() == full, "the awakened mob's physical hit is replaced");
+            h.runAfterDelay(3, () -> {
+                check(h, Math.abs(full - g.getHealth() - 6 * magicPower(skel)) < EPS, "the whole hit came back as necrotic, lost " + (full - g.getHealth()));
+                check(h, g.getLastDamageSource() != null && g.getLastDamageSource().is(key(NECROTIC)) && g.getLastDamageSource().getEntity() == skel, "necrotic, caused by the skeleton");
+                skel.setTarget(null);
+                h.runAfterDelay(3, () -> {
+                    check(h, !HexbladeItem.isAwakened(held), "the target is gone: the blade went back to sleep on its own");
+                    h.succeed();
+                });
+            });
+        });
+    }
+
+    private static final String HITS = "eu_hexblade_hits";   // testpack hexblade_hits.js: its .onHit counts calls on the target
+
+    /** A script's entity.persistentData: KubeJS keeps it in its own field on the entity, not in Forge's tag. */
+    private static net.minecraft.nbt.CompoundTag scriptData(LivingEntity e) {
+        return ((dev.latvian.mods.kubejs.core.EntityKJS) e).kjs$getPersistentData();
+    }
+
+    private static int hits(LivingEntity target) {
+        return scriptData(target).getInt(HITS);
+    }
+
+    /**
+     * A mob's melee hit fires the blade's .onHit exactly once (awakened or not), the awakened divine follow-up hit does not
+     * fire it again, and the target keeps its normal invulnerability frames (the no-iframes perk is for players, who also fire
+     * .onHit exactly once through hurtEnemy).
+     */
+    private static void hexbladeMobOnHitOnce(GameTestHelper h) {
+        var cb = (HexbladeItem) item(h, EUGameTests.rl("eu_examples:counting_blade"));
+        var p = EUGameTests.player(h);
+        boolean handedOff = false;
+        try {
+            p.setGameMode(GameType.SURVIVAL);
+            var awake = new ItemStack(cb);
+            var skel = mob(h, EntityType.WITHER_SKELETON, 6, 6);
+            check(h, cb.setAwakened(awake, skel, true), "the follower mob awakened the blade");
+            skel.setItemSlot(EquipmentSlot.MAINHAND, awake);
+            var skel2 = mob(h, EntityType.WITHER_SKELETON, 7, 6);
+            skel2.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(cb));
+            var g = golem(h, 2, 6);
+            var g2 = golem(h, 4, 6);
+            var g3 = golem(h, 2, 3);
+            clear(h, g, g2, g3);
+
+            g.hurt(skel.damageSources().mobAttack(skel), 6f);
+            check(h, hits(g) == 1 && scriptData(g).getBoolean("eu_hexblade_awakened"), "awakened mob hit: .onHit fired once, awakened=true, hits " + hits(g));
+
+            float full2 = g2.getHealth();
+            g2.hurt(skel2.damageSources().mobAttack(skel2), 6f);
+            check(h, hits(g2) == 1 && !scriptData(g2).getBoolean("eu_hexblade_awakened"), "dormant mob hit: .onHit fired once, awakened=false, hits " + hits(g2));
+            check(h, Math.abs(full2 - g2.getHealth() - 6) < EPS, "the dormant hit stays physical, lost " + (full2 - g2.getHealth()));
+            check(h, g2.invulnerableTime > 10, "the mob's hit left the target's invulnerability frames alone, got " + g2.invulnerableTime);
+            g2.hurt(skel2.damageSources().mobAttack(skel2), 6f);
+            check(h, hits(g2) == 1, "a second hit inside the frames is not a hit: still one .onHit, got " + hits(g2));
+
+            p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(cb));
+            swing(p, g3);
+            check(h, hits(g3) == 1, "a player's swing fires .onHit exactly once, got " + hits(g3));
+            check(h, g3.invulnerableTime == 0, "...and still drops the target's invulnerability frames (players keep that perk), got " + g3.invulnerableTime);
+
+            h.runAfterDelay(3, () -> {
+                try {
+                    check(h, hits(g) == 1, "the queued divine follow-up hit did not fire .onHit again, hits " + hits(g));
+                    check(h, g.getHealth() < g.getMaxHealth() && g.getLastDamageSource().is(key(NECROTIC)), "...but it landed, necrotic");
+                    h.succeed();
+                } finally {
+                    EUGameTests.leave(p);
+                }
+            });
+            handedOff = true;
+        } finally {
+            if (!handedOff) EUGameTests.leave(p);
+        }
+    }
+
+    /**
+     * Play-check note (Bone Blade): "the swing hit the practice zombie: gone". A real player swing (Player.attack) with an
+     * awakened blade: the zombie is damaged, not discarded; a strong enough divine hit kills it (necrotic, death
+     * animation, then it is removed like any dead mob).
+     */
+    private static void hexbladePlayerSwingZombie(GameTestHelper h) {
+        var hb = blade(h);
+        var p = EUGameTests.player(h);
+        try {
+            p.setGameMode(GameType.SURVIVAL);
+            follow(h, p, 10);
+            var zombie = mob(h, EntityType.ZOMBIE, 4, 5);
+            zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));   // no sunburn in the test world
+            p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(hb));
+            var held = p.getMainHandItem();
+            check(h, hb.setAwakened(held, p, true), "awakened");
+            var mods = hb.getAttributeModifiers(EquipmentSlot.MAINHAND, held);
+            p.getAttributes().addTransientAttributeModifiers(mods);          // a test player never ticks: apply the weapon's attributes as the hand would
+            float full = zombie.getMaxHealth();
+            swing(p, zombie);
+            check(h, zombie.getHealth() == full && zombie.isAlive() && !zombie.isRemoved(), "the physical part of the swing is replaced, the zombie is untouched this tick");
+            h.runAfterDelay(3, () -> {
+                float lost = full - zombie.getHealth();
+                check(h, zombie.isAlive() && !zombie.isRemoved() && !zombie.isDeadOrDying(), "rep 10: the zombie survives the swing (health " + zombie.getHealth() + ")");
+                check(h, lost > 5 && lost < full, "...damaged, lost " + lost + " of " + full);
+                check(h, zombie.getLastDamageSource() != null && zombie.getLastDamageSource().is(key(NECROTIC)) && zombie.getLastDamageSource().getEntity() == p, "by necrotic damage from the player");
+                p.getAttributes().removeAttributeModifiers(mods);
+                h.getLevel().getServer().overworld().getCapability(IReputation.INSTANCE).ifPresent(r -> r.setReputation(p.getUUID(), APOSTLE, 100));   // a devoted follower (Patrons.setReputation stops at the acolyte stage): the blade outweighs a zombie
+                hb.setAwakened(held, p, false);
+                check(h, hb.setAwakened(held, p, true), "awakened again at reputation 100");
+                p.getAttributes().addTransientAttributeModifiers(hb.getAttributeModifiers(EquipmentSlot.MAINHAND, held));
+                zombie.setHealth(full);
+                zombie.invulnerableTime = 0;
+                swing(p, zombie);
+                h.runAfterDelay(3, () -> {
+                    check(h, zombie.isDeadOrDying() && zombie.getHealth() <= 0, "rep 100: the divine swing kills the zombie, health " + zombie.getHealth());
+                    check(h, !zombie.isRemoved(), "it is dying (death animation), not discarded");
+                    check(h, zombie.getLastDamageSource() != null && zombie.getLastDamageSource().is(key(NECROTIC)), "killed by necrotic damage");
+                    h.runAfterDelay(25, () -> {
+                        check(h, zombie.isRemoved(), "after the death animation it is gone like any dead mob: that is the 'gone' of the play check, a kill");
+                        h.succeed();
+                        EUGameTests.leave(p);
+                    });
+                });
+            });
+        } catch (RuntimeException e) {
+            EUGameTests.leave(p);
+            throw e;
+        }
+    }
+
+    /** A full-strength swing: the test player never ticks, so its attack-strength counter is filled by hand. */
+    private static void swing(ServerPlayer p, LivingEntity target) {
+        try {
+            var f = LivingEntity.class.getDeclaredField("attackStrengthTicker");   // dev (Mojang) name: tests run in dev only
+            f.setAccessible(true);
+            f.setInt(p, 100);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        p.attack(target);
     }
 
     private static double speed(HexbladeItem hb, ItemStack stack) {

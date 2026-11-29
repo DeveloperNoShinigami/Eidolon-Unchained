@@ -204,6 +204,8 @@ public final class DivineDamages {
         if (d == null) {
             if (attacker != null && source.getDirectEntity() == attacker && (source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK))) {
                 var held = attacker.getMainHandItem();
+                if (!(attacker instanceof net.minecraft.world.entity.player.Player) && held.getItem() instanceof com.bluelotuscoding.eidolonunchained.hexblade.HexbladeItem mobBlade)
+                    mobBlade.mobHit(held, target, attacker);   // players get .onHit from hurtEnemy; a mob's hit never does
                 var whole = held.getItem() instanceof com.bluelotuscoding.eidolonunchained.hexblade.HexbladeItem hb ? DECLARED.get(hb.awakenedDivineDamage(held)) : null;
                 if (whole != null && whole.owner != null && Patrons.isFollower(attacker, whole.owner)) {   // awakened hexblade: the whole hit is divine
                     QUEUE.add(new Hit(target, attacker, whole, event.getAmount()));   // the elemental power is already in the attack damage

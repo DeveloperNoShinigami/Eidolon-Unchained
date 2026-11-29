@@ -3,7 +3,7 @@ package com.bluelotuscoding.eidolonunchained.api;
 import com.bluelotuscoding.eidolonunchained.hexblade.HexbladeItem;
 import dev.latvian.mods.kubejs.typings.Info;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -79,13 +79,13 @@ public final class HexbladeHelper {
     }
 
     @Info("Awaken or sleep a scripted hexblade (server); false when it is not one or not charged")
-    public boolean setAwakened(Player player, boolean awakened) {
-        if (!(stack.getItem() instanceof HexbladeItem h) || player.level().isClientSide()) return false;
-        return h.setAwakened(stack, player, awakened);
+    public boolean setAwakened(LivingEntity wielder, boolean awakened) {
+        if (!(stack.getItem() instanceof HexbladeItem h) || wielder.level().isClientSide()) return false;
+        return h.setAwakened(stack, wielder, awakened);
     }
 
-    @Info("Make the blade say one of its lines")
-    public void talk(Player player) {
-        if (stack.getItem() instanceof HexbladeItem h) h.talk(player);
+    @Info("Make the blade say one of its lines (to a mob wielder's nearby players)")
+    public void talk(LivingEntity wielder) {
+        if (stack.getItem() instanceof HexbladeItem h) h.talk(wielder);
     }
 }
