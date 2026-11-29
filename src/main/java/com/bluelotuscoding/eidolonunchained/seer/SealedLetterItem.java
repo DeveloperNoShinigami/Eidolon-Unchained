@@ -30,8 +30,9 @@ import java.util.UUID;
 /**
  * The Seer's sealed letter (a plain item; Eidolon's parchment texture, glinting once unsealed). It belongs to one player
  * and carries what its tooltip needs on any client: {@code {prophecy, owner, owner_name, clue, labels:[json…], counts, progress, done}}.
- * Its prophecy counts whether or not it is carried; opening it unsealed fulfils the prophecy; burning it (any destruction of
- * the dropped letter while its owner is online) loses the prophecy for good.
+ * Its prophecy counts whether or not it is carried; opening it unsealed fulfils the prophecy; burning the dropped letter
+ * (fire, lava or an explosion, while its owner is online) loses the prophecy for good. A letter lost any other way is
+ * written again by the Seer on the owner's next talk with him.
  */
 public final class SealedLetterItem extends Item {
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, EidolonUnchained.MOD_ID);
@@ -56,8 +57,16 @@ public final class SealedLetterItem extends Item {
         }
         tag.put("labels", labels);
         tag.putIntArray("counts", counts);
-        tag.putIntArray("progress", new int[counts.length]);
+        tag.putIntArray("progress", java.util.Arrays.copyOf(Tasks.progress(owner, p.id), counts.length));   // a reissued letter shows where it stands
+        tag.putBoolean("done", Tasks.isDone(owner, p.id));
         return stack;
+    }
+
+    /** Does the player carry a letter of theirs for this prophecy? */
+    public static boolean has(Player player, ResourceLocation id) {
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) if (isLetter(inv.getItem(i), player, id)) return true;
+        return false;
     }
 
     public static @Nullable ResourceLocation prophecyOf(ItemStack stack) {
@@ -86,6 +95,20 @@ public final class SealedLetterItem extends Item {
     public static void removeAll(Player player, ResourceLocation id) {
         var inv = player.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) if (isLetter(inv.getItem(i), player, id)) inv.setItem(i, ItemStack.EMPTY);
+    }
+
+    /** A letter back in its owner's inventory (from a chest, a pickup) catches up with the progress made meanwhile. */
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, net.minecraft.world.entity.Entity entity, int slot, boolean selected) {
+        if (level.isClientSide || entity.tickCount % 20 != 0 || !(entity instanceof ServerPlayer sp)) return;
+        var id = prophecyOf(stack);
+        if (id == null || !sp.getUUID().equals(owner(stack)) || !Tasks.isActive(sp, id)) return;
+        var tag = stack.getTag();
+        int[] progress = java.util.Arrays.copyOf(Tasks.progress(sp, id), tag.getIntArray("counts").length);
+        boolean done = Tasks.isDone(sp, id);
+        if (java.util.Arrays.equals(progress, tag.getIntArray("progress")) && done == tag.getBoolean("done")) return;
+        tag.putIntArray("progress", progress);
+        tag.putBoolean("done", done);
     }
 
     @Override
@@ -142,9 +165,13 @@ public final class SealedLetterItem extends Item {
         return InteractionResultHolder.success(result);
     }
 
-    /** Burnt, blown up or otherwise destroyed as a dropped item: the prophecy is lost for good. */
+    /**
+     * Burnt (fire, lava) or blown up as a dropped item: the prophecy is lost for good. Anything else that destroys it
+     * (a cactus, the void) only loses the paper; the Seer writes the owner a new one.
+     */
     @Override
-    public void onDestroyed(ItemEntity entity) {
+    public void onDestroyed(ItemEntity entity, net.minecraft.world.damagesource.DamageSource source) {
+        if (!source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) && !source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) return;
         var stack = entity.getItem();
         var id = prophecyOf(stack);
         var ownerId = owner(stack);

@@ -333,7 +333,7 @@ public final class Patrons {
             var list = root.getList("minor", Tag.TAG_STRING);
             var out = new ListTag();
             for (int i = 0; i < list.size(); i++) if (!list.getString(i).equals(d.toString())) out.add(list.get(i));
-            if (d.equals(previous)) {                                // with several patrons, the next required one moves up
+            if (d.equals(previous) && manyPatrons()) {               // with several patrons, the next required one moves up
                 for (int i = 0; i < out.size(); i++) {
                     var next = ResourceLocation.tryParse(out.getString(i));
                     if (next != null && isRequired(next)) { root.putString("major", next.toString()); out.remove(i); break; }

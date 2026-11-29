@@ -118,6 +118,7 @@ public final class Seers {
         if (isAsking(player)) { player.displayClientMessage(Component.translatable("eidolonunchained.calling.unclear"), false); return true; }
         if (Dialogue.inConversation(player)) return false;
         seer.getLookControl().setLookAt(player);
+        if (reissueLetters(player)) { speakAsSeer(player, seer, List.of("eidolonunchained.seer.letter_again"), false); return true; }
         var held = player.getMainHandItem();
         var letter = SealedLetterItem.prophecyOf(held);
         if (letter != null && player.getUUID().equals(SealedLetterItem.owner(held)) && Tasks.isActive(player, letter) && !Tasks.isDone(player, letter)) {
@@ -133,6 +134,22 @@ public final class Seers {
         if (!seer.getOffers().isEmpty()) return false;
         speakAsSeer(player, seer, List.of("eidolonunchained.seer.nothing"), false);
         return true;
+    }
+
+    /**
+     * A player whose letter is gone (lost, stolen, in the void, cleared) gets a fresh one with the current progress; the
+     * first copy opened fulfils the prophecy and the others turn into empty envelopes. True when one was given.
+     */
+    static boolean reissueLetters(ServerPlayer player) {
+        boolean gave = false;
+        for (var id : Tasks.activeIds(player)) {
+            var p = find(id);
+            if (p == null || SealedLetterItem.has(player, id)) continue;
+            var letter = SealedLetterItem.create(player, p);
+            if (!player.getInventory().add(letter)) player.drop(letter, false);
+            gave = true;
+        }
+        return gave;
     }
 
     private static void ask(SeerEntity seer, ServerPlayer player, ResourceLocation prophecy, boolean giveUp, List<String> lines) {
@@ -259,12 +276,16 @@ public final class Seers {
         if (ASKING.remove(player.getUUID()) != null) speakAsSeer(player, null, List.of(), false);
     }
 
-    /** His voice: typed on the action bar (callings' client) and kept in chat. No lines: clears an open question. */
+    /**
+     * His voice: typed on the action bar (callings' client) and kept in chat. No lines: clears an open question. While
+     * the player is in another conversation (a god's calling, a prayer, a talk) a remark goes to chat only, so the
+     * action bar keeps the god's question.
+     */
     public static void speakAsSeer(ServerPlayer player, @Nullable SeerEntity seer, List<String> lines, boolean awaitAnswer) {
         if (player instanceof FakePlayer) return;
         Component name = seer != null ? seer.getDisplayName() : Component.translatable("entity." + EidolonUnchained.MOD_ID + ".seer");
         List<Component> said = lines.stream().map(l -> (Component) Component.translatableWithFallback(l, l, player.getDisplayName())).toList();
-        EUNetwork.sendTo(player, new CallingPacket(name, COLOR, VOICE, said, awaitAnswer));
+        if (awaitAnswer || !Dialogue.inConversation(player)) EUNetwork.sendTo(player, new CallingPacket(name, COLOR, VOICE, said, awaitAnswer));
         for (var line : said)
             player.sendSystemMessage(Component.empty().append(name.copy().withStyle(s -> s.withColor(COLOR).withBold(true)))
                     .append(Component.literal(": ").withStyle(s -> s.withColor(COLOR))).append(line.copy().withStyle(s -> s.withColor(COLOR))));
@@ -362,8 +383,13 @@ public final class Seers {
 
     // ---- presence: no monster near him attacks or spawns ----
 
+    /** A monster his circle keeps off: not a thrall, not a boss (forge:bosses; a Wither must stay a Wither). */
+    static boolean exempt(LivingEntity e) {
+        return EntityUtil.isEnthralled(e) || com.bluelotuscoding.eidolonunchained.thrall.Thralls.isBoss(e);
+    }
+
     static boolean repelled(LivingEntity e) {
-        if (LOADED.isEmpty() || !(e instanceof Enemy) || e.level().isClientSide || EntityUtil.isEnthralled(e)) return false;
+        if (LOADED.isEmpty() || !(e instanceof Enemy) || e.level().isClientSide || exempt(e)) return false;
         return nearest(e.level(), e.position(), EUConfig.SEER_REPEL_RADIUS.get()) != null;
     }
 
@@ -379,6 +405,7 @@ public final class Seers {
 
     @SubscribeEvent
     public static void onSpawn(MobSpawnEvent.FinalizeSpawn event) {
+        if (!(event.getLevel() instanceof ServerLevel)) return;      // worldgen (a WorldGenRegion, off the server thread)
         var type = event.getSpawnType();
         boolean natural = type == MobSpawnType.NATURAL || type == MobSpawnType.CHUNK_GENERATION || type == MobSpawnType.SPAWNER
                 || type == MobSpawnType.STRUCTURE || type == MobSpawnType.PATROL || type == MobSpawnType.REINFORCEMENT;
@@ -391,10 +418,10 @@ public final class Seers {
     }
 
     /** Each second: monsters within the radius lose their target and are driven outward. */
-    static void driveOut(SeerEntity seer) {
+    public static void driveOut(SeerEntity seer) {
         int r = EUConfig.SEER_REPEL_RADIUS.get();
         if (r <= 0) return;
-        for (var mob : seer.level().getEntitiesOfClass(Mob.class, seer.getBoundingBox().inflate(r), m -> m instanceof Enemy && m.isAlive() && !EntityUtil.isEnthralled(m))) {
+        for (var mob : seer.level().getEntitiesOfClass(Mob.class, seer.getBoundingBox().inflate(r), m -> m instanceof Enemy && m.isAlive() && !exempt(m))) {
             var away = mob.position().subtract(seer.position());
             if (away.lengthSqr() > (double) r * r) continue;
             if (mob.getTarget() != null) mob.setTarget(null);

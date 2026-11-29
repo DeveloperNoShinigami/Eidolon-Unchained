@@ -6,6 +6,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -56,11 +59,21 @@ public class SeerEntity extends WanderingTrader implements GeoEntity {
     private record Pending(UUID player, ResourceLocation prophecy) {
     }
 
+    /** Trading is known on the server only; the client's talk clip reads this. */
+    private static final EntityDataAccessor<Boolean> TALKING = SynchedEntityData.defineId(SeerEntity.class, EntityDataSerializers.BOOLEAN);
+
     private final List<Pending> pending = new ArrayList<>();
     private @Nullable BlockPos light;
+    private boolean lightInCaveAir, offlineChecked;
 
     public SeerEntity(EntityType<? extends WanderingTrader> type, Level level) {
         super(type, level);
+    }
+
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(TALKING, false);
     }
 
     @Override
@@ -113,12 +126,22 @@ public class SeerEntity extends WanderingTrader implements GeoEntity {
         super.tick();
         if (level().isClientSide) return;
         if (tickCount % 100 == 0 && !pending.isEmpty() && level().getServer() != null) {
-            // an online player whose prophecy ended elsewhere (reset, burnt while he was unloaded) no longer keeps him
+            // a prophecy that ended elsewhere (reset, burnt, given up while he was unloaded) or is another Seer's no
+            // longer keeps him; an offline player's saved record is read once per load (it cannot change while offline)
+            var server = level().getServer();
+            boolean readOffline = !offlineChecked;
+            offlineChecked = true;
             pending.removeIf(p -> {
-                var player = level().getServer().getPlayerList().getPlayer(p.player());
-                return player != null && (!Tasks.isActive(player, p.prophecy()) || Tasks.isDone(player, p.prophecy()));
+                var player = server.getPlayerList().getPlayer(p.player());
+                if (player != null) return !Tasks.isActive(player, p.prophecy()) || Tasks.isDone(player, p.prophecy()) || !getUUID().equals(Tasks.seer(player, p.prophecy()));
+                if (!readOffline) return false;
+                var active = Tasks.offlineActive(server, p.player());
+                if (active == null) return false;                           // unknown: keep waiting
+                var rec = active.getCompound(p.prophecy().toString());
+                return !active.contains(p.prophecy().toString()) || rec.getBoolean("done") || !rec.hasUUID("seer") || !getUUID().equals(rec.getUUID("seer"));
             });
         }
+        if (tickCount % 10 == 0) entityData.set(TALKING, isTrading());
         if (!pending.isEmpty() && getDespawnDelay() > 0 && getDespawnDelay() < HOLD_TICKS) setDespawnDelay(HOLD_TICKS);
         if (tickCount % 20 == 0) Seers.driveOut(this);
         if (tickCount % 10 == 0) updateLight();
@@ -135,14 +158,19 @@ public class SeerEntity extends WanderingTrader implements GeoEntity {
         BlockPos target = isAlive() && isNight(level()) ? blockPosition().above() : null;
         if (Objects.equals(target, light)) return;
         clearLight();
-        if (target != null && level().getBlockState(target).isAir()) {
+        var there = target == null ? null : level().getBlockState(target);
+        if (there != null && there.isAir()) {
             level().setBlock(target, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 12), 3);
             light = target;
+            lightInCaveAir = there.is(Blocks.CAVE_AIR);
         }
     }
 
+    /** Puts back what the light replaced: cave air or air, or water when water flowed into it meanwhile. */
     private void clearLight() {
-        if (light != null && level().getBlockState(light).is(Blocks.LIGHT)) level().setBlock(light, Blocks.AIR.defaultBlockState(), 3);
+        var s = light == null ? null : level().getBlockState(light);
+        if (s != null && s.is(Blocks.LIGHT))
+            level().setBlock(light, s.getValue(LightBlock.WATERLOGGED) ? Blocks.WATER.defaultBlockState() : (lightInCaveAir ? Blocks.CAVE_AIR : Blocks.AIR).defaultBlockState(), 3);
         light = null;
     }
 
@@ -150,6 +178,13 @@ public class SeerEntity extends WanderingTrader implements GeoEntity {
     public void remove(RemovalReason reason) {
         if (!level().isClientSide) clearLight();
         super.remove(reason);
+    }
+
+    /** Through a portal: the light stays behind (cleared), and the copy in the new dimension starts without one. */
+    @Override
+    public @Nullable net.minecraft.world.entity.Entity changeDimension(net.minecraft.server.level.ServerLevel destination, net.minecraftforge.common.util.ITeleporter teleporter) {
+        clearLight();
+        return super.changeDimension(destination, teleporter);
     }
 
     @Override
@@ -161,7 +196,7 @@ public class SeerEntity extends WanderingTrader implements GeoEntity {
     @Override
     public void onRemovedFromWorld() {
         super.onRemovedFromWorld();
-        Seers.LOADED.remove(this);
+        if (!level().isClientSide) Seers.LOADED.remove(this);
     }
 
     // ---- save ----
@@ -177,7 +212,10 @@ public class SeerEntity extends WanderingTrader implements GeoEntity {
             list.add(c);
         }
         tag.put("Prophecies", list);
-        if (light != null) tag.put("Light", NbtUtils.writeBlockPos(light));
+        if (light != null) {
+            tag.put("Light", NbtUtils.writeBlockPos(light));
+            tag.putBoolean("LightInCaveAir", lightInCaveAir);
+        }
     }
 
     @Override
@@ -190,6 +228,7 @@ public class SeerEntity extends WanderingTrader implements GeoEntity {
             if (c.hasUUID("player") && rl != null) pending.add(new Pending(c.getUUID("player"), rl));
         }
         light = tag.contains("Light") ? NbtUtils.readBlockPos(tag.getCompound("Light")) : null;
+        lightInCaveAir = tag.getBoolean("LightInCaveAir");
     }
 
     // ---- GeckoLib ----
@@ -197,7 +236,7 @@ public class SeerEntity extends WanderingTrader implements GeoEntity {
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "main", 5, state -> {
-            if (isTrading()) return state.setAndContinue(TALK);
+            if (entityData.get(TALKING)) return state.setAndContinue(TALK);
             return state.setAndContinue(state.isMoving() ? WALK : IDLE);
         }).triggerableAnim("foresee", FORESEE));
     }

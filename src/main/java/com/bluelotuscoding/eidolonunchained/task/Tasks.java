@@ -196,7 +196,7 @@ public final class Tasks {
                 }
                 if (p[i] < o.count()) all = false;
             }
-            if (!changed) continue;
+            if (!changed && !all) continue;                             // all met without a step (the script lowered a count): still done
             var data = data(sp);
             var act = data.getCompound("active");
             var r = act.getCompound(key);
@@ -211,6 +211,18 @@ public final class Tasks {
     }
 
     // ---- storage ----
+
+    /** An offline player's active records, read from the saved player file; null when there is no file or it cannot be read. */
+    public static @Nullable CompoundTag offlineActive(net.minecraft.server.MinecraftServer server, UUID player) {
+        var file = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_DATA_DIR).resolve(player + ".dat").toFile();
+        if (!file.isFile()) return null;
+        try {
+            return net.minecraft.nbt.NbtIo.readCompressed(file).getCompound("ForgeData").getCompound(Player.PERSISTED_NBT_TAG)
+                    .getCompound(ROOT).getCompound(NBT).getCompound("active");
+        } catch (java.io.IOException e) {
+            return null;
+        }
+    }
 
     private static CompoundTag active(Player player) {
         return data(player).getCompound("active");
