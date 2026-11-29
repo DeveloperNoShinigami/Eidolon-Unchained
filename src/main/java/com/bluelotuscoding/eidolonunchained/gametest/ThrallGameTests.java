@@ -145,7 +145,7 @@ public final class ThrallGameTests {
         elucent.eidolon.util.KnowledgeUtil.grantSign(p, elucent.eidolon.registries.Signs.find(rl("eu_examples:storm")));
     }
 
-    private static Mob still(GameTestHelper h, EntityType<? extends Mob> type, int x, int y, int z) {
+    static Mob still(GameTestHelper h, EntityType<? extends Mob> type, int x, int y, int z) {
         var mob = h.spawn(type, new BlockPos(x, y, z));
         mob.setNoAi(true);
         return mob;
