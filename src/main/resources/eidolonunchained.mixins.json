@@ -7,7 +7,10 @@
   "mixins": [
     "AltarEntriesAccessor",
     "BrazierTileEntityMixin",
-    "CenserTileEntityMixin"
+    "CenserTileEntityMixin",
+    "PrayerIncenseMixin",
+    "PrayerSpellAccessor",
+    "SummonRitualMixin"
   ],
   "client": [
     "CodexGuiAccessor",

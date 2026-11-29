@@ -112,6 +112,44 @@ public final class Patrons {
         return Component.translatableWithFallback(deity.getNamespace() + ".deity." + deity.getPath(), sb.toString());
     }
 
+    // ---- enthrall threshold ----
+
+    private static final Map<ResourceLocation, Integer> ENTHRALL_AT = new HashMap<>();
+
+    /** {@code .enthrallAt(n)} on a deity builder: its follower mobs need an owner with this much reputation with it. */
+    public static void declareEnthrallAt(ResourceLocation deity, int reputation) {
+        ENTHRALL_AT.put(deity, reputation);
+    }
+
+    /**
+     * May {@code owner} enthrall {@code target}? A follower of a god that sets {@code .enthrallAt(n)} can be enthralled only by
+     * a player with at least n reputation with that god. Mobs have no reputation, so a mob owner is never held back.
+     */
+    public static boolean canEnthrall(LivingEntity owner, LivingEntity target) {
+        return enthrallRefusal(owner, target) == null;
+    }
+
+    /** The god and the reputation that keep {@code owner} from enthralling {@code target}, or null when nothing does. */
+    @Nullable
+    public static Map.Entry<ResourceLocation, Integer> enthrallRefusal(LivingEntity owner, LivingEntity target) {
+        if (ENTHRALL_AT.isEmpty() || !(owner instanceof ServerPlayer player)) return null;
+        var deity = patronOf(target);
+        var needed = deity == null ? null : ENTHRALL_AT.get(deity);
+        if (needed == null) return null;
+        var rep = reputation(player);
+        return rep != null && rep.getReputation(player, deity) >= needed ? null : Map.entry(deity, needed);
+    }
+
+    /** Why the god's follower will not be bound. */
+    public static Component refusalMessage(Map.Entry<ResourceLocation, Integer> refusal) {
+        return Component.translatable("eidolonunchained.thrall.too_little_favour", deityName(refusal.getKey()), refusal.getValue());
+    }
+
+    /** Tells the player why the god's follower will not be bound. */
+    public static void tellRefusal(LivingEntity owner, Map.Entry<ResourceLocation, Integer> refusal) {
+        if (owner instanceof ServerPlayer sp) sp.displayClientMessage(refusalMessage(refusal), true);
+    }
+
     // ---- mobs (D55) ----
 
     /** Deity -> entity type ids and '#tags' whose members follow it (from {@code deity(...).followers(...)}). */

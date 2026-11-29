@@ -27,6 +27,8 @@ public class EUKubeJSPlugin extends KubeJSPlugin {
                 com.bluelotuscoding.eidolonunchained.hexblade.HexbladeItemBuilder.class, com.bluelotuscoding.eidolonunchained.hexblade.HexbladeItemBuilder::new);
         dev.latvian.mods.kubejs.registry.RegistryInfo.ITEM.addType("eidolonunchained:codex_book",
                 com.bluelotuscoding.eidolonunchained.book.CodexBookItemBuilder.class, com.bluelotuscoding.eidolonunchained.book.CodexBookItemBuilder::new);
+        dev.latvian.mods.kubejs.registry.RegistryInfo.BLOCK.addType("eidolonunchained:effigy",
+                com.bluelotuscoding.eidolonunchained.effigy.EffigyBlockBuilder.class, com.bluelotuscoding.eidolonunchained.effigy.EffigyBlockBuilder::new);
     }
 
     @Override

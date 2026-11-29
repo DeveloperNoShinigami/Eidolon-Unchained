@@ -1,6 +1,10 @@
 package com.bluelotuscoding.eidolonunchained.hexblade;
 
 import com.bluelotuscoding.eidolonunchained.EidolonUnchained;
+import com.bluelotuscoding.eidolonunchained.casting.CasterProfileResolver;
+import com.bluelotuscoding.eidolonunchained.casting.MobCasting;
+import elucent.eidolon.util.EntityUtil;
+import net.minecraft.world.entity.Mob;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import elucent.eidolon.capability.IReputation;
@@ -57,7 +61,7 @@ public class HexbladeItem extends SwordItem implements GeoItem {
     }
 
     public interface HeldFn {
-        void on(Player player, ItemStack stack, boolean awakened);
+        void on(LivingEntity wielder, ItemStack stack, boolean awakened);   // a player, or a mob wielding the blade
     }
 
     /** Everything the builder decided. */
@@ -179,27 +183,39 @@ public class HexbladeItem extends SwordItem implements GeoItem {
         return getMaxDamage(stack) - stack.getDamageValue();
     }
 
-    public double devotion(Player player) {
-        if (s.deity == null || !(player instanceof ServerPlayer sp)) return 0;
-        return sp.server.overworld().getCapability(IReputation.INSTANCE).resolve().map(r -> r.getReputation(sp, s.deity)).orElse(0.0);
+    /**
+     * The wielder's devotion to the blade's god. Players: their reputation. Mobs: their thrall owner's reputation when
+     * that owner is a player (online or not), else the caster profile's {@code .devotion(n)} (default 0).
+     */
+    public double devotion(LivingEntity wielder) {
+        if (s.deity == null || !(wielder.level() instanceof ServerLevel level)) return 0;
+        var rep = level.getServer().overworld().getCapability(IReputation.INSTANCE).resolve().orElse(null);
+        if (rep == null) return 0;
+        if (wielder instanceof Player) return wielder instanceof ServerPlayer sp ? rep.getReputation(sp, s.deity) : 0;
+        var data = wielder.getPersistentData();
+        if (data.hasUUID(EntityUtil.THRALL_KEY)) {
+            var owner = data.getUUID(EntityUtil.THRALL_KEY);
+            if (level.getServer().getPlayerList().getPlayer(owner) != null || rep.getReputationMap().containsKey(owner)) return rep.getReputation(owner, s.deity);
+        }
+        return wielder instanceof Mob mob ? CasterProfileResolver.devotion(mob) : 0;
     }
 
     /** Awakens (only when fully charged, as Hexblades does) or puts the blade to sleep; recomputes the powers. */
-    public boolean setAwakened(ItemStack stack, Player player, boolean awaken) {
+    public boolean setAwakened(ItemStack stack, LivingEntity wielder, boolean awaken) {
         if (awaken && stack.getDamageValue() != 0) return false;
-        if (awaken && !com.bluelotuscoding.eidolonunchained.patron.Patrons.isFollower(player, s.deity)) {   // D47.7: the blade answers its god's followers only
-            if (player instanceof net.minecraft.server.level.ServerPlayer sp) sp.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+        if (awaken && !com.bluelotuscoding.eidolonunchained.patron.Patrons.isFollower(wielder, s.deity)) {   // D47.7: the blade answers its god's followers only
+            if (wielder instanceof ServerPlayer sp) sp.displayClientMessage(net.minecraft.network.chat.Component.translatable(
                     "eidolonunchained.hexblade.not_follower", com.bluelotuscoding.eidolonunchained.patron.Patrons.deityName(s.deity)), true);
             return false;
         }
-        double devotion = devotion(player);
+        double devotion = devotion(wielder);
         var hex = state(stack);
         hex.putBoolean("awakened", awaken);
         hex.putDouble("damage", awaken ? safe(s.awakenedDamage, devotion) : 0);
         hex.putDouble("speed", awaken ? safe(s.awakenedSpeed, devotion) : 0);
         hex.putFloat("elemental", awaken && s.elementalRatio > 0 ? (float) (devotion / s.elementalRatio) : 0f);
         write(stack, hex);
-        if (awaken && s.talkOnAwaken) talk(player);
+        if (awaken && s.talkOnAwaken) talk(wielder);
         return true;
     }
 
@@ -212,14 +228,17 @@ public class HexbladeItem extends SwordItem implements GeoItem {
         }
     }
 
-    public void toggle(ItemStack stack, Player player) {
-        setAwakened(stack, player, !isAwakened(stack));
+    public void toggle(ItemStack stack, LivingEntity wielder) {
+        setAwakened(stack, wielder, !isAwakened(stack));
     }
 
-    public void talk(Player player) {
+    /** The blade speaks: to a player wielder, or (a mob wielder) to the players within 16 blocks. */
+    public void talk(LivingEntity wielder) {
         if (s.dialogue.isEmpty()) return;
-        var line = s.dialogue.get(player.getRandom().nextInt(s.dialogue.size()));
-        player.sendSystemMessage(Component.literal(line).setStyle(Style.EMPTY.withItalic(true).withColor(TextColor.fromRgb(s.textColor))));
+        var line = Component.literal(s.dialogue.get(wielder.getRandom().nextInt(s.dialogue.size()))).setStyle(Style.EMPTY.withItalic(true).withColor(TextColor.fromRgb(s.textColor)));
+        if (wielder instanceof Player) wielder.sendSystemMessage(line);
+        else if (wielder.level() instanceof ServerLevel level)
+            for (var p : level.getEntitiesOfClass(ServerPlayer.class, wielder.getBoundingBox().inflate(16))) p.sendSystemMessage(line);
     }
 
     // ---- behaviour ----
@@ -228,33 +247,65 @@ public class HexbladeItem extends SwordItem implements GeoItem {
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         if (s.geoModel != null && level instanceof ServerLevel sl) GeoItem.getOrAssignId(stack, sl);   // each blade animates on its own
         if (level.isClientSide() || !(entity instanceof Player player)) return;
+        wielderTick(stack, player, selected || player.getOffhandItem() == stack);
+    }
+
+    /**
+     * One tick of a held blade: a revoked patron puts it to sleep (D47.7), then {@code whileHeld}, then the energy
+     * loop (drain while awakened, recharge while dormant). Players reach it from {@link #inventoryTick}; mobs from
+     * {@link MobCasting#tickHexblade}, because Minecraft never ticks a mob's items.
+     */
+    public void wielderTick(ItemStack stack, LivingEntity wielder, boolean held) {
         boolean awakened = isAwakened(stack);
-        if (awakened && !com.bluelotuscoding.eidolonunchained.patron.Patrons.isFollower(player, s.deity)) {   // D47.7: patron revoked, the blade sleeps
-            setAwakened(stack, player, false);
+        if (awakened && !com.bluelotuscoding.eidolonunchained.patron.Patrons.isFollower(wielder, s.deity)) {
+            setAwakened(stack, wielder, false);
             awakened = false;
         }
-        if (s.whileHeld != null && (selected || player.getOffhandItem() == stack)) {
+        if (s.whileHeld != null && held) {
             try {
-                s.whileHeld.on(player, stack, awakened);
+                s.whileHeld.on(wielder, stack, awakened);
             } catch (RuntimeException e) {
                 EidolonUnchained.LOGGER.error("hexblade whileHeld threw: {}", e.toString());
             }
         }
-        if (awakened && !player.isCreative()) {
+        if (awakened && !(wielder instanceof Player p && p.isCreative())) {
             if (energyLeft(stack) > s.rechargePerTick + 1) {
-                stack.hurtAndBreak(s.drainPerTick, player, p -> p.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+                stack.hurtAndBreak(s.drainPerTick, wielder, w -> w.broadcastBreakEvent(EquipmentSlot.MAINHAND));
             } else {
-                setAwakened(stack, player, false);                 // spent: the blade sleeps
+                setAwakened(stack, wielder, false);                 // spent: the blade sleeps
             }
         } else if (stack.getDamageValue() > 0) {
             stack.setDamageValue(Math.max(stack.getDamageValue() - s.rechargePerTick, 0));
         }
     }
 
+    /** A mob's blade, each tick: awakens when the mob has a target and the blade is fully charged, sleeps without one. */
+    public void mobTick(ItemStack stack, Mob mob) {
+        var target = mob.getTarget();
+        boolean fighting = target != null && target.isAlive();
+        if (fighting && !isAwakened(stack)) setAwakened(stack, mob, true);      // refused unless charged and the mob follows the god
+        else if (!fighting && isAwakened(stack)) setAwakened(stack, mob, false);
+        wielderTick(stack, mob, true);
+    }
+
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        boolean awakened = isAwakened(stack);
         if (s.noInvulnerabilityFrames && target.invulnerableTime > 0) target.invulnerableTime = 0;
+        hit(stack, target, attacker);
+        return true;
+    }
+
+    /**
+     * A mob's melee hit with the blade: Minecraft never calls {@link #hurtEnemy} for a mob, so {@code DivineDamages.onHurt}
+     * calls this once per landed hit. Same {@code .onHit} and energy as a player's hit, but the target keeps its normal
+     * invulnerability frames (no-iframes is a player-only perk: a mob that ignored them would shred players).
+     */
+    public void mobHit(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        hit(stack, target, attacker);
+    }
+
+    private void hit(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        boolean awakened = isAwakened(stack);
         if (s.onHit != null) {
             try {
                 s.onHit.on(stack, target, attacker, awakened);
@@ -263,7 +314,6 @@ public class HexbladeItem extends SwordItem implements GeoItem {
             }
         }
         stack.setDamageValue(Math.max(stack.getDamageValue() - s.hitEnergy, 0));   // a hit feeds the blade
-        return true;
     }
 
     @Override

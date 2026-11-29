@@ -35,6 +35,12 @@ StartupEvents.registry('item', event => {
         .textColor(0x9AC7A0)
 })
 
+// Mobs wield hexblades too (Wave C): a mob holding a blade in its main hand awakens it when it has a target and the blade is
+// fully charged (it must follow the blade's god: a wither skeleton does, or /eu patron set), and puts it to sleep without one.
+// The blade's devotion is the thrall owner's reputation, else this profile's .devotion (default 0). A profile with only a
+// devotion needs no chants: set it on a mob with EidolonUnchained.caster(mob).setProfile('eu_examples:blade_wielder').
+EidolonUnchained.caster('eu_examples:blade_wielder').devotion(60)
+
 // A second hexblade that leaves the defaults alone and switches the other options: no .divineDamage (awakened hits deal
 // the Apostle's own divine damage, necrotic), elementalRatio(0) (no elemental power), noInvulnerabilityFrames(false), talkOnAwaken(false), a text colour,
 // flavour and Shift tooltip lines, no geoModel (the flat item model), and the default energy (recharge 5, drain 2, hit 10).

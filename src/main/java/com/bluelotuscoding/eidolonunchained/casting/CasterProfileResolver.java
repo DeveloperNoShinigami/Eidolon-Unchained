@@ -85,6 +85,28 @@ public final class CasterProfileResolver {
         return effective.spells.isEmpty() ? null : effective;
     }
 
+    /**
+     * The devotion a hexblade this mob wields counts as: the entity's own {@code caster.devotion}, else its base
+     * profile's {@code .devotion} (the entity's profile, then an equipped grant's). Works for a profile with no chants,
+     * which resolves to no caster at all.
+     */
+    public static double devotion(Mob mob) {
+        var entityTag = mob.getPersistentData().getCompound(ROOT).getCompound("caster");
+        if (entityTag.contains("devotion")) return entityTag.getDouble("devotion");
+        if (entityTag.contains("profile")) {
+            var base = CasterProfile.find(ResourceLocation.tryParse(entityTag.getString("profile")));
+            if (base != null) return base.devotion;
+        }
+        for (var slot : EquipmentSlot.values()) {
+            var g = grantOf(mob.getItemBySlot(slot));
+            if (g != null && g.contains("profile")) {
+                var base = CasterProfile.find(ResourceLocation.tryParse(g.getString("profile")));
+                if (base != null) return base.devotion;
+            }
+        }
+        return 0;
+    }
+
     private static void applyList(CompoundTag tag, String key, List<ResourceLocation> into) {
         if (!tag.contains(key, Tag.TAG_LIST)) return;
         var list = tag.getList(key, Tag.TAG_STRING);

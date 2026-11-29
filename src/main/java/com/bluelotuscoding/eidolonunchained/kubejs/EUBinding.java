@@ -127,6 +127,28 @@ public final class EUBinding {
         return EUApi.player(player);
     }
 
+    @Info("Dialogue: the god listens for a prayer kind, as after an effigy prayer (false when it has none or the player is mid-conversation)")
+    public boolean pray(net.minecraft.server.level.ServerPlayer player, String deityId) {
+        return com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.pray(player, com.bluelotuscoding.eidolonunchained.api.Ids.of(deityId, "deity"), null);
+    }
+
+    @Info("Dialogue: the god judges this prayer kind now, at the player's place")
+    public boolean pray(net.minecraft.server.level.ServerPlayer player, String deityId, String kind) {
+        return com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.pray(player, com.bluelotuscoding.eidolonunchained.api.Ids.of(deityId, "deity"), kind);
+    }
+
+    @Info("Dialogue: a talk with the god opens (the player types in chat)")
+    public boolean talk(net.minecraft.server.level.ServerPlayer player, String deityId) {
+        return com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.talk(player, com.bluelotuscoding.eidolonunchained.api.Ids.of(deityId, "deity"));
+    }
+
+    @Info("Dialogue: the god speaks unprompted (lang keys or text); false within its speechCooldown or mid-conversation")
+    public boolean speak(net.minecraft.server.level.ServerPlayer player, String deityId, String... lines) {
+        var god = com.bluelotuscoding.eidolonunchained.api.Ids.of(deityId, "deity");
+        var ctx = new com.bluelotuscoding.eidolonunchained.api.condition.EventContext("speech").player(player).id(god).with("deity", god);
+        return com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.speak(player, god, ctx, List.of(lines));
+    }
+
     @Info("Declare a divine damage (startup): .deity(god) required, .name(text); creates its damage type and <id>_damage / <id>_resistance attributes")
     public com.bluelotuscoding.eidolonunchained.api.DivineDamageBuilder divineDamage(String id) {
         return EUApi.divineDamage(id);
@@ -151,6 +173,19 @@ public final class EUBinding {
     @Info("Enthrall a mob to an owner (player or mob), as Eidolon's Enthrall chant does, for any pathfinding mob: it follows and defends its owner. Fires the 'enthrall' discovery for a player owner. False for players, the owner itself or a dead target")
     public boolean enthrall(LivingEntity owner, LivingEntity target) {
         return com.bluelotuscoding.eidolonunchained.thrall.Thralls.enthrall(owner, target);
+    }
+
+    @Info("Summon a mob (any entity type id, bosses too) at a block position: finalized as a summoned mob and enthralled to the owner, as a chant's cast hook would. Returns the entity, or null (nothing spawned) for an unknown type or when the owner is below the .enthrallAt reputation of the god the mob follows")
+    public net.minecraft.world.entity.Entity summon(LivingEntity owner, String entityType, net.minecraft.core.BlockPos pos) {
+        var id = com.bluelotuscoding.eidolonunchained.api.Ids.of(entityType, "entity type");
+        if (!net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.containsKey(id)) throw new IllegalArgumentException("Eidolon Unchained: summon: unknown entity type '" + entityType + "'");
+        var type = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getValue(id);
+        return com.bluelotuscoding.eidolonunchained.thrall.Thralls.summon(owner, type, pos);
+    }
+
+    @Info("Open the thrall screen (rename, gear for humanoid thralls, a 9-slot bag, live stats) for the thrall's owner. False, nothing opens, unless the entity is a living thrall of that player within 8 blocks")
+    public boolean openThrallScreen(net.minecraft.world.entity.player.Player player, net.minecraft.world.entity.Entity entity) {
+        return com.bluelotuscoding.eidolonunchained.thrall.ThrallScreens.open(player, entity);
     }
 
     @Info("Eidolon's soul of any living entity: mana, maxMana, takeMana, giveMana, setMaxMana, ethereal health")

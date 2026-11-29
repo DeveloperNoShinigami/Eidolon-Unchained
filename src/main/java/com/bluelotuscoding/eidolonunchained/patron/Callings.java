@@ -100,7 +100,7 @@ public final class Callings {
     public static void offer(ServerPlayer player, ResourceLocation god) {
         if (Deities.find(god) == null) { skip(player, god, "unknown god"); return; }
         if (Patrons.pledged(player, god)) { skip(player, god, "already a follower"); return; }
-        if (ACTIVE.containsKey(player.getUUID())) { skip(player, god, "already in a conversation"); return; }
+        if (ACTIVE.containsKey(player.getUUID()) || com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.isOpen(player)) { skip(player, god, "already in a conversation"); return; }
         long now = player.level().getGameTime();
         var data = data(player);
         var next = data.getCompound("next");
@@ -184,11 +184,21 @@ public final class Callings {
         EidolonUnchained.LOGGER.info("Calling of {} by {} skipped: {}", player.getName().getString(), god, why);
     }
 
+    /** True while this player is asked by a god (the dialogue keeps to one conversation at a time). */
+    public static boolean inConversation(Player player) {
+        return ACTIVE.containsKey(player.getUUID());
+    }
+
     private static void speak(ServerPlayer player, ResourceLocation god, boolean awaitAnswer, Component... lines) {
+        speak(player, god, awaitAnswer, Map.of(), List.of(lines));
+    }
+
+    /** The god's words in its name, colour and voice (calling settings) on the player's action bar; also the dialogue's. */
+    public static void speak(ServerPlayer player, ResourceLocation god, boolean awaitAnswer, Map<String, String> vars, List<Component> lines) {
         var deity = Deities.find(god);
         int color = deity == null ? 0xFFFFFF
                 : ((int) (deity.getRed() * 255) << 16) | ((int) (deity.getGreen() * 255) << 8) | (int) (deity.getBlue() * 255);
-        EUNetwork.sendTo(player, new CallingPacket(Patrons.deityName(god), color, settings(god).voice(), List.of(lines), awaitAnswer));
+        EUNetwork.sendTo(player, new CallingPacket(Patrons.deityName(god), color, settings(god).voice(), lines, awaitAnswer, vars));
     }
 
     private static Component line(String keyOrText, ServerPlayer player, Object... more) {
@@ -198,7 +208,8 @@ public final class Callings {
         return Component.translatableWithFallback(keyOrText, keyOrText, args);
     }
 
-    private static String normalize(String text) {
+    /** Lower case, letters, digits, apostrophes and single spaces (also the dialogue's word matching). */
+    public static String normalize(String text) {
         return text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9' ]", " ").replaceAll("\\s+", " ").trim();
     }
 

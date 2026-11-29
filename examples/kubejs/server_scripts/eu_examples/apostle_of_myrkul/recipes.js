@@ -7,6 +7,7 @@ ServerEvents.recipes(event => {
     event.recipes.eidolon.chant('eu_examples:bone_volley', ['eidolon:soul', 'eidolon:death', 'eidolon:soul'])   // soul, wicked, soul is the Apostle's prayer
     event.recipes.eidolon.chant('eu_examples:blood_bond', ['eidolon:death', 'eidolon:blood', 'eidolon:death'])   // Wave B: needs a goblet of blood
     event.recipes.eidolon.chant('eu_examples:grave_mend', ['eidolon:soul', 'eidolon:soul', 'eidolon:death'])
+    event.recipes.eidolon.chant('eu_examples:raise_guard', ['eidolon:blood', 'eidolon:soul', 'eidolon:blood'])   // Wave C: summons a skeleton thrall
 
     // Scripted imbue recipes (see common/chants.js for how they work):
     // - the bone blade (the Apostle's): only the Apostle's chants, one line per allowed chant; 3 shard slots each
@@ -19,4 +20,8 @@ ServerEvents.recipes(event => {
     // ritual id, reagent (burned in the brazier), pedestal items, focus items, health requirement (optional)
     event.recipes.eidolon.ritual_brazier('eu_examples:pact_of_the_grave', 'minecraft:bone_block',
         ['minecraft:bone', 'minecraft:bone', 'eidolon:soul_shard', 'eidolon:soul_shard'], [], 2)
+
+    // Wave C: the summoning rite (startup_scripts/eu_examples/apostle_of_myrkul/rites.js) conjures two skeleton thralls
+    event.recipes.eidolon.ritual_brazier('eu_examples:bone_guard', 'minecraft:skeleton_skull',
+        ['minecraft:bone', 'minecraft:bone', 'minecraft:bone', 'minecraft:bone'], [], 2)
 })

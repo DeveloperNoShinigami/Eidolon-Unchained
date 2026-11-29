@@ -27,7 +27,7 @@ import java.util.Set;
  */
 public final class Discovery {
     public static final Set<String> KINDS = Set.of("kill", "biome", "biome_left", "structure", "structure_left", "dimension",
-            "pickup", "craft", "equip", "ritual", "tame", "enthrall", "chant", "research", "fact", "sign", "rune", "stage");
+            "pickup", "craft", "equip", "ritual", "tame", "enthrall", "chant", "research", "fact", "sign", "rune", "stage", "time");
 
     public interface Action {
         void run(EventContext ctx);
@@ -47,6 +47,8 @@ public final class Discovery {
     /** Fires on every n-th match (1 = every match). */
     int count = 1;
     final List<ResourceLocation> offers = new ArrayList<>();
+    /** Dialogue (Wave C): {god, deed name} recorded, and {god, lines} spoken unprompted. */
+    final List<Object[]> deeds = new ArrayList<>(), speeches = new ArrayList<>();
 
     public Discovery(ResourceLocation id) {
         this.id = id;
@@ -56,7 +58,7 @@ public final class Discovery {
         return id;
     }
 
-    @Info("What triggers it: kill | biome | biome_left | structure | structure_left | dimension | pickup | craft | equip | ritual | tame | enthrall | chant | research | fact | sign | rune | stage")
+    @Info("What triggers it: kill | biome | biome_left | structure | structure_left | dimension | pickup | craft | equip | ritual | tame | enthrall | chant | research | fact | sign | rune | stage | time (every 5 s for each player)")
     public Discovery on(String kind) {
         var k = kind.toLowerCase();
         if (!KINDS.contains(k)) throw new IllegalArgumentException("Eidolon Unchained: discovery '" + id + "': unknown trigger '" + kind + "', expected one of " + KINDS);
@@ -139,6 +141,18 @@ public final class Discovery {
         return this;
     }
 
+    @Info("Deed memory: the god remembers this (a count and the last time per player); read with C.player().deed(...), player.data.eidolon.deeds(...) and %deed:name% in lines")
+    public Discovery deed(String deityId, String name) {
+        deeds.add(new Object[]{Ids.of(deityId, "deity"), com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.deedName(name)});
+        return this;
+    }
+
+    @Info("The god speaks unprompted (lines typed out, lang keys or text). Within the god's speechCooldown or mid-conversation it waits: the discovery does not fire and is tried again on the next match")
+    public Discovery speaks(String deityId, String... lines) {
+        speeches.add(new Object[]{Ids.of(deityId, "deity"), List.of(lines)});
+        return this;
+    }
+
     @Info("Once per player (the default)")
     public Discovery once() {
         this.once = true;
@@ -173,6 +187,8 @@ public final class Discovery {
         var player = ctx.getPlayer();
         if (once && hasDiscovered(player, id)) return;
         if (!once && times > 0 && count(player, id) >= times) return;
+        // a speech that can't be said now waits for a later match: nothing fires or counts (deeds included)
+        for (var s : speeches) if (!com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.canSpeak(player, (ResourceLocation) s[0])) return;
         if (count > 1 && !step(player, id, count)) return;
         reward(ctx);
     }
@@ -195,10 +211,16 @@ public final class Discovery {
                 double amount = ((Number) rep[1]).doubleValue();
                 if (amount >= 0) helper.addReputation((String) rep[0], amount); else helper.subtractReputation((String) rep[0], -amount);
             }
+            for (var d : deeds) com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.recordDeed(player, (ResourceLocation) d[0], (String) d[1]);
             if (message != null) player.displayClientMessage(Component.translatableWithFallback(message, message), true);
             if (action != null) action.run(ctx);
-            if (player instanceof net.minecraft.server.level.ServerPlayer sp)
+            if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                for (var s : speeches) {
+                    @SuppressWarnings("unchecked") var lines = (List<String>) s[1];
+                    com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.speak(sp, (ResourceLocation) s[0], ctx, lines);
+                }
                 for (var god : offers) com.bluelotuscoding.eidolonunchained.patron.Callings.offer(sp, god);
+            }
         } catch (RuntimeException e) {
             EidolonUnchained.LOGGER.error("discovery '{}' failed: {}", id, e.toString());
             return;                                // not counted: once the script is fixed the player can still find it

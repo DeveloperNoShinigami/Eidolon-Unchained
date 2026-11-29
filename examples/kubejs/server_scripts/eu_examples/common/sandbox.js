@@ -65,7 +65,12 @@ function euBuildSandbox(player) {
     if (!player.inventory.contains(Item.of('eu_examples:scripture_of_the_apostle'))) player.give('eu_examples:scripture_of_the_apostle')
     run('weather rain 24000'); run('time set day')
     run(`tp ${player.username} ${x + 0.5} ${y} ${z + 0.5} 0 10`)   // yaw 0 faces south, over the platform
+    // Wave C: thrall gear, raising a guard and the bone guard rite
+    for (const gear of ['minecraft:iron_helmet', 'minecraft:iron_chestplate', 'minecraft:shield', 'minecraft:iron_sword'])
+        if (!player.inventory.contains(Item.of(gear))) player.give(gear)
     EU_SANDBOX_HELP.forEach(l => player.tell(l))
+    player.tell('§b[EU sandbox] §7Raise Guard: §fK G K§7 (30 reputation with the Apostle) summons a skeleton thrall; the Bone Guard rite (skeleton skull, 4 bones) summons two')
+    player.tell('§b[EU sandbox] §7Thrall gear: right-click your Grave Mender with armour, the shield or the sword (it is returned if replaced); sneak + empty hand takes it back, armour first')
 }
 
 ServerEvents.commandRegistry(event => {

@@ -31,6 +31,7 @@ public final class DeityBuilder {
     com.bluelotuscoding.eidolonunchained.patron.Callings.Settings calling;
     com.bluelotuscoding.eidolonunchained.damage.DivineDamages.Curve devotion;
     Boolean patronRequired;
+    Integer enthrallAt;
     Boolean requiresCalling;
     final List<StageDecl> stages = new ArrayList<>();
     final List<BiConsumer<Player, String>> onUnlock = new ArrayList<>();
@@ -192,6 +193,12 @@ public final class DeityBuilder {
         return this;
     }
 
+    @Info("The reputation with this god a player needs to enthrall the god's follower mobs (see .followers); below it the bond is refused, Eidolon's Enthrall chant included. Default: none")
+    public DeityBuilder enthrallAt(int reputation) {
+        this.enthrallAt = reputation;
+        return this;
+    }
+
     @Info("Whether the deity gives reputation only after a pledge (default true: a major god, one at a time; false: a minor spirit anyone may follow)")
     public DeityBuilder patronRequired(boolean required) {
         this.patronRequired = required;
@@ -259,6 +266,7 @@ public final class DeityBuilder {
         Boolean required = patronRequired != null ? patronRequired : (extend ? null : Boolean.TRUE);
         Patrons.declare(deity.getId(), required, requiresCalling, stageMana);
         if (!followers.isEmpty()) Patrons.declareFollowers(deity.getId(), followers);
+        if (enthrallAt != null) Patrons.declareEnthrallAt(deity.getId(), enthrallAt);
         if (calling != null) com.bluelotuscoding.eidolonunchained.patron.Callings.declare(deity.getId(), calling);
         if (devotion != null) com.bluelotuscoding.eidolonunchained.damage.DivineDamages.setCurve(deity.getId(), devotion);
         DeityHooks.register(deity.getId(), model, onUnlock, onLock, onChange);
