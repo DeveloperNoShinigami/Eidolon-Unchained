@@ -290,8 +290,22 @@ public class HexbladeItem extends SwordItem implements GeoItem {
 
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        boolean awakened = isAwakened(stack);
         if (s.noInvulnerabilityFrames && target.invulnerableTime > 0) target.invulnerableTime = 0;
+        hit(stack, target, attacker);
+        return true;
+    }
+
+    /**
+     * A mob's melee hit with the blade: Minecraft never calls {@link #hurtEnemy} for a mob, so {@code DivineDamages.onHurt}
+     * calls this once per landed hit. Same {@code .onHit} and energy as a player's hit, but the target keeps its normal
+     * invulnerability frames (no-iframes is a player-only perk: a mob that ignored them would shred players).
+     */
+    public void mobHit(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        hit(stack, target, attacker);
+    }
+
+    private void hit(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        boolean awakened = isAwakened(stack);
         if (s.onHit != null) {
             try {
                 s.onHit.on(stack, target, attacker, awakened);
@@ -300,7 +314,6 @@ public class HexbladeItem extends SwordItem implements GeoItem {
             }
         }
         stack.setDamageValue(Math.max(stack.getDamageValue() - s.hitEnergy, 0));   // a hit feeds the blade
-        return true;
     }
 
     @Override

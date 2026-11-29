@@ -144,6 +144,7 @@ public final class WeaponsGameTests {
         t.add(test("", "hexblade.mob_tick_awaken_drain_sleep", 100, WeaponsGameTests::hexbladeMobTick));
         t.add(test("_timed", "hexblade.mob_real_ticks_awaken_and_divine_hit", 200, WeaponsGameTests::hexbladeMobRealTicks));
         t.add(test("_timed", "hexblade.player_awakened_swing_damages_zombie_then_kills_it", 200, WeaponsGameTests::hexbladePlayerSwingZombie));
+        t.add(test("_timed", "hexblade.mob_hit_fires_on_hit_once", 200, WeaponsGameTests::hexbladeMobOnHitOnce));
         return EUGameTests.only(t);
     }
 
@@ -1568,6 +1569,70 @@ public final class WeaponsGameTests {
                 });
             });
         });
+    }
+
+    private static final String HITS = "eu_hexblade_hits";   // testpack hexblade_hits.js: its .onHit counts calls on the target
+
+    /** A script's entity.persistentData: KubeJS keeps it in its own field on the entity, not in Forge's tag. */
+    private static net.minecraft.nbt.CompoundTag scriptData(LivingEntity e) {
+        return ((dev.latvian.mods.kubejs.core.EntityKJS) e).kjs$getPersistentData();
+    }
+
+    private static int hits(LivingEntity target) {
+        return scriptData(target).getInt(HITS);
+    }
+
+    /**
+     * A mob's melee hit fires the blade's .onHit exactly once (awakened or not), the awakened divine follow-up hit does not
+     * fire it again, and the target keeps its normal invulnerability frames (the no-iframes perk is for players, who also fire
+     * .onHit exactly once through hurtEnemy).
+     */
+    private static void hexbladeMobOnHitOnce(GameTestHelper h) {
+        var cb = (HexbladeItem) item(h, EUGameTests.rl("eu_examples:counting_blade"));
+        var p = EUGameTests.player(h);
+        boolean handedOff = false;
+        try {
+            p.setGameMode(GameType.SURVIVAL);
+            var awake = new ItemStack(cb);
+            var skel = mob(h, EntityType.WITHER_SKELETON, 6, 6);
+            check(h, cb.setAwakened(awake, skel, true), "the follower mob awakened the blade");
+            skel.setItemSlot(EquipmentSlot.MAINHAND, awake);
+            var skel2 = mob(h, EntityType.WITHER_SKELETON, 7, 6);
+            skel2.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(cb));
+            var g = golem(h, 2, 6);
+            var g2 = golem(h, 4, 6);
+            var g3 = golem(h, 2, 3);
+            clear(h, g, g2, g3);
+
+            g.hurt(skel.damageSources().mobAttack(skel), 6f);
+            check(h, hits(g) == 1 && scriptData(g).getBoolean("eu_hexblade_awakened"), "awakened mob hit: .onHit fired once, awakened=true, hits " + hits(g));
+
+            float full2 = g2.getHealth();
+            g2.hurt(skel2.damageSources().mobAttack(skel2), 6f);
+            check(h, hits(g2) == 1 && !scriptData(g2).getBoolean("eu_hexblade_awakened"), "dormant mob hit: .onHit fired once, awakened=false, hits " + hits(g2));
+            check(h, Math.abs(full2 - g2.getHealth() - 6) < EPS, "the dormant hit stays physical, lost " + (full2 - g2.getHealth()));
+            check(h, g2.invulnerableTime > 10, "the mob's hit left the target's invulnerability frames alone, got " + g2.invulnerableTime);
+            g2.hurt(skel2.damageSources().mobAttack(skel2), 6f);
+            check(h, hits(g2) == 1, "a second hit inside the frames is not a hit: still one .onHit, got " + hits(g2));
+
+            p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(cb));
+            swing(p, g3);
+            check(h, hits(g3) == 1, "a player's swing fires .onHit exactly once, got " + hits(g3));
+            check(h, g3.invulnerableTime == 0, "...and still drops the target's invulnerability frames (players keep that perk), got " + g3.invulnerableTime);
+
+            h.runAfterDelay(3, () -> {
+                try {
+                    check(h, hits(g) == 1, "the queued divine follow-up hit did not fire .onHit again, hits " + hits(g));
+                    check(h, g.getHealth() < g.getMaxHealth() && g.getLastDamageSource().is(key(NECROTIC)), "...but it landed, necrotic");
+                    h.succeed();
+                } finally {
+                    EUGameTests.leave(p);
+                }
+            });
+            handedOff = true;
+        } finally {
+            if (!handedOff) EUGameTests.leave(p);
+        }
     }
 
     /**
