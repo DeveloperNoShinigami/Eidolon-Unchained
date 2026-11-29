@@ -70,7 +70,7 @@ function euBuildSandbox(player) {
         if (!player.inventory.contains(Item.of(gear))) player.give(gear)
     EU_SANDBOX_HELP.forEach(l => player.tell(l))
     player.tell('§b[EU sandbox] §7Raise Guard: §fK G K§7 (30 reputation with the Apostle) summons a skeleton thrall; the Bone Guard rite (skeleton skull, 4 bones) summons two')
-    player.tell('§b[EU sandbox] §7Thrall gear: right-click your Grave Mender with armour, the shield or the sword (it is returned if replaced); sneak + empty hand takes it back, armour first')
+    player.tell('§b[EU sandbox] §7Thrall screen: sneak + right-click your Grave Mender (or look at it and press Y) for its gear slots, bag, name and stats')
 }
 
 ServerEvents.commandRegistry(event => {

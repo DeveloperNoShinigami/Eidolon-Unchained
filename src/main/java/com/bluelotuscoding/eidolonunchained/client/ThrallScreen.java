@@ -77,28 +77,52 @@ public final class ThrallScreen extends AbstractContainerScreen<ThrallMenu> {
     @Override
     protected void renderBg(GuiGraphics gfx, float partial, int mouseX, int mouseY) {
         int x = leftPos, y = topPos;
-        panel(gfx, x, y, 176, imageHeight, 0xFFC6C6C6);
-        for (var slot : menu.slots) {
-            int sx = x + slot.x, sy = y + slot.y;
-            gfx.fill(sx - 1, sy - 1, sx + 17, sy + 17, 0xFF373737);
-            gfx.fill(sx, sy, sx + 16, sy + 16, 0xFF8B8B8B);
-        }
+        window(gfx, x, y, imageWidth, imageHeight);
+        for (var slot : menu.slots) inset(gfx, x + slot.x - 1, y + slot.y - 1, 18, 18, 0xFF8B8B8B);
         // the thrall, looking at the cursor
-        gfx.fill(x + 28, y + 22, x + 78, y + 92, 0xFF1E1E1E);
+        inset(gfx, x + 27, y + 21, 52, 72, 0xFF000000);
         var thrall = thrall();
         if (thrall != null) {
             int scale = Math.max(3, Math.min(30, (int) (60 / Math.max(thrall.getBbHeight(), thrall.getBbWidth() * 1.5F))));
+            // a named mob under the crosshair shows its nameplate, which would spill over the frame: not the crosshair's while drawn
+            var dispatcher = minecraft.getEntityRenderDispatcher();   // MobRenderer reads the dispatcher's pick, not Minecraft's
+            var picked = dispatcher.crosshairPickEntity;
+            dispatcher.crosshairPickEntity = null;
             InventoryScreen.renderEntityInInventoryFollowsMouse(gfx, x + 53, y + 88, scale, x + 53 - mouseX, y + 50 - mouseY, thrall);
+            dispatcher.crosshairPickEntity = picked;
         }
         // stats panel
-        panel(gfx, x + PANEL_X, y, PANEL_W + 4, imageHeight, 0xFF2B2B2B);
-        textY = y + 8;
-        stats(gfx, x + PANEL_X + 6);
+        inset(gfx, x + PANEL_X, y + 6, PANEL_W, imageHeight - 12, 0xFF2B2B2B);
+        textY = y + 12;
+        stats(gfx, x + PANEL_X + 5);
     }
 
-    private static void panel(GuiGraphics gfx, int x, int y, int w, int h, int color) {
-        gfx.fill(x, y, x + w, y + h, 0xFF000000);
-        gfx.fill(x + 1, y + 1, x + w - 1, y + h - 1, color);
+    /** A vanilla container window: black outline with stepped corners, white top-left bevel, grey bottom-right shadow. */
+    private static void window(GuiGraphics gfx, int x, int y, int w, int h) {
+        int r = x + w, b = y + h;
+        gfx.fill(x + 2, y, r - 2, y + 1, 0xFF000000);            // outline, corners cut
+        gfx.fill(x + 2, b - 1, r - 2, b, 0xFF000000);
+        gfx.fill(x, y + 2, x + 1, b - 2, 0xFF000000);
+        gfx.fill(r - 1, y + 2, r, b - 2, 0xFF000000);
+        gfx.fill(x + 1, y + 1, x + 2, y + 2, 0xFF000000);
+        gfx.fill(r - 2, y + 1, r - 1, y + 2, 0xFF000000);
+        gfx.fill(x + 1, b - 2, x + 2, b - 1, 0xFF000000);
+        gfx.fill(r - 2, b - 2, r - 1, b - 1, 0xFF000000);
+        gfx.fill(x + 2, y + 1, r - 2, b - 1, 0xFFC6C6C6);        // body
+        gfx.fill(x + 1, y + 2, r - 1, b - 2, 0xFFC6C6C6);
+        gfx.fill(x + 2, y + 1, r - 3, y + 3, 0xFFFFFFFF);        // light from the top left
+        gfx.fill(x + 1, y + 2, x + 3, b - 3, 0xFFFFFFFF);
+        gfx.fill(x + 3, y + 3, x + 4, y + 4, 0xFFFFFFFF);
+        gfx.fill(x + 3, b - 3, r - 2, b - 1, 0xFF555555);        // shadow bottom right
+        gfx.fill(r - 3, y + 3, r - 1, b - 2, 0xFF555555);
+        gfx.fill(r - 4, b - 4, r - 3, b - 3, 0xFF555555);
+    }
+
+    /** A sunken box as vanilla draws slots: dark top and left edge, white bottom and right edge. */
+    private static void inset(GuiGraphics gfx, int x, int y, int w, int h, int fill) {
+        gfx.fill(x, y, x + w, y + h, 0xFFFFFFFF);
+        gfx.fill(x, y, x + w - 1, y + h - 1, 0xFF373737);
+        gfx.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
     }
 
     private void stats(GuiGraphics gfx, int x) {
