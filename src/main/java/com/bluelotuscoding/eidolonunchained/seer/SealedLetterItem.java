@@ -55,6 +55,8 @@ public final class SealedLetterItem extends Item implements GeoItem {
     public static final RegistryObject<SealedLetterItem> LETTER = ITEMS.register("sealed_letter", SealedLetterItem::new);
     /** The open sequence, in ticks: the open clip (36 frames at 24 fps), the words' flash (the Seer's foresee sign, ~1.29 s), the burn. */
     public static final int UNFOLD = 30, FLASH = 26, BURN = 24;
+    /** Where the opening letter is held in third person: this share of the holder's height, this far forward of the body. */
+    public static final float HELD_HEIGHT = 0.58F, HELD_FORWARD = 0.6F;   // at the fists of CodexBookHands.READ
 
     /** The hand writes about a character a tick, never quicker than 3 s nor slower than 5 s; nothing to write, no wait. */
     public static int writeTicks(int chars) {
@@ -90,15 +92,13 @@ public final class SealedLetterItem extends Item implements GeoItem {
             var view = state.getData(DataTickets.ITEM_RENDER_PERSPECTIVE);
             boolean icon = view == ItemDisplayContext.GUI || view == ItemDisplayContext.FIXED;
             boolean opening = !icon && stack != null && isOpening(stack);
-            // a viewer who first sees it mid-sequence starts the clip where the sequence is
-            ((Seeking) state.getController()).skip = opening ? Math.max(0, com.bluelotuscoding.eidolonunchained.client.SealedLetterRenderer.age(stack, view)) : 0;
             return state.setAndContinue(opening ? open : sealed);
         }));
     }
 
-    /** The letter's controller: a newly started clip begins {@code skip} ticks in. */
-    private static final class Seeking extends AnimationController<SealedLetterItem> {
-        double skip;
+    /** The letter's controller: a newly started clip begins {@code skip} ticks in (set by SealedLetterRenderer each frame). */
+    public static final class Seeking extends AnimationController<SealedLetterItem> {
+        public double skip;
 
         Seeking(SealedLetterItem item, AnimationStateHandler<SealedLetterItem> handler) {
             super(item, "letter", 0, handler);
@@ -128,6 +128,11 @@ public final class SealedLetterItem extends Item implements GeoItem {
             public BlockEntityWithoutLevelRenderer getCustomRenderer() {
                 if (renderer == null) renderer = new com.bluelotuscoding.eidolonunchained.client.SealedLetterRenderer();
                 return renderer;
+            }
+
+            @Override                                                     // opening, it is held up in both hands, as the codex book is read
+            public net.minecraft.client.model.HumanoidModel.ArmPose getArmPose(net.minecraft.world.entity.LivingEntity entity, InteractionHand hand, ItemStack stack) {
+                return isOpening(stack) ? com.bluelotuscoding.eidolonunchained.client.CodexBookHands.READ : null;
             }
         });
     }
@@ -287,15 +292,21 @@ public final class SealedLetterItem extends Item implements GeoItem {
         return InteractionResultHolder.success(stack);
     }
 
-    /** The burn: embers and ash rise off the letter before its owner's eyes, seen by everyone near. */
+    /**
+     * The burn: a little ash and smoke off the letter between its holder's hands, for everyone near but its owner (the
+     * embers on the page are the fire; nothing on the reader's face). It stops early so little drifts on once it is gone.
+     */
     private static void burning(ServerPlayer sp, long left) {
         var level = sp.serverLevel();
-        var at = sp.getEyePosition().add(sp.getLookAngle().scale(0.7)).add(0, -0.3, 0);
         if (left == BURN) level.playSound(null, sp.blockPosition(), net.minecraft.sounds.SoundEvents.FIRECHARGE_USE, net.minecraft.sounds.SoundSource.PLAYERS, 0.6F, 1.3F);
-        // few and small: this close to the eyes every flame reads big (seen in the client capture)
-        if (left % 2 == 0) level.sendParticles(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME, at.x, at.y, at.z, 1, 0.15, 0.15, 0.03, 0.005);
-        level.sendParticles(net.minecraft.core.particles.ParticleTypes.ASH, at.x, at.y + 0.1, at.z, 2, 0.2, 0.2, 0.04, 0.0);
-        if (left % 4 == 0) level.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE, at.x, at.y + 0.2, at.z, 1, 0.15, 0.1, 0.05, 0.01);
+        if (left <= 8) return;                                          // ponytail: vanilla ash/smoke live 8-40 ticks, a few may outlast the paper
+        float yaw = sp.yBodyRot * net.minecraft.util.Mth.DEG_TO_RAD;
+        var at = sp.position().add(-net.minecraft.util.Mth.sin(yaw) * HELD_FORWARD, sp.getBbHeight() * HELD_HEIGHT, net.minecraft.util.Mth.cos(yaw) * HELD_FORWARD);
+        for (var viewer : level.players()) {
+            if (viewer == sp) continue;
+            level.sendParticles(viewer, net.minecraft.core.particles.ParticleTypes.ASH, false, at.x, at.y + 0.1, at.z, 1, 0.1, 0.12, 0.03, 0.0);
+            if (left % 4 == 0) level.sendParticles(viewer, net.minecraft.core.particles.ParticleTypes.SMOKE, false, at.x, at.y + 0.2, at.z, 1, 0.08, 0.05, 0.03, 0.005);
+        }
     }
 
     /**

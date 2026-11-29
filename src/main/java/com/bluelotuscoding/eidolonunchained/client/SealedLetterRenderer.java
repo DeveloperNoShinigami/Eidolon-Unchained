@@ -21,8 +21,10 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderHandEvent;
+import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import software.bernie.geckolib.animatable.GeoItem;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.model.DefaultedItemGeoModel;
 import software.bernie.geckolib.renderer.GeoItemRenderer;
@@ -34,6 +36,8 @@ import java.util.List;
 import java.util.Map;
 
 import static com.bluelotuscoding.eidolonunchained.seer.SealedLetterItem.BURN;
+import static com.bluelotuscoding.eidolonunchained.seer.SealedLetterItem.HELD_FORWARD;
+import static com.bluelotuscoding.eidolonunchained.seer.SealedLetterItem.HELD_HEIGHT;
 import static com.bluelotuscoding.eidolonunchained.seer.SealedLetterItem.FLASH;
 import static com.bluelotuscoding.eidolonunchained.seer.SealedLetterItem.UNFOLD;
 
@@ -42,11 +46,11 @@ import static com.bluelotuscoding.eidolonunchained.seer.SealedLetterItem.UNFOLD;
  * client plays it alike: the open clip cracks the seal and unfolds the sheet while the page starts to glow
  * ({@code sealed_letter_glowmask.png}, additive); an unseen hand writes the prophecy ({@code letter} lines) on the page in
  * the letter's own pixel script (font {@code eidolonunchained:letter}), the newest letters bright as fresh ink; then the
- * words alone flash as the Seer's sign does when he foresees (on, a frame off, on and held; full-bright with a glow
- * round each letter), the paper staying as it was; then it burns (textures {@code sealed_letter_burn_0..7}: charred
+ * words alone flash as the Seer's sign does when he foresees (on, a frame off, on and held; full-bright), the paper
+ * staying as it was; then it burns (textures {@code sealed_letter_burn_0..7}: charred
  * edges, a burn line, the sheet cut away; only the embers glow, {@code sealed_letter_burn_N_glow}) while the server sends
- * embers and ash. Slots and item frames always show it sealed. Its owner holds it up in both hands in first person, like
- * a map, to read.
+ * ash. Slots and item frames always show it sealed. Opening, it is held up in both hands: like a map in first person, and
+ * in third person before the chest between the two raised hands (CodexBookHands.READ), its page to the holder.
  */
 @Mod.EventBusSubscriber(modid = EidolonUnchained.MOD_ID, value = Dist.CLIENT)
 public class SealedLetterRenderer extends GeoItemRenderer<SealedLetterItem> {
@@ -63,7 +67,7 @@ public class SealedLetterRenderer extends GeoItemRenderer<SealedLetterItem> {
     private static final float PAGE_LEFT = 7.5F, PAGE_TOP = 25F, PAGE_BOTTOM = 1.5F, PX = 8F;   // PX: font pixels per unit
     private static final int WIDTH = 120, LINE = 13;                     // 15 units of line; 13 px line pitch (12 px glyphs)
     private static final int INK = 0x2A0E3A, FRESH = 0xF2DAFF;           // violet-black ink; a just-written letter glows
-    private static final int LIT = 0xF4ECFF, HALO = 0xA77FD6;            // the words' flash, as the Seer's sign
+    private static final int LIT = 0xF4ECFF;                             // the words' flash, as the Seer's sign: no outline
 
     public SealedLetterRenderer() {
         super(new DefaultedItemGeoModel<>(rl("sealed_letter")));
@@ -84,7 +88,8 @@ public class SealedLetterRenderer extends GeoItemRenderer<SealedLetterItem> {
         if (mc.level == null) return -1;
         float a = SealedLetterItem.openAge(stack, mc.level.getGameTime(), mc.getFrameTime());
         int len = stack.getTag().getInt("open_len");
-        return a > len ? len - FLASH - BURN - 0.001F : Math.max(0, a);
+        // burnt out it stays burnt (cut away) until the notes replace it; one never finished here rests written
+        return a > len + 20 ? len - FLASH - BURN - 0.001F : Math.max(0, Math.min(a, len));
     }
 
     /** The burn stage 0..7, or -1 before the burn. */
@@ -99,20 +104,45 @@ public class SealedLetterRenderer extends GeoItemRenderer<SealedLetterItem> {
     }
 
     /**
-     * In another player's hand the opened letter is turned to its reader: flipped over about the sheet's middle (y 13),
-     * so the page faces the holder, head up, and onlookers see its back.
+     * Opening in a third-person hand it is not drawn there: onRenderPlayer draws it between both hands. A viewer who first
+     * sees it mid-sequence starts the open clip where the sequence is (the letter controller's skip, used once as it starts).
      */
     @Override
     public void renderByItem(ItemStack stack, ItemDisplayContext view, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
-        boolean turn = (view == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND || view == ItemDisplayContext.THIRD_PERSON_LEFT_HAND) && age(stack, view) >= 0;
-        if (turn) {
-            pose.pushPose();
-            pose.translate(0.5F, 0.51F + 13 / 16F, 0.5F);
-            pose.mulPose(Axis.XP.rotationDegrees(180));
-            pose.translate(-0.5F, -0.51F - 13 / 16F, -0.5F);
+        float a = age(stack, view);
+        if (a >= 0 && (view == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND || view == ItemDisplayContext.THIRD_PERSON_LEFT_HAND)) return;
+        if (view != ItemDisplayContext.GUI && view != ItemDisplayContext.FIXED && stack.getItem() instanceof SealedLetterItem item
+                && (Object) item.getAnimatableInstanceCache().getManagerForId(GeoItem.getId(stack)).getAnimationControllers().get("letter") instanceof SealedLetterItem.Seeking seek) {
+            seek.skip = Math.max(0, a);
         }
         super.renderByItem(stack, view, pose, buffers, light, overlay);
-        if (turn) pose.popPose();
+    }
+
+    /** The opening letter's holder (any player in view), from the third person. */
+    private static ItemStack opening(Player player) {
+        for (var stack : new ItemStack[] {player.getMainHandItem(), player.getOffhandItem()}) {
+            if (stack.getItem() instanceof SealedLetterItem && SealedLetterItem.isOpening(stack)) return stack;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** Third person: held up before the chest in both hands (CodexBookHands.READ), the page to its holder, its back (the cracked seal) to onlookers. */
+    @SubscribeEvent
+    public static void onRenderPlayer(RenderPlayerEvent.Post event) {
+        var player = event.getEntity();
+        var stack = opening(player);
+        if (stack.isEmpty()) return;
+        PoseStack pose = event.getPoseStack();
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(180.0F - Mth.rotLerp(event.getPartialTick(), player.yBodyRotO, player.yBodyRot)));
+        pose.translate(0.0F, player.getBbHeight() * HELD_HEIGHT, -HELD_FORWARD);   // forward is -z here; between the hands
+        pose.mulPose(Axis.XP.rotationDegrees(-15.0F));                  // its top leaning away, as a page is read
+        pose.scale(0.3F, 0.3F, 0.3F);                                    // 0.34 x 0.49 blocks: its sides in the fists
+        pose.mulPose(Axis.YP.rotationDegrees(180.0F));                   // page face (-z in the model) to the holder
+        pose.translate(0.0F, -13.5F / 16F, 0.0F);                        // the sheet's middle (renderItem's -0.5 and GeckoLib's +0.5 cancel out)
+        Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer()
+                .renderItem(player, stack, ItemDisplayContext.NONE, false, pose, event.getMultiBufferSource(), event.getPackedLight());
+        pose.popPose();
     }
 
     @Override
@@ -144,8 +174,8 @@ public class SealedLetterRenderer extends GeoItemRenderer<SealedLetterItem> {
             if (a < 0) return;
             int len = stack.getTag().getInt("open_len"), written = len - FLASH - BURN, burns = len - BURN;
             int writing = Math.max(1, written - UNFOLD);
-            // the page glows as it opens and brighter as the hand writes; it holds through the words' flash, out in the fire
-            float glow = a < UNFOLD ? 0.35F * Mth.clamp((a - 16) / 14F, 0, 1) : a < written ? 0.35F + 0.25F * (a - UNFOLD) / writing : a < burns ? 0.6F : 0;
+            // the page glows as it opens and brighter as the hand writes; it holds through the words' flash, out in the fire's first 6 ticks
+            float glow = a < UNFOLD ? 0.35F * Mth.clamp((a - 16) / 14F, 0, 1) : a < written ? 0.35F + 0.25F * (a - UNFOLD) / writing : a < burns ? 0.6F : 0.6F * (1 - Mth.clamp((a - burns) / 6F, 0, 1));
             if (glow > 0) glow(r, model, pose, buffers, item, GLOW, partialTick, overlay, glow);
             int stage = burnStage(stack, a);
             if (stage >= 0) glow(r, model, pose, buffers, item, EMBERS[stage], partialTick, overlay, 1);
@@ -200,7 +230,7 @@ public class SealedLetterRenderer extends GeoItemRenderer<SealedLetterItem> {
 
     /**
      * {@code progress} 0..1 of the characters are on the page; each brightens as the hand passes, then dries to ink. While
-     * {@code lit} every word flashes full-bright with a glow round each letter.
+     * {@code lit} every word flashes full-bright.
      */
     private static void write(PoseStack pose, ItemStack stack, float progress, int ticks, boolean lit, float fade, MultiBufferSource buffers) {
         var font = Minecraft.getInstance().font;
@@ -224,7 +254,7 @@ public class SealedLetterRenderer extends GeoItemRenderer<SealedLetterItem> {
             for (int i = 0; i < line.length() && n < shown; i++, n++) {
                 char c = line.charAt(i);
                 var glyph = Component.literal(String.valueOf(c)).withStyle(SCRIPT);
-                if (lit) font.drawInBatch8xOutline(glyph.getVisualOrderText(), x, l * LINE, LIT, HALO, matrix, buffers, LightTexture.FULL_BRIGHT);
+                if (lit) font.drawInBatch(glyph, x, l * LINE, 0xFF000000 | LIT, false, matrix, buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
                 else {
                     float age = (shown - n) * perChar + dried;               // ticks since the hand wrote it
                     int rgb = lerp(Mth.clamp(age / 6F, 0, 1), FRESH, INK);
