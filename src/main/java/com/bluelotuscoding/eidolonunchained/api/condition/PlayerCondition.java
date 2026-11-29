@@ -107,6 +107,29 @@ public final class PlayerCondition extends Condition {
         });
     }
 
+    @Info("Deed memory: the player did this deed for the god at least min times (discovery .deed / recordDeed)")
+    public PlayerCondition deed(String deityId, String name, int min) {
+        var god = Ids.of(deityId, "deity");
+        com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.deedName(name);
+        return narrow("deed " + god + " " + name + " >= " + min, ctx -> com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.deedCount(p(ctx), god, name) >= min);
+    }
+
+    @Info("The same, counting only since the player's last prayer to that god")
+    public PlayerCondition deedSincePrayer(String deityId, String name, int min) {
+        var god = Ids.of(deityId, "deity");
+        com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.deedName(name);
+        return narrow("deed " + god + " " + name + " since prayer >= " + min, ctx -> com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.deedsSincePrayer(p(ctx), god, name) >= min);
+    }
+
+    @Info("Hurt by or hurting a mob in the last 10 seconds (use .not() for 'not in combat')")
+    public PlayerCondition inCombat() {
+        return narrow("in combat", ctx -> {
+            var p = p(ctx);
+            return p.getLastHurtByMob() != null && p.tickCount - p.getLastHurtByMobTimestamp() < 200
+                    || p.getLastHurtMob() != null && p.tickCount - p.getLastHurtMobTimestamp() < 200;
+        });
+    }
+
     public PlayerCondition creative() {
         return narrow("creative", ctx -> p(ctx).isCreative());
     }

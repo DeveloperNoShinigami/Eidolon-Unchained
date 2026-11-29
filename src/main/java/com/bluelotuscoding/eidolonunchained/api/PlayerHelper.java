@@ -125,6 +125,28 @@ public final class PlayerHelper {
         return current == null ? null : current.id().toString();
     }
 
+    // ---- deed memory (dialogue, Wave C) ----
+
+    @Info("How often the player did this deed for the god (discovery .deed / recordDeed)")
+    public int deeds(String deityId, String name) {
+        return com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.deedCount(player, Ids.of(deityId, "deity"), name);
+    }
+
+    @Info("The same since the player's last prayer to the god")
+    public int deedsSincePrayer(String deityId, String name) {
+        return com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.deedsSincePrayer(player, Ids.of(deityId, "deity"), name);
+    }
+
+    @Info("Game time of the last one, -1 when never")
+    public long lastDeed(String deityId, String name) {
+        return com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.lastDeed(player, Ids.of(deityId, "deity"), name);
+    }
+
+    @Info("Record one deed for the god now")
+    public void recordDeed(String deityId, String name) {
+        com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.recordDeed(player, requireDeity(deityId).getId(), name);
+    }
+
     // ---- soul ----
 
     public SoulHelper soul() {

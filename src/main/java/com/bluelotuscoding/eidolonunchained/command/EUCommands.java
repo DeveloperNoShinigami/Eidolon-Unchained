@@ -82,6 +82,7 @@ public final class EUCommands {
                                 .executes(c -> {
                                     com.bluelotuscoding.eidolonunchained.api.condition.Discovery.forget(c.getSource().getPlayerOrException(), null);
                                     com.bluelotuscoding.eidolonunchained.patron.Callings.forget(c.getSource().getPlayerOrException());
+                                    com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.forget(c.getSource().getPlayerOrException());
                                     c.getSource().sendSuccess(() -> Component.literal("Your discoveries are forgotten"), false);
                                     return 1;
                                 })
