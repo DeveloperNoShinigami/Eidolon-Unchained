@@ -74,6 +74,7 @@ public final class ThrallGameTests {
         t.add(test("summon", "thrall.summon_api", ThrallGameTests::summonApi));
         t.add(test("summon", "thrall.summon_boss_and_threshold", ThrallGameTests::summonBoss));
         t.add(test("summon", "thrall.eidolon_summon_ritual_enthralls", ThrallGameTests::eidolonSummonRitual));
+        t.add(test("devotion", "thrall.reputation_share_and_mob_enthrall", ThrallGameTests::reputationShareAndMobEnthrall));
         t.add(test("screen", "thrall.screen_open_permission", ThrallGameTests::screenOpenPermission));
         t.add(test("screen", "thrall.screen_gear_slots", ThrallGameTests::screenGearSlots));
         t.add(test("screen", "thrall.screen_tag_and_non_humanoid", ThrallGameTests::screenTagAndNonHumanoid));
@@ -171,7 +172,9 @@ public final class ThrallGameTests {
             check(h, reputation(p, god) == 9, "reputation 9 set, got " + reputation(p, god));
             check(h, !Patrons.canEnthrall(p, bee) && !Thralls.enthrall(p, bee) && free(bee), "9 < 10: the god's follower is refused and stays free");
             check(h, Thralls.enthrall(p, cow) && EntityUtil.isEnthralledBy(cow, p), "a mob that follows no god is bound at any reputation");
-            check(h, Thralls.enthrall(warden, other) && EntityUtil.isEnthralledBy(other, warden), "a mob owner has no reputation to measure: never held back");
+            check(h, !Thralls.enthrall(warden, other) && free(other), "a mob owner is held to the threshold with its own reputation (0)");
+            Patrons.setMobReputation(warden, god, 10);
+            check(h, Thralls.enthrall(warden, other) && EntityUtil.isEnthralledBy(other, warden), "...and binds the follower at 10 of its own");
             Patrons.setReputation(p, god, 10);
             check(h, Patrons.canEnthrall(p, bee) && Thralls.enthrall(p, bee) && EntityUtil.isEnthralledBy(bee, p), "10 >= 10: bound exactly at the threshold");
             // the extendDeity path (declared plain, extended with .enthrallAt(7))
@@ -343,6 +346,59 @@ public final class ThrallGameTests {
             EUGameTests.cfg(com.bluelotuscoding.eidolonunchained.EUConfig.ENTHRALLING_SUMMON_RITUALS, java.util.List.of());
             for (var e : made) e.discard();
             Patrons.setReputation(p, god, 0);
+            leave(p);
+        }
+    }
+
+    /**
+     * A thrall's own devotion: it gains thralls.reputationShare of what its owner gains with the god it follows (near the owner
+     * only), and with enough of its own it binds nearby free followers of that god, up to thralls.mobThrallLimit. Only a boss binds a boss.
+     */
+    private static void reputationShareAndMobEnthrall(GameTestHelper h) {
+        var god = probeGod();
+        var p = player(h);
+        var a = still(h, EntityType.RABBIT, 2, 1, 2);
+        var b = still(h, EntityType.RABBIT, 3, 1, 2);
+        var c = still(h, EntityType.RABBIT, 5, 1, 2);
+        var far = still(h, EntityType.RABBIT, 6, 1, 2);
+        var boss = still(h, EntityType.WITHER, 6, 1, 6);
+        try {
+            Patrons.setReputation(p, god, 10);
+            check(h, Thralls.enthrall(p, a) && Thralls.enthrall(p, far), "two rabbit thralls");
+            far.setPos(far.getX() + 40, far.getY(), far.getZ());
+            Patrons.setReputation(p, god, 30);
+            check(h, Math.abs(Patrons.mobReputation(a, god) - 10) < 1e-6, "the owner gained 20: the thrall at their side gains 50% (10), got " + Patrons.mobReputation(a, god));
+            check(h, Patrons.mobReputation(far, god) == 0, "a thrall 40 blocks away gains nothing");
+            EUGameTests.cfg(com.bluelotuscoding.eidolonunchained.EUConfig.THRALL_REPUTATION_SHARE, 0.25);
+            try {
+                Patrons.setReputation(p, god, 34);
+                check(h, Math.abs(Patrons.mobReputation(a, god) - 11) < 1e-6, "reputationShare 0.25: +4 gives +1, got " + Patrons.mobReputation(a, god));
+            } finally {
+                EUGameTests.cfg(com.bluelotuscoding.eidolonunchained.EUConfig.THRALL_REPUTATION_SHARE, 0.5);
+            }
+            Patrons.setReputation(p, god, 20);
+            check(h, Math.abs(Patrons.mobReputation(a, god) - 11) < 1e-6, "a loss is not shared");
+
+            // with 11 >= the god's enthrallAt(10) the thrall binds a free follower of its god, up to the limit
+            EUGameTests.cfg(com.bluelotuscoding.eidolonunchained.EUConfig.MOB_THRALL_LIMIT, 1);
+            try {
+                check(h, Thralls.tryMobEnthrall(a) && EntityUtil.isEnthralledBy(b, a) != EntityUtil.isEnthralledBy(c, a), "the thrall enthralls one nearby rabbit");
+                check(h, !Thralls.tryMobEnthrall(a), "mobThrallLimit 1: no second one");
+            } finally {
+                EUGameTests.cfg(com.bluelotuscoding.eidolonunchained.EUConfig.MOB_THRALL_LIMIT, 3);
+            }
+            var left = free(b) ? b : c;
+            check(h, free(left), "one rabbit is still free");
+            // bosses: a mob that is not one never binds one; a boss with the rank binds others
+            Patrons.setMobPatron(boss, god);
+            check(h, !Thralls.enthrall(a, boss) && free(boss), "a rabbit cannot enthrall the wither");
+            check(h, !Thralls.tryMobEnthrall(boss), "the wither has no reputation of its own: it binds nothing");
+            Patrons.setMobReputation(boss, god, 10);
+            check(h, Thralls.tryMobEnthrall(boss) && EntityUtil.isEnthralledBy(left, boss), "with 10 of its own the wither enthralls the free rabbit");
+            h.succeed();
+        } finally {
+            Patrons.setReputation(p, god, 0);
+            for (var m : List.of(a, b, c, far, boss)) m.discard();
             leave(p);
         }
     }

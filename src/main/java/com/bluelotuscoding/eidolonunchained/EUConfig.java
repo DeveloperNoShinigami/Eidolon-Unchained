@@ -23,6 +23,9 @@ public final class EUConfig {
     public static final ForgeConfigSpec.BooleanValue PATRON_REQUIRED_FOR_EIDOLON_DEITIES;
     public static final ForgeConfigSpec.DoubleValue DIVINE_WEAKNESS_FLOOR;
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> ENTHRALLING_SUMMON_RITUALS;
+    public static final ForgeConfigSpec.DoubleValue THRALL_REPUTATION_SHARE;
+    public static final ForgeConfigSpec.IntValue MOB_THRALL_LIMIT;
+    public static final ForgeConfigSpec.DoubleValue MOB_ENTHRALL_REPUTATION;
 
     static {
         var b = new ForgeConfigSpec.Builder();
@@ -83,6 +86,14 @@ public final class EUConfig {
                         "sets .enthrallAt(n) stays free when that player has less reputation. Scripted rituals use RitualBuilder.summons instead.")
                 .defineListAllowEmpty(java.util.List.of("enthrallingSummonRituals"), java.util.List::of,
                         o -> o instanceof String s && net.minecraft.resources.ResourceLocation.isValidResourceLocation(s));
+        THRALL_REPUTATION_SHARE = b.comment("Share of a player's reputation gain with a god that each of their thralls following that god gains,",
+                        "when it is within 32 blocks. Thralls keep their own reputation (their hexblades use it). 0 = thralls gain none.")
+                .defineInRange("reputationShare", 0.5, 0.0, 10.0);
+        MOB_THRALL_LIMIT = b.comment("Most thralls a mob binds on its own: a follower with enough reputation with its god enthralls nearby free",
+                        "mobs of the same god until it has this many. Only a boss binds a boss. 0 = mobs never enthrall.")
+                .defineInRange("mobThrallLimit", 3, 0, 64);
+        MOB_ENTHRALL_REPUTATION = b.comment("Reputation a mob needs with its god before it enthralls, when the god sets no .enthrallAt (that wins when set).")
+                .defineInRange("mobEnthrallReputation", 20.0, 0.0, 100000.0);
         b.pop();
         SPEC = b.build();
     }

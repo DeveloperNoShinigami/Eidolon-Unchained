@@ -193,10 +193,23 @@ public final class WorldEvents {
         }
     }
 
+    /**
+     * The same item whose only change is its durability: a draining or recharging hexblade changes its Damage tag every
+     * tick, which Minecraft reports as an equipment change. Not a new piece of gear.
+     */
+    public static boolean onlyWear(net.minecraft.world.item.ItemStack from, net.minecraft.world.item.ItemStack to) {
+        if (from.getItem() != to.getItem()) return false;
+        var a = from.copy();
+        var b = to.copy();
+        if (a.isDamageableItem()) a.setDamageValue(0);
+        if (b.isDamageableItem()) b.setDamageValue(0);
+        return net.minecraft.world.item.ItemStack.isSameItemSameTags(a, b);
+    }
+
     @SubscribeEvent
     public static void onEquip(LivingEquipmentChangeEvent event) {
         if (event.getEntity() instanceof ServerPlayer sp && !(sp instanceof FakePlayer) && !event.getTo().isEmpty()
-                && !net.minecraft.world.item.ItemStack.isSameItemSameTags(event.getFrom(), event.getTo())) {
+                && !onlyWear(event.getFrom(), event.getTo())) {
             var stack = event.getTo();
             fire(new EventContext("equip").player(sp).item(stack).id(ForgeRegistries.ITEMS.getKey(stack.getItem())));
         }

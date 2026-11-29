@@ -1444,20 +1444,14 @@ public final class WeaponsGameTests {
             skel.getPersistentData().put(EidolonUnchained.MOD_ID, root);
             check(h, hb.devotion(skel) == 25, "entity NBT caster.devotion overrides the profile, got " + hb.devotion(skel));
 
-            EntityUtil.enthrall(p, skel);                                    // a thrall: the owner's reputation, not the profile's
-            check(h, hb.devotion(skel) == 10, "a thrall of a player uses the owner's reputation (10), got " + hb.devotion(skel));
+            EntityUtil.enthrall(p, skel);                                    // a thrall keeps its own devotion, not the owner's
             var reputation = h.getLevel().getServer().overworld().getCapability(IReputation.INSTANCE).resolve().orElseThrow();
             reputation.setReputation(p.getUUID(), APOSTLE, 40);              // straight on the capability: Patrons.setReputation stops at the acolyte stage (10)
-            check(h, hb.devotion(skel) == 40, "...and follows it as it changes, got " + hb.devotion(skel));
-
-            var offline = UUID.randomUUID();                                 // an owner who is not online but has reputation
-            reputation.setReputation(offline, APOSTLE, 33);
-            skel.getPersistentData().putUUID(EntityUtil.THRALL_KEY, offline);
-            check(h, hb.devotion(skel) == 33, "an offline owner's reputation counts too, got " + hb.devotion(skel));
-
-            var g = golem(h, 2, 6);                                          // owned by a mob (no reputation): back to the mob's own devotion
-            skel.getPersistentData().putUUID(EntityUtil.THRALL_KEY, g.getUUID());
-            check(h, hb.devotion(skel) == 25 && !reputation.getReputationMap().containsKey(g.getUUID()), "a mob-owned thrall falls back to its own devotion (25) without touching the reputation map, got " + hb.devotion(skel));
+            check(h, hb.devotion(skel) == 25, "a thrall is not linked to its owner's reputation (40): its own devotion (25), got " + hb.devotion(skel));
+            com.bluelotuscoding.eidolonunchained.patron.Patrons.setMobReputation(skel, APOSTLE, 37);
+            check(h, hb.devotion(skel) == 37, "the mob's own reputation, when above its profile devotion, got " + hb.devotion(skel));
+            com.bluelotuscoding.eidolonunchained.patron.Patrons.setMobReputation(skel, APOSTLE, 0);
+            check(h, hb.devotion(skel) == 25 && !com.bluelotuscoding.eidolonunchained.patron.Patrons.hasMobReputation(skel), "0 clears it: back to the profile's 25, got " + hb.devotion(skel));
 
             var plain = mob(h, EntityType.ZOMBIE, 1, 6);                     // a profile through an equipped grant counts as well
             var grant = new ItemStack(Items.IRON_SWORD);
@@ -1542,6 +1536,22 @@ public final class WeaponsGameTests {
         iron.setTarget(g);
         MobCasting.tickHexblade(iron);
         check(h, iron.getMainHandItem().getItem() == Items.IRON_SWORD && !HexbladeItem.isAwakened(iron.getMainHandItem()) && !iron.getMainHandItem().getOrCreateTag().contains(EidolonUnchained.MOD_ID), "no hexblade: nothing happens, got " + iron.getMainHandItem().getTag());
+
+        // a draining blade's new Damage is wear, not new gear (no caster refresh, no 'equip' event); awakening is a change
+        var worn = held.copy();
+        worn.setDamageValue(held.getDamageValue() + 7);
+        check(h, com.bluelotuscoding.eidolonunchained.world.WorldEvents.onlyWear(held, worn), "a Damage-only change is wear");
+        var woke = held.copy();
+        hb.setAwakened(woke, skel, !HexbladeItem.isAwakened(woke));
+        check(h, !com.bluelotuscoding.eidolonunchained.world.WorldEvents.onlyWear(held, woke) && !com.bluelotuscoding.eidolonunchained.world.WorldEvents.onlyWear(held, new ItemStack(Items.IRON_SWORD)), "awakening, or another item, is a real change");
+
+        // a shield-blocked hit reaches LivingHurtEvent at 0: no .onHit, the blade gains no energy
+        held.setDamageValue(50);
+        var mobHit = h.getLevel().damageSources().mobAttack(skel);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.LivingHurtEvent(g, mobHit, 0));
+        check(h, held.getDamageValue() == 50, "a blocked (0) hit feeds nothing, damage " + held.getDamageValue());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.LivingHurtEvent(g, mobHit, 3));
+        check(h, held.getDamageValue() == Math.max(50 - s.hitEnergy, 0), "a landed hit feeds the blade, damage " + held.getDamageValue());
         h.succeed();
     }
 

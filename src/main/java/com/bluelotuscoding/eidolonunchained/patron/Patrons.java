@@ -129,15 +129,69 @@ public final class Patrons {
         return enthrallRefusal(owner, target) == null;
     }
 
-    /** The god and the reputation that keep {@code owner} from enthralling {@code target}, or null when nothing does. */
+    /** A god's {@code .enthrallAt} reputation, or null when it sets none. */
+    @Nullable
+    public static Integer enthrallAt(ResourceLocation deity) {
+        return ENTHRALL_AT.get(deity);
+    }
+
+    /**
+     * The god and the reputation that keep {@code owner} from enthralling {@code target}, or null when nothing does. A mob
+     * owner is held to the same threshold with its own reputation ({@link #mobReputation}).
+     */
     @Nullable
     public static Map.Entry<ResourceLocation, Integer> enthrallRefusal(LivingEntity owner, LivingEntity target) {
-        if (ENTHRALL_AT.isEmpty() || !(owner instanceof ServerPlayer player)) return null;
+        if (ENTHRALL_AT.isEmpty() || owner instanceof Player && !(owner instanceof ServerPlayer)) return null;
         var deity = patronOf(target);
         var needed = deity == null ? null : ENTHRALL_AT.get(deity);
         if (needed == null) return null;
-        var rep = reputation(player);
-        return rep != null && rep.getReputation(player, deity) >= needed ? null : Map.entry(deity, needed);
+        return reputationOf(owner, deity) >= needed ? null : Map.entry(deity, needed);
+    }
+
+    // ---- mob reputation: thralls and other followers keep their own (eidolonunchained.reputation {deity: value}) ----
+
+    private static final String NBT_REP = "reputation";
+
+    /** An entity's reputation with a god: a player's is Eidolon's, a mob's its own. */
+    public static double reputationOf(LivingEntity entity, ResourceLocation deity) {
+        if (entity instanceof ServerPlayer sp) {
+            var rep = reputation(sp);
+            return rep == null ? 0 : rep.getReputation(sp, deity);
+        }
+        return entity instanceof Player ? 0 : mobReputation(entity, deity);
+    }
+
+    public static double mobReputation(LivingEntity mob, ResourceLocation deity) {
+        return mob.getPersistentData().getCompound(NBT_ROOT).getCompound(NBT_REP).getDouble(deity.toString());
+    }
+
+    /** Sets a mob's own reputation with a god (0 removes the entry). */
+    public static void setMobReputation(LivingEntity mob, ResourceLocation deity, double value) {
+        var root = mob.getPersistentData().getCompound(NBT_ROOT);
+        var rep = root.getCompound(NBT_REP);
+        if (value == 0) rep.remove(deity.toString()); else rep.putDouble(deity.toString(), value);
+        if (rep.isEmpty()) root.remove(NBT_REP); else root.put(NBT_REP, rep);
+        mob.getPersistentData().put(NBT_ROOT, root);
+    }
+
+    /** True when the mob holds any reputation of its own. */
+    public static boolean hasMobReputation(LivingEntity mob) {
+        return !mob.getPersistentData().getCompound(NBT_ROOT).getCompound(NBT_REP).isEmpty();
+    }
+
+    /** How far from the player a thrall shares the player's gains: it has to be there, doing the work alongside them. */
+    public static final double SHARE_RANGE = 32;
+
+    /**
+     * The player gained reputation with a god: each of their thralls within {@link #SHARE_RANGE} that follows that god gains
+     * config {@code thralls.reputationShare} of it (losses are not shared).
+     */
+    public static void shareGain(ServerPlayer player, ResourceLocation deity, double gain) {
+        double share = EUConfig.THRALL_REPUTATION_SHARE.get();
+        if (gain <= 0 || share <= 0) return;
+        for (var mob : player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, player.getBoundingBox().inflate(SHARE_RANGE),
+                m -> m.isAlive() && elucent.eidolon.util.EntityUtil.isEnthralledBy(m, player) && deity.equals(patronOf(m))))
+            setMobReputation(mob, deity, mobReputation(mob, deity) + gain * share);
     }
 
     /** Why the god's follower will not be bound. */
@@ -460,7 +514,10 @@ public final class Patrons {
     // Reputation moves inside Eidolon's own call chain; the player is refreshed at the end of the tick, once.
     @SubscribeEvent
     public static void onReputationChange(ReputationEvent.Change event) {
-        if (event.player instanceof ServerPlayer sp) PENDING.add(sp.getUUID());
+        if (event.player instanceof ServerPlayer sp) {
+            PENDING.add(sp.getUUID());
+            shareGain(sp, event.deity.getId(), event.newRep - event.oldRep);
+        }
     }
 
     @SubscribeEvent

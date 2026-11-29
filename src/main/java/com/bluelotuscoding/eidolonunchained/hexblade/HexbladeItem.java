@@ -184,20 +184,14 @@ public class HexbladeItem extends SwordItem implements GeoItem {
     }
 
     /**
-     * The wielder's devotion to the blade's god. Players: their reputation. Mobs: their thrall owner's reputation when
-     * that owner is a player (online or not), else the caster profile's {@code .devotion(n)} (default 0).
+     * The wielder's devotion to the blade's god. Players: their reputation. Mobs, thralls included: their own reputation
+     * with the god (a thrall gains a share of its owner's), or the caster profile's {@code .devotion(n)} when that is higher.
      */
     public double devotion(LivingEntity wielder) {
-        if (s.deity == null || !(wielder.level() instanceof ServerLevel level)) return 0;
-        var rep = level.getServer().overworld().getCapability(IReputation.INSTANCE).resolve().orElse(null);
-        if (rep == null) return 0;
-        if (wielder instanceof Player) return wielder instanceof ServerPlayer sp ? rep.getReputation(sp, s.deity) : 0;
-        var data = wielder.getPersistentData();
-        if (data.hasUUID(EntityUtil.THRALL_KEY)) {
-            var owner = data.getUUID(EntityUtil.THRALL_KEY);
-            if (level.getServer().getPlayerList().getPlayer(owner) != null || rep.getReputationMap().containsKey(owner)) return rep.getReputation(owner, s.deity);
-        }
-        return wielder instanceof Mob mob ? CasterProfileResolver.devotion(mob) : 0;
+        if (s.deity == null || !(wielder.level() instanceof ServerLevel)) return 0;
+        if (wielder instanceof Player) return com.bluelotuscoding.eidolonunchained.patron.Patrons.reputationOf(wielder, s.deity);
+        double own = com.bluelotuscoding.eidolonunchained.patron.Patrons.mobReputation(wielder, s.deity);
+        return wielder instanceof Mob mob ? Math.max(own, CasterProfileResolver.devotion(mob)) : own;
     }
 
     /** Awakens (only when fully charged, as Hexblades does) or puts the blade to sleep; recomputes the powers. */

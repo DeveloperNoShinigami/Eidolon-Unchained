@@ -202,7 +202,8 @@ public final class DivineDamages {
         var d = typeId == null ? null : DECLARED.get(typeId);
         var attacker = source.getEntity() instanceof LivingEntity l ? l : null;
         if (d == null) {
-            if (attacker != null && source.getDirectEntity() == attacker && (source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK))) {
+            // a shield-blocked hit still reaches LivingHurtEvent, at 0: it landed nothing, so no .onHit and no bonus hits
+            if (attacker != null && event.getAmount() > 0 && source.getDirectEntity() == attacker && (source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK))) {
                 var held = attacker.getMainHandItem();
                 if (!(attacker instanceof net.minecraft.world.entity.player.Player) && held.getItem() instanceof com.bluelotuscoding.eidolonunchained.hexblade.HexbladeItem mobBlade)
                     mobBlade.mobHit(held, target, attacker);   // players get .onHit from hurtEnemy; a mob's hit never does

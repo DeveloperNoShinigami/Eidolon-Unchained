@@ -45,7 +45,8 @@ public final class MobCasting {
 
     @SubscribeEvent
     public static void onEquipmentChange(LivingEquipmentChangeEvent event) {
-        if (event.getEntity() instanceof Mob mob && !mob.level().isClientSide()) refresh(mob);
+        if (event.getEntity() instanceof Mob mob && !mob.level().isClientSide()
+                && !com.bluelotuscoding.eidolonunchained.world.WorldEvents.onlyWear(event.getFrom(), event.getTo())) refresh(mob);
     }
 
     @SubscribeEvent

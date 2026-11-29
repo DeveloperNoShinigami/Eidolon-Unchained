@@ -56,6 +56,7 @@ public final class Thralls {
      */
     public static boolean enthrall(LivingEntity owner, LivingEntity target) {
         if (target == owner || target instanceof Player || !target.isAlive() || target.level().isClientSide()) return false;
+        if (!(owner instanceof Player) && isBoss(target) && !isBoss(owner)) return false;   // only a boss binds a boss
         var refusal = Patrons.enthrallRefusal(owner, target);
         if (refusal != null) {
             Patrons.tellRefusal(owner, refusal);
@@ -92,8 +93,16 @@ public final class Thralls {
                 return null;
             }
         }
-        if (entity instanceof Mob mob) ForgeEventFactory.onFinalizeSpawn(mob, level, level.getCurrentDifficultyAt(pos), MobSpawnType.MOB_SUMMONED, null, null);
-        level.addFreshEntity(entity);
+        if (entity instanceof Mob mob) {
+            ForgeEventFactory.onFinalizeSpawn(mob, level, level.getCurrentDifficultyAt(pos), MobSpawnType.MOB_SUMMONED, null, null);
+            // a spawn hook may have made it a god's follower (a patron, a caster profile): ask again before it exists
+            var refusal = Patrons.enthrallRefusal(owner, mob);
+            if (refusal != null) {
+                Patrons.tellRefusal(owner, refusal);
+                return null;
+            }
+        }
+        if (!level.addFreshEntity(entity)) return null;   // another mod cancelled the join
         if (entity instanceof LivingEntity living) enthrall(owner, living);
         return entity;
     }
@@ -150,6 +159,43 @@ public final class Thralls {
             event.setCanceled(true);
             Patrons.tellRefusal(sp, refusal);
         }
+    }
+
+    public static boolean isBoss(LivingEntity entity) {
+        return entity.getType().is(net.minecraftforge.common.Tags.EntityTypes.BOSSES);
+    }
+
+    // ---- mobs that enthrall (config thralls.mobThrallLimit) ----
+
+    private static final double BIND_RANGE = 8, COUNT_RANGE = 32;
+
+    /**
+     * A follower whose own reputation with its god reaches the god's {@code .enthrallAt} (else config
+     * {@code thralls.mobEnthrallReputation}) binds one nearby free mob of the same god, until it has
+     * {@code thralls.mobThrallLimit} thralls. Checked every 5 seconds; only mobs holding reputation of their own are looked at.
+     */
+    public static boolean tryMobEnthrall(Mob mob) {
+        int limit = EUConfig.MOB_THRALL_LIMIT.get();
+        if (limit <= 0 || !mob.isAlive() || !Patrons.hasMobReputation(mob) || !(mob.level() instanceof ServerLevel level)) return false;
+        var god = Patrons.patronOf(mob);
+        if (god == null) return false;
+        var at = Patrons.enthrallAt(god);
+        if (Patrons.mobReputation(mob, god) < (at != null ? at : EUConfig.MOB_ENTHRALL_REPUTATION.get())) return false;
+        if (level.getEntitiesOfClass(LivingEntity.class, mob.getBoundingBox().inflate(COUNT_RANGE), e -> e.isAlive() && EntityUtil.isEnthralledBy(e, mob)).size() >= limit) return false;
+        var boss = isBoss(mob);
+        for (var c : level.getEntitiesOfClass(Mob.class, mob.getBoundingBox().inflate(BIND_RANGE), c -> c != mob && c.isAlive()
+                && !EntityUtil.isEnthralled(c) && (boss || !isBoss(c)) && god.equals(Patrons.patronOf(c)))) {
+            if (!enthrall(mob, c)) continue;
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.WITCH, c.getX(), c.getY() + c.getBbHeight() / 2, c.getZ(), 12, 0.3, 0.4, 0.3, 0.05);
+            level.playSound(null, mob.blockPosition(), net.minecraft.sounds.SoundEvents.EVOKER_CAST_SPELL, net.minecraft.sounds.SoundSource.HOSTILE, 0.7f, 1.2f);
+            return true;
+        }
+        return false;
+    }
+
+    @SubscribeEvent
+    public static void onLivingTick(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event) {
+        if (event.getEntity() instanceof Mob mob && !mob.level().isClientSide() && (mob.tickCount + mob.getId()) % 100 == 0) tryMobEnthrall(mob);
     }
 
     /** Thrall bonds and shared patrons: who a mob's ALLIES chants help (never itself). */

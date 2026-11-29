@@ -133,6 +133,7 @@ public final class ThrallScreen extends AbstractContainerScreen<ThrallMenu> {
         textY += 4;
         var patron = menu.info.patron();
         line(gfx, x, Component.translatable("eidolonunchained.thrall.serves", patron == null ? Component.translatable("eidolonunchained.thrall.none") : Patrons.deityName(patron)), 0xFFE0C0FF);
+        if (patron != null) line(gfx, x + 4, Component.translatable("eidolonunchained.thrall.reputation", format(menu.reputation())), 0xFFC8A8E8);
         line(gfx, x, Component.translatable("eidolonunchained.thrall.owner", menu.info.owner()), 0xFFFFFFFF);
         if (!menu.info.chants().isEmpty()) {
             textY += 4;

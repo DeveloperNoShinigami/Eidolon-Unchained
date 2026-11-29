@@ -34,7 +34,7 @@ public final class ThrallMenu extends AbstractContainerMenu {
             InventoryMenu.EMPTY_ARMOR_SLOT_LEGGINGS, InventoryMenu.EMPTY_ARMOR_SLOT_BOOTS, null, InventoryMenu.EMPTY_ARMOR_SLOT_SHIELD};
 
     // data slot indexes (all shorts on the wire; values are clamped)
-    public static final int HEALTH = 0, MAX_HEALTH = 1, ARMOUR = 2, ATTACK = 3, SPEED = 4, ENERGY = 5, MAX_ENERGY = 6, AWAKE = 7, DATA_COUNT = 8;
+    public static final int HEALTH = 0, MAX_HEALTH = 1, ARMOUR = 2, ATTACK = 3, SPEED = 4, ENERGY = 5, MAX_ENERGY = 6, AWAKE = 7, REPUTATION = 8, DATA_COUNT = 9;
 
     /** What the screen shows that does not change while it is open. */
     public record Info(int entityId, boolean gear, String owner, @Nullable ResourceLocation patron, List<ResourceLocation> chants) {
@@ -135,6 +135,8 @@ public final class ThrallMenu extends AbstractContainerMenu {
     public int energy() { return data.get(ENERGY); }
     public int maxEnergy() { return data.get(MAX_ENERGY); }
     public boolean awake() { return data.get(AWAKE) == 1; }
+    /** The thrall's own reputation with its patron (0 without one). */
+    public float reputation() { return data.get(REPUTATION) / 10f; }
 
     /** The hexblade a thrall holds (main hand first), or empty. */
     public static ItemStack hexblade(LivingEntity mob) {
@@ -167,6 +169,10 @@ public final class ThrallMenu extends AbstractContainerMenu {
                 case ENERGY -> blade.isEmpty() ? -1 : s(((HexbladeItem) blade.getItem()).energyLeft(blade));
                 case MAX_ENERGY -> blade.isEmpty() ? -1 : s(blade.getMaxDamage());
                 case AWAKE -> blade.isEmpty() ? -1 : HexbladeItem.isAwakened(blade) ? 1 : 0;
+                case REPUTATION -> {
+                    var god = com.bluelotuscoding.eidolonunchained.patron.Patrons.patronOf(mob);
+                    yield god == null ? 0 : s(com.bluelotuscoding.eidolonunchained.patron.Patrons.mobReputation(mob, god) * 10);
+                }
                 default -> 0;
             };
         }

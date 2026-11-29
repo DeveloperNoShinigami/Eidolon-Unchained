@@ -170,7 +170,18 @@ public final class EUBinding {
         return id == null ? null : id.toString();
     }
 
-    @Info("Enthrall a mob to an owner (player or mob), as Eidolon's Enthrall chant does, for any pathfinding mob: it follows and defends its owner. Fires the 'enthrall' discovery for a player owner. False for players, the owner itself or a dead target")
+    @Info("A player's or mob's reputation with a god. A mob keeps its own: a thrall gains config thralls.reputationShare of what its owner gains with the god it follows, and its hexblade uses it")
+    public double reputationOf(LivingEntity entity, String deity) {
+        return com.bluelotuscoding.eidolonunchained.patron.Patrons.reputationOf(entity, new net.minecraft.resources.ResourceLocation(deity));
+    }
+
+    @Info("Sets a mob's own reputation with a god (0 clears it), e.g. to give a boss the rank to enthrall (config thralls.mobThrallLimit). Players: use Eidolon's reputation instead")
+    public void setMobReputation(LivingEntity mob, String deity, double value) {
+        if (mob instanceof net.minecraft.world.entity.player.Player) throw new IllegalArgumentException("setMobReputation: a player's reputation is Eidolon's");
+        com.bluelotuscoding.eidolonunchained.patron.Patrons.setMobReputation(mob, new net.minecraft.resources.ResourceLocation(deity), value);
+    }
+
+    @Info("Enthrall a mob to an owner (player or mob), as Eidolon's Enthrall chant does, for any pathfinding mob: it follows and defends its owner. Fires the 'enthrall' discovery for a player owner. False for players, the owner itself or a dead target, a boss bound by a mob that is not one, or a god's follower when the owner's reputation is below its .enthrallAt")
     public boolean enthrall(LivingEntity owner, LivingEntity target) {
         return com.bluelotuscoding.eidolonunchained.thrall.Thralls.enthrall(owner, target);
     }
