@@ -79,8 +79,14 @@ public final class CasterBuilder {
         return this;
     }
 
+    @Info("Devotion a hexblade wielded by this mob counts as (a thrall uses its owner's reputation instead); default 0. A profile with only .devotion needs no chants")
+    public CasterBuilder devotion(double devotion) {
+        profile.devotion = Math.max(0, devotion);
+        return this;
+    }
+
     private void register(ResourceLocation id) {
-        if (profile.spells.isEmpty()) throw new IllegalStateException("caster profile '" + id + "' has no .chants(...)");
+        if (profile.spells.isEmpty() && profile.devotion <= 0) throw new IllegalStateException("caster profile '" + id + "' has no .chants(...)");
         for (var s : profile.spells) {
             var spell = Spells.find(s);
             if (spell == null) throw new IllegalStateException("caster profile '" + id + "': unknown spell '" + s + "'");

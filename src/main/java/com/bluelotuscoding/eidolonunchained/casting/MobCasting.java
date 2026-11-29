@@ -2,6 +2,7 @@ package com.bluelotuscoding.eidolonunchained.casting;
 
 import com.bluelotuscoding.eidolonunchained.EUConfig;
 import com.bluelotuscoding.eidolonunchained.EidolonUnchained;
+import com.bluelotuscoding.eidolonunchained.hexblade.HexbladeItem;
 import elucent.eidolon.capability.ISoul;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
@@ -49,13 +50,21 @@ public final class MobCasting {
 
     @SubscribeEvent
     public static void onTick(LivingEvent.LivingTickEvent event) {
-        if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide() || mob.tickCount % 20 != 0) return;
+        if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide()) return;
+        tickHexblade(mob);
+        if (mob.tickCount % 20 != 0) return;
         var p = CasterProfileResolver.cached(mob);
         float regen = p != null ? p.regenPerSecond : EUConfig.MOB_DEFAULT_MANA_REGEN.get().floatValue();
         if (regen <= 0) return;
         mob.getCapability(ISoul.INSTANCE).ifPresent(soul -> {
             if (soul.getMagic() < soul.getMaxMagic()) soul.setMagic(Math.min(soul.getMaxMagic(), soul.getMagic() + regen));
         });
+    }
+
+    /** Minecraft never ticks the items a mob holds, so a mob's main-hand hexblade is driven from here (drain, recharge, awaken in combat). */
+    public static void tickHexblade(Mob mob) {
+        var stack = mob.getMainHandItem();
+        if (stack.getItem() instanceof HexbladeItem hb) hb.mobTick(stack, mob);
     }
 
     @SubscribeEvent
