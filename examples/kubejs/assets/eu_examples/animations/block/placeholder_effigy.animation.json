@@ -1,0 +1,14 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.placeholder_effigy.idle": {
+   "loop": true,
+   "animation_length": 4,
+   "bones": {
+    "head": {
+     "position": {"0.0": [0, 0, 0], "2.0": [0, 0.5, 0], "4.0": [0, 0, 0]}
+    }
+   }
+  }
+ }
+}
