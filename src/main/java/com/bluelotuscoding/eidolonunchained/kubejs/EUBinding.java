@@ -183,6 +183,11 @@ public final class EUBinding {
         return com.bluelotuscoding.eidolonunchained.thrall.Thralls.summon(owner, type, pos);
     }
 
+    @Info("Open the thrall screen (rename, gear for humanoid thralls, a 9-slot bag, live stats) for the thrall's owner. False, nothing opens, unless the entity is a living thrall of that player within 8 blocks")
+    public boolean openThrallScreen(net.minecraft.world.entity.player.Player player, net.minecraft.world.entity.Entity entity) {
+        return com.bluelotuscoding.eidolonunchained.thrall.ThrallScreens.open(player, entity);
+    }
+
     @Info("Eidolon's soul of any living entity: mana, maxMana, takeMana, giveMana, setMaxMana, ethereal health")
     public SoulHelper soul(LivingEntity entity) {
         return EUApi.soul(entity);

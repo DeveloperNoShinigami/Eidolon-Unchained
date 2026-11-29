@@ -6,8 +6,13 @@ import com.bluelotuscoding.eidolonunchained.api.DeityBuilder;
 import com.bluelotuscoding.eidolonunchained.api.EURegistry;
 import com.bluelotuscoding.eidolonunchained.kubejs.EUBinding;
 import com.bluelotuscoding.eidolonunchained.patron.Patrons;
+import com.bluelotuscoding.eidolonunchained.hexblade.HexbladeItem;
+import com.bluelotuscoding.eidolonunchained.thrall.ThrallBag;
 import com.bluelotuscoding.eidolonunchained.thrall.ThrallGear;
+import com.bluelotuscoding.eidolonunchained.thrall.ThrallMenu;
+import com.bluelotuscoding.eidolonunchained.thrall.ThrallScreens;
 import com.bluelotuscoding.eidolonunchained.thrall.Thralls;
+import net.minecraftforge.registries.ForgeRegistries;
 import elucent.eidolon.api.spells.SignSequence;
 import elucent.eidolon.api.spells.SpellCastEvent;
 import elucent.eidolon.common.ritual.SummonRitual;
@@ -47,7 +52,8 @@ import static com.bluelotuscoding.eidolonunchained.gametest.EUGameTests.rl;
 
 /**
  * Wave C, thralls: the {@code .enthrallAt(n)} deity threshold, {@code EidolonUnchained.summon}, what Eidolon's own summoning
- * ritual does with the mob it conjures, and gear for humanoid thralls ({@code thrall/ThrallGear}). The ritual builder's
+ * ritual does with the mob it conjures, and the thrall screen ({@code thrall/ThrallMenu}: who may open it, the gear slots and
+ * their rules, the bag, the name, the stats; the client screen itself is not GameTestable). The ritual builder's
  * {@code .summons(...)} is in {@link ContentGameTests} (it needs a brazier). Each test uses its own real ServerPlayer.
  */
 @GameTestHolder(EidolonUnchained.MOD_ID)
@@ -69,9 +75,12 @@ public final class ThrallGameTests {
         t.add(test("summon", "thrall.summon_api", ThrallGameTests::summonApi));
         t.add(test("summon", "thrall.summon_boss_and_threshold", ThrallGameTests::summonBoss));
         t.add(test("summon", "thrall.eidolon_summon_ritual_enthralls", ThrallGameTests::eidolonSummonRitual));
-        t.add(test("gear", "thrall.gear_give_replace_drop", ThrallGameTests::gearGiveReplaceDrop));
-        t.add(test("gear", "thrall.gear_take_order", ThrallGameTests::gearTakeOrder));
-        t.add(test("gear", "thrall.gear_owner_and_tag", ThrallGameTests::gearOwnerAndTag));
+        t.add(test("screen", "thrall.screen_open_permission", ThrallGameTests::screenOpenPermission));
+        t.add(test("screen", "thrall.screen_gear_slots", ThrallGameTests::screenGearSlots));
+        t.add(test("screen", "thrall.screen_tag_and_non_humanoid", ThrallGameTests::screenTagAndNonHumanoid));
+        t.add(test("screen", "thrall.screen_bag", ThrallGameTests::screenBag));
+        t.add(test("screen", "thrall.screen_rename", ThrallGameTests::screenRename));
+        t.add(test("screen", "thrall.screen_stats", ThrallGameTests::screenStats));
         return EUGameTests.only(t);
     }
 
@@ -342,7 +351,7 @@ public final class ThrallGameTests {
         }
     }
 
-    // ---- 9. thrall gear ----
+    // ---- 9. the thrall screen: opening, gear slots, the bag, the name, the stats ----
 
     /** A survival player whose hand slot (the last hotbar slot) is not where returned items land. */
     private static ServerPlayer survivor(GameTestHelper h) {
@@ -370,8 +379,72 @@ public final class ThrallGameTests {
         return n;
     }
 
-    /** Right-click gives gear to its slot (shield off hand, weapon/tool main hand, armour its slot), returns what it replaces, and given gear always drops. */
-    private static void gearGiveReplaceDrop(GameTestHelper h) {
+    private static boolean opened(ServerPlayer p) {
+        return p.containerMenu instanceof ThrallMenu;
+    }
+
+    /** Opens the screen (checked) and returns the owner's menu. */
+    private static ThrallMenu open(GameTestHelper h, ServerPlayer p, Mob mob) {
+        check(h, ThrallScreens.open(p, mob) && opened(p), "the screen opens for " + mob.getType());
+        return (ThrallMenu) p.containerMenu;
+    }
+
+    private static List<net.minecraft.world.item.Item> dropped(net.minecraft.server.level.ServerLevel level, Mob mob) {
+        var area = new AABB(mob.blockPosition()).inflate(6);
+        for (var d : level.getEntitiesOfClass(ItemEntity.class, area)) d.discard();
+        mob.kill();
+        return level.getEntitiesOfClass(ItemEntity.class, area).stream().map(d -> d.getItem().getItem()).toList();
+    }
+
+    /** Owner only: sneak + right-click, the hotkey's server path and the script hook open it; a stranger, a free mob, a far thrall and a plain right-click do not. */
+    private static void screenOpenPermission(GameTestHelper h) {
+        var owner = survivor(h);
+        var stranger = survivor(h);
+        var zombie = still(h, EntityType.ZOMBIE, 2, 1, 2);
+        var wild = still(h, EntityType.ZOMBIE, 6, 1, 2);
+        var cow = still(h, EntityType.COW, 2, 1, 6);
+        try {
+            check(h, Thralls.enthrall(owner, zombie) && Thralls.enthrall(owner, cow), "a zombie and a cow are the owner's thralls");
+            check(h, !ThrallScreens.canOpen(stranger, zombie) && !ThrallScreens.open(stranger, zombie) && !opened(stranger), "a stranger cannot open it");
+            check(h, !ThrallScreens.open(owner, wild) && !opened(owner), "a mob that is nobody's thrall has no screen");
+            check(h, ThrallScreens.open(owner, zombie) && opened(owner) && ((ThrallMenu) owner.containerMenu).hasGear(), "the owner opens a zombie's screen, with gear slots");
+            check(h, ThrallScreens.open(owner, cow) && opened(owner) && !((ThrallMenu) owner.containerMenu).hasGear(), "a cow's screen has no gear slots");
+            check(h, EUBinding.INSTANCE.openThrallScreen(owner, zombie) && !EUBinding.INSTANCE.openThrallScreen(stranger, zombie), "the script hook follows the same rule");
+            owner.closeContainer();
+            // the hotkey's server side: the client names an entity id, the server re-validates
+            ThrallScreens.openById(stranger, zombie.getId());
+            check(h, !opened(stranger), "the hotkey path: a stranger gets nothing");
+            ThrallScreens.openById(owner, 123456789);
+            check(h, !opened(owner), "the hotkey path: an unknown entity id is ignored");
+            ThrallScreens.openById(owner, zombie.getId());
+            check(h, opened(owner), "the hotkey path: the owner opens it");
+            owner.closeContainer();
+            // distance
+            zombie.teleportTo(zombie.getX() + 30, zombie.getY(), zombie.getZ());
+            check(h, !ThrallScreens.open(owner, zombie) && !opened(owner), "a thrall out of reach does not open");
+            zombie.teleportTo(zombie.getX() - 30, zombie.getY(), zombie.getZ());
+            // sneak + right-click is the open gesture; a plain right-click does nothing new (no equipping any more)
+            var sword = new ItemStack(Items.IRON_SWORD);
+            var plain = click(owner, zombie, sword, false);
+            check(h, !handled(plain) && !opened(owner) && zombie.getMainHandItem().isEmpty() && owner.getMainHandItem() == sword, "a plain right-click with gear does nothing");
+            check(h, !handled(click(owner, zombie, ItemStack.EMPTY, false)) && !opened(owner), "a plain right-click with an empty hand does nothing");
+            check(h, !handled(click(stranger, zombie, ItemStack.EMPTY, true)) && !opened(stranger), "a stranger's sneak + right-click does nothing");
+            check(h, !handled(click(owner, wild, ItemStack.EMPTY, true)) && !opened(owner), "sneak + right-click on a free zombie does nothing");
+            check(h, handled(click(owner, zombie, ItemStack.EMPTY, true)) && opened(owner), "the owner's sneak + right-click opens the screen");
+            owner.closeContainer();
+            check(h, handled(click(owner, cow, new ItemStack(Items.IRON_HELMET), true)) && opened(owner) && cow.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "sneak + right-click opens it holding gear too; nothing is equipped");
+            h.succeed();
+        } finally {
+            zombie.discard();
+            wild.discard();
+            cow.discard();
+            leave(owner);
+            leave(stranger);
+        }
+    }
+
+    /** The slot rules are ThrallGear's: armour only in its slot, a shield in the off hand, a weapon or tool in the main hand; given gear always drops. */
+    private static void screenGearSlots(GameTestHelper h) {
         var p = survivor(h);
         var level = h.getLevel();
         var zombie = still(h, EntityType.ZOMBIE, 2, 1, 2);
@@ -379,42 +452,61 @@ public final class ThrallGameTests {
         try {
             check(h, Thralls.enthrall(p, zombie), "the zombie is the player's thrall");
             check(h, zombie.getType().is(ThrallGear.HUMANOID_THRALLS), "a zombie is in #eidolonunchained:humanoid_thralls");
+            var m = open(h, p, zombie);
             var chest = new ItemStack(Items.IRON_CHESTPLATE);
-            var e = click(p, zombie, chest, false);
-            check(h, handled(e) && zombie.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE) && p.getMainHandItem().isEmpty(), "armour goes to its slot, one taken from the hand");
-            check(h, handled(click(p, zombie, new ItemStack(Items.IRON_HELMET), false)) && zombie.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET), "a helmet to the head");
-            check(h, handled(click(p, zombie, new ItemStack(Items.IRON_BOOTS), false)) && zombie.getItemBySlot(EquipmentSlot.FEET).is(Items.IRON_BOOTS), "boots to the feet");
-            check(h, handled(click(p, zombie, new ItemStack(Items.SHIELD), false)) && zombie.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD), "a shield to the off hand");
-            check(h, handled(click(p, zombie, new ItemStack(Items.IRON_SWORD), false)) && zombie.getMainHandItem().is(Items.IRON_SWORD), "a weapon to the main hand");
-            check(h, p.getInventory().items.stream().noneMatch(s -> s.is(Items.IRON_CHESTPLATE) || s.is(Items.IRON_HELMET) || s.is(Items.IRON_BOOTS) || s.is(Items.SHIELD) || s.is(Items.IRON_SWORD)),
-                    "nothing replaced yet: no piece came back, holds " + p.getInventory().items.stream().filter(s -> !s.isEmpty()).toList());
-            // replacing returns the old piece
-            check(h, handled(click(p, zombie, new ItemStack(Items.DIAMOND_PICKAXE), false)) && zombie.getMainHandItem().is(Items.DIAMOND_PICKAXE), "a tool replaces the weapon in the main hand");
-            check(h, count(p, Items.IRON_SWORD) == 1, "the replaced sword came back to the player");
-            check(h, handled(click(p, zombie, new ItemStack(Items.DIAMOND_CHESTPLATE), false)) && count(p, Items.IRON_CHESTPLATE) == 1, "a replaced chestplate comes back too");
-            // not gear: untouched, not handled
-            var apple = new ItemStack(Items.APPLE);
-            check(h, !handled(click(p, zombie, apple, false)) && p.getMainHandItem() == apple && apple.getCount() == 1, "food is not gear: nothing happens");
-            check(h, !handled(click(p, zombie, new ItemStack(Items.DIRT), false)) && zombie.getMainHandItem().is(Items.DIAMOND_PICKAXE), "a block is not gear either");
-            p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-            check(h, !handled(click(p, zombie, ItemStack.EMPTY, false)), "an empty hand without sneaking takes nothing");
-            check(h, zombie.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET), "the helmet is still on");
+            var helmet = new ItemStack(Items.IRON_HELMET);
+            var legs = new ItemStack(Items.IRON_LEGGINGS);
+            var boots = new ItemStack(Items.IRON_BOOTS);
+            var shield = new ItemStack(Items.SHIELD);
+            var sword = new ItemStack(Items.IRON_SWORD);
+            check(h, m.slots.get(0).mayPlace(helmet) && !m.slots.get(0).mayPlace(chest) && !m.slots.get(0).mayPlace(sword), "slot 0 takes a helmet only");
+            check(h, m.slots.get(1).mayPlace(chest) && !m.slots.get(1).mayPlace(helmet), "slot 1 takes a chestplate only");
+            check(h, m.slots.get(2).mayPlace(legs) && !m.slots.get(2).mayPlace(boots), "slot 2 takes leggings only");
+            check(h, m.slots.get(3).mayPlace(boots) && !m.slots.get(3).mayPlace(legs), "slot 3 takes boots only");
+            check(h, m.slots.get(4).mayPlace(sword) && m.slots.get(4).mayPlace(new ItemStack(Items.DIAMOND_PICKAXE)) && m.slots.get(4).mayPlace(new ItemStack(Items.BOW))
+                    && !m.slots.get(4).mayPlace(new ItemStack(Items.APPLE)) && !m.slots.get(4).mayPlace(new ItemStack(Items.DIRT)) && !m.slots.get(4).mayPlace(shield) && !m.slots.get(4).mayPlace(helmet),
+                    "the main hand takes a weapon or tool, not food, blocks, a shield or armour");
+            check(h, m.slots.get(5).mayPlace(shield) && !m.slots.get(5).mayPlace(sword) && !m.slots.get(5).mayPlace(chest), "the off hand takes a shield only");
+            check(h, m.slots.get(1).getMaxStackSize() == 1, "one piece per slot");
 
-            // given gear drops on death even without a player kill, and after a reload
+            // a real click: the cursor's piece goes in the slot it fits, and is refused where it does not
+            m.setCarried(chest);
+            m.clicked(0, 0, net.minecraft.world.inventory.ClickType.PICKUP, p);
+            check(h, zombie.getItemBySlot(EquipmentSlot.CHEST).isEmpty() && m.getCarried() == chest, "a chestplate clicked into the helmet slot is refused");
+            m.clicked(1, 0, net.minecraft.world.inventory.ClickType.PICKUP, p);
+            check(h, zombie.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE) && m.getCarried().isEmpty(), "a chestplate clicked into the chest slot is worn");
+            m.slots.get(0).set(helmet);
+            m.slots.get(3).set(boots);
+            m.slots.get(5).set(shield);
+            m.slots.get(4).set(sword);
+            check(h, zombie.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET) && zombie.getItemBySlot(EquipmentSlot.FEET).is(Items.IRON_BOOTS)
+                    && zombie.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD) && zombie.getMainHandItem().is(Items.IRON_SWORD), "the slots are the thrall's own equipment");
+            // shift-click from the owner's inventory goes to the fitting slot, else the bag; what is not gear goes to the bag
+            p.getInventory().items.set(9, new ItemStack(Items.DIAMOND_LEGGINGS));
+            p.getInventory().items.set(10, new ItemStack(Items.APPLE));
+            m.quickMoveStack(p, 15);      // inventory index 9 = menu slot 6 (bag) + 9 + 0
+            check(h, zombie.getItemBySlot(EquipmentSlot.LEGS).is(Items.DIAMOND_LEGGINGS) && p.getInventory().items.get(9).isEmpty(), "shift-click sends leggings to the leg slot");
+            m.quickMoveStack(p, 16);
+            check(h, m.slots.get(6).getItem().is(Items.APPLE) && p.getInventory().items.get(10).isEmpty(), "shift-click sends an apple to the bag");
+            // shift-click on a gear slot gives the piece back to the owner
+            m.quickMoveStack(p, 3);
+            check(h, zombie.getItemBySlot(EquipmentSlot.FEET).isEmpty() && count(p, Items.IRON_BOOTS) == 1, "shift-click on the boots returns them to the owner");
+            m.quickMoveStack(p, 5);
+            check(h, zombie.getItemBySlot(EquipmentSlot.OFFHAND).isEmpty() && count(p, Items.SHIELD) == 1, "and the shield");
+            m.slots.get(6).set(ItemStack.EMPTY);
+
+            // given gear drops even without a player kill, and after a reload; what was taken back does not
             copy.load(zombie.saveWithoutId(new net.minecraft.nbt.CompoundTag()));
             copy.setUUID(java.util.UUID.randomUUID());
             copy.setPos(zombie.getX() + 3, zombie.getY(), zombie.getZ());
             level.addFreshEntity(copy);
             copy.setNoAi(true);
-            var area = new AABB(zombie.blockPosition()).inflate(6);
-            for (var d : level.getEntitiesOfClass(ItemEntity.class, area)) d.discard();
-            zombie.kill();
-            var drops = level.getEntitiesOfClass(ItemEntity.class, area).stream().map(d -> d.getItem().getItem()).toList();
-            check(h, drops.containsAll(List.of(Items.DIAMOND_CHESTPLATE, Items.IRON_HELMET, Items.IRON_BOOTS, Items.SHIELD, Items.DIAMOND_PICKAXE)), "every given piece dropped, got " + drops);
-            for (var d : level.getEntitiesOfClass(ItemEntity.class, area)) d.discard();
-            copy.kill();
-            var dropsCopy = level.getEntitiesOfClass(ItemEntity.class, area).stream().map(d -> d.getItem().getItem()).toList();
-            check(h, dropsCopy.containsAll(List.of(Items.DIAMOND_CHESTPLATE, Items.IRON_HELMET, Items.IRON_BOOTS, Items.SHIELD, Items.DIAMOND_PICKAXE)), "after a reload too, got " + dropsCopy);
+            var expected = List.of(Items.DIAMOND_LEGGINGS, Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_SWORD);
+            var drops = dropped(level, zombie);
+            check(h, drops.containsAll(expected), "every given piece dropped, got " + drops);
+            check(h, !drops.contains(Items.IRON_BOOTS) && !drops.contains(Items.SHIELD), "the boots and shield taken back did not drop");
+            var dropsCopy = dropped(level, copy);
+            check(h, dropsCopy.containsAll(expected), "after a reload too, got " + dropsCopy);
             h.succeed();
         } finally {
             for (var d : level.getEntitiesOfClass(ItemEntity.class, new AABB(zombie.blockPosition()).inflate(8))) d.discard();
@@ -424,67 +516,147 @@ public final class ThrallGameTests {
         }
     }
 
-    /** Sneak + empty hand takes the gear back one piece per click: armour (head to feet), then the shield, then the main hand; given back to the player. */
-    private static void gearTakeOrder(GameTestHelper h) {
+    /** Only the tag's mobs get gear slots: the tag's defaults, and a cow (a thrall outside it) gets the bag alone. */
+    private static void screenTagAndNonHumanoid(GameTestHelper h) {
         var p = survivor(h);
-        var level = h.getLevel();
-        var skeleton = still(h, EntityType.HUSK, 2, 1, 2);
-        try {
-            check(h, Thralls.enthrall(p, skeleton), "the husk is the player's thrall");
-            for (var s : List.of(new ItemStack(Items.IRON_BOOTS), new ItemStack(Items.IRON_LEGGINGS), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.IRON_HELMET),
-                    new ItemStack(Items.SHIELD), new ItemStack(Items.NETHERITE_SWORD)))
-                check(h, handled(click(p, skeleton, s, false)), "gave " + s.getItem());
-            var order = List.of(Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS, Items.SHIELD, Items.NETHERITE_SWORD);
-            for (int i = 0; i < order.size(); i++) {
-                var e = click(p, skeleton, ItemStack.EMPTY, true);
-                check(h, handled(e), "sneak + empty hand click " + (i + 1) + " is handled");
-                check(h, count(p, order.get(i)) == 1, "click " + (i + 1) + " returned " + order.get(i) + " to the player");
-                for (int j = 0; j < order.size(); j++)
-                    check(h, (count(p, order.get(j)) == 1) == (j <= i), "after click " + (i + 1) + " exactly the first " + (i + 1) + " pieces are back, " + order.get(j) + " is " + count(p, order.get(j)));
-            }
-            check(h, !handled(click(p, skeleton, ItemStack.EMPTY, true)), "a bare thrall: nothing to take");
-            for (var slot : EquipmentSlot.values()) check(h, skeleton.getItemBySlot(slot).isEmpty(), slot + " is empty");
-            // what was taken back no longer drops with the thrall
-            var area = new AABB(skeleton.blockPosition()).inflate(6);
-            for (var d : level.getEntitiesOfClass(ItemEntity.class, area)) d.discard();
-            skeleton.kill();
-            check(h, level.getEntitiesOfClass(ItemEntity.class, area, d -> d.getItem().is(Items.SHIELD) || d.getItem().is(Items.NETHERITE_SWORD)).isEmpty(), "nothing it no longer wears drops");
-            h.succeed();
-        } finally {
-            for (var d : level.getEntitiesOfClass(ItemEntity.class, new AABB(skeleton.blockPosition()).inflate(8))) d.discard();
-            skeleton.discard();
-            leave(p);
-        }
-    }
-
-    /** Owner only, and only for the tag's mobs. */
-    private static void gearOwnerAndTag(GameTestHelper h) {
-        var owner = survivor(h);
-        var stranger = survivor(h);
-        var zombie = still(h, EntityType.ZOMBIE, 2, 1, 2);
-        var wild = still(h, EntityType.ZOMBIE, 6, 1, 2);
         var cow = still(h, EntityType.COW, 2, 1, 6);
         try {
-            check(h, Thralls.enthrall(owner, zombie) && Thralls.enthrall(owner, cow), "a zombie and a cow are the owner's thralls");
-            var sword = new ItemStack(Items.IRON_SWORD);
-            check(h, !handled(click(stranger, zombie, sword, false)) && zombie.getMainHandItem().isEmpty() && stranger.getMainHandItem() == sword, "another player cannot give gear to the thrall");
-            check(h, !handled(click(stranger, zombie, ItemStack.EMPTY, true)), "nor take it");
-            check(h, handled(click(owner, zombie, new ItemStack(Items.IRON_SWORD), false)), "its owner can");
-            check(h, !handled(click(stranger, zombie, ItemStack.EMPTY, true)) && zombie.getMainHandItem().is(Items.IRON_SWORD), "a stranger still cannot take it");
-            check(h, !handled(click(owner, wild, new ItemStack(Items.IRON_SWORD), false)) && wild.getMainHandItem().isEmpty(), "a zombie that is nobody's thrall is left alone");
-            check(h, !cow.getType().is(ThrallGear.HUMANOID_THRALLS) && !handled(click(owner, cow, new ItemStack(Items.IRON_HELMET), false)) && cow.getItemBySlot(EquipmentSlot.HEAD).isEmpty(),
-                    "a cow is a thrall but not in the humanoid_thralls tag: no gear");
             for (var type : List.of(EntityType.ZOMBIE, EntityType.HUSK, EntityType.DROWNED, EntityType.ZOMBIE_VILLAGER, EntityType.ZOMBIFIED_PIGLIN, EntityType.SKELETON, EntityType.STRAY,
                     EntityType.WITHER_SKELETON, EntityType.PIGLIN, EntityType.PIGLIN_BRUTE, EntityType.VINDICATOR, EntityType.PILLAGER, EntityType.EVOKER, EntityType.ILLUSIONER))
                 check(h, type.is(ThrallGear.HUMANOID_THRALLS), type + " is in the default tag");
             check(h, !EntityType.CREEPER.is(ThrallGear.HUMANOID_THRALLS) && !EntityType.VILLAGER.is(ThrallGear.HUMANOID_THRALLS), "creepers and villagers are not");
+            check(h, Thralls.enthrall(p, cow), "the cow is the player's thrall");
+            var m = open(h, p, cow);
+            check(h, !m.hasGear() && m.slots.size() == ThrallBag.SIZE + 36, "a non-humanoid thrall's screen: the bag and the owner's inventory, no gear slots, got " + m.slots.size() + " slots");
+            check(h, !m.info.gear(), "its info says no gear");
+            p.getInventory().items.set(9, new ItemStack(Items.IRON_HELMET));
+            m.quickMoveStack(p, ThrallBag.SIZE);
+            check(h, cow.getItemBySlot(EquipmentSlot.HEAD).isEmpty() && m.slots.get(0).getItem().is(Items.IRON_HELMET), "armour shift-clicked on a cow goes to the bag, never onto it");
             h.succeed();
         } finally {
-            zombie.discard();
-            wild.discard();
             cow.discard();
-            leave(owner);
-            leave(stranger);
+            leave(p);
+        }
+    }
+
+    /** The bag: 9 slots saved on the entity, there again after a reload or reopening, and all of it drops on death. */
+    private static void screenBag(GameTestHelper h) {
+        var p = survivor(h);
+        var level = h.getLevel();
+        var zombie = still(h, EntityType.ZOMBIE, 2, 1, 2);
+        var copy = EntityType.ZOMBIE.create(level);
+        try {
+            check(h, Thralls.enthrall(p, zombie), "the zombie is the player's thrall");
+            var m = open(h, p, zombie);
+            int bag = 6;   // first bag slot behind the six gear slots
+            check(h, m.slots.size() == 6 + ThrallBag.SIZE + 36, "6 gear + 9 bag + 36 inventory slots, got " + m.slots.size());
+            m.slots.get(bag).set(new ItemStack(Items.DIAMOND, 5));
+            m.slots.get(bag + 8).set(new ItemStack(Items.GOLD_INGOT, 2));
+            m.slots.get(bag + 3).set(new ItemStack(Items.IRON_CHESTPLATE));   // anything fits the bag
+            m.slots.get(1).set(new ItemStack(Items.DIAMOND_CHESTPLATE));
+            var held = ThrallBag.contents(zombie);
+            check(h, held.size() == 3 && held.stream().anyMatch(s -> s.is(Items.DIAMOND) && s.getCount() == 5) && held.stream().anyMatch(s -> s.is(Items.GOLD_INGOT) && s.getCount() == 2), "the bag is saved on the entity as it changes, got " + held);
+            // reopening reads it back
+            p.closeContainer();
+            var again = open(h, p, zombie);
+            check(h, again.slots.get(bag).getItem().is(Items.DIAMOND) && again.slots.get(bag).getItem().getCount() == 5 && again.slots.get(bag + 8).getItem().is(Items.GOLD_INGOT)
+                    && again.slots.get(bag + 3).getItem().is(Items.IRON_CHESTPLATE) && again.slots.get(bag + 1).getItem().isEmpty(), "reopened: the same stacks in the same slots");
+            // save and load
+            var saved = zombie.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+            copy.load(saved);
+            check(h, ThrallBag.contents(copy).size() == 3 && ThrallBag.contents(copy).stream().anyMatch(s -> s.is(Items.DIAMOND) && s.getCount() == 5), "the bag survives save and load");
+            copy.setUUID(java.util.UUID.randomUUID());
+            copy.setPos(zombie.getX() + 3, zombie.getY(), zombie.getZ());
+            level.addFreshEntity(copy);
+            copy.setNoAi(true);
+            // death: the whole bag drops (with the gear), the bag is emptied, and a reloaded one drops it too
+            var drops = dropped(level, zombie);
+            check(h, drops.contains(Items.DIAMOND) && drops.contains(Items.GOLD_INGOT) && drops.contains(Items.IRON_CHESTPLATE) && drops.contains(Items.DIAMOND_CHESTPLATE),
+                    "the bag and the given gear both drop, got " + drops);
+            check(h, ThrallBag.contents(zombie).isEmpty(), "the bag is emptied once dropped");
+            var area = new AABB(copy.blockPosition()).inflate(6);
+            for (var d : level.getEntitiesOfClass(ItemEntity.class, area)) d.discard();
+            copy.kill();
+            var total = level.getEntitiesOfClass(ItemEntity.class, area).stream().filter(d -> d.getItem().is(Items.DIAMOND)).mapToInt(d -> d.getItem().getCount()).sum();
+            check(h, total == 5, "a reloaded thrall drops its bag too: 5 diamonds, got " + total);
+            h.succeed();
+        } finally {
+            for (var d : level.getEntitiesOfClass(ItemEntity.class, new AABB(zombie.blockPosition()).inflate(8))) d.discard();
+            zombie.discard();
+            copy.discard();
+            leave(p);
+        }
+    }
+
+    /** The rename field works like a name tag: custom name set (cleared when blank, capped at 50), saved, and the mob kept. */
+    private static void screenRename(GameTestHelper h) {
+        var p = survivor(h);
+        var level = h.getLevel();
+        var cow = still(h, EntityType.COW, 2, 1, 6);
+        var copy = EntityType.COW.create(level);
+        try {
+            check(h, Thralls.enthrall(p, cow), "the cow is the player's thrall");
+            var m = open(h, p, cow);
+            m.rename("  Gravel ");
+            check(h, cow.hasCustomName() && cow.getCustomName().getString().equals("Gravel"), "renamed (trimmed), got " + cow.getCustomName());
+            copy.load(cow.saveWithoutId(new net.minecraft.nbt.CompoundTag()));
+            check(h, copy.hasCustomName() && copy.getCustomName().getString().equals("Gravel"), "the name is saved with the thrall");
+            m.rename("x".repeat(80));
+            check(h, cow.getCustomName().getString().length() == 50, "a name is capped at 50 characters, got " + cow.getCustomName().getString().length());
+            m.rename("   ");
+            check(h, !cow.hasCustomName(), "a blank name clears it");
+            m.rename("Moo");
+            check(h, cow.isPersistenceRequired(), "a named mob does not despawn, as with a name tag");
+            h.succeed();
+        } finally {
+            cow.discard();
+            copy.discard();
+            leave(p);
+        }
+    }
+
+    /** The stats panel: live numbers through data slots (a changed value is sent on the next sync), plus owner, god, chants, and a held hexblade's energy and awake state. */
+    private static void screenStats(GameTestHelper h) {
+        var p = survivor(h);
+        var zombie = still(h, EntityType.ZOMBIE, 2, 1, 2);
+        var cow = still(h, EntityType.COW, 2, 1, 6);
+        try {
+            check(h, Thralls.enthrall(p, zombie) && Thralls.enthrall(p, cow), "the zombie and the cow are the player's thralls");
+            Patrons.setMobPatron(zombie, APOSTLE);
+            com.bluelotuscoding.eidolonunchained.casting.CasterProfileResolver.addEntitySpell(zombie, rl("eu_examples:nightfall"));
+            var m = open(h, p, zombie);
+            check(h, Math.abs(m.maxHealth() - zombie.getMaxHealth()) < 0.01 && Math.abs(m.health() - zombie.getHealth()) < 0.01, "health and max health match the thrall");
+            check(h, Math.abs(m.attack() - zombie.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)) < 0.01 && m.attack() > 0, "attack damage matches the attribute");
+            check(h, Math.abs(m.speed() - zombie.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED)) < 0.002, "speed matches the attribute");
+            check(h, m.armour() == zombie.getArmorValue() && m.armour() == 2, "armour matches the thrall's armour value (a zombie's own 2), got " + m.armour());
+            check(h, m.info.owner().equals(p.getGameProfile().getName()) && APOSTLE.equals(m.info.patron()) && m.info.chants().contains(rl("eu_examples:nightfall")),
+                    "owner name, patron and chants in the info: " + m.info);
+            check(h, m.energy() == -1 && !m.awake(), "no hexblade: no energy shown");
+            // live: a change shows on the next sync as a data-slot packet
+            EUGameTests.outbound(p);
+            zombie.setHealth(5);
+            m.broadcastChanges();
+            check(h, Math.abs(m.health() - 5) < 0.01, "health is read live");
+            check(h, EUGameTests.outbound(p).stream().anyMatch(o -> o instanceof net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket d
+                    && d.getContainerId() == m.containerId && d.getId() == ThrallMenu.HEALTH && d.getValue() == 50), "a changed health value is sent to the client");
+            // a hexblade in the hand: energy and awake state
+            var blade = (HexbladeItem) ForgeRegistries.ITEMS.getValue(rl("eu_examples:bone_blade"));
+            var stack = new ItemStack(blade);
+            zombie.setItemSlot(EquipmentSlot.MAINHAND, stack);
+            check(h, m.energy() == blade.energyLeft(stack) && m.maxEnergy() == stack.getMaxDamage() && m.energy() > 0 && !m.awake(), "a held hexblade: its energy " + m.energy() + " / " + m.maxEnergy() + ", dormant");
+            check(h, blade.setAwakened(stack, zombie, true) && m.awake(), "awake once awakened");
+            stack.setDamageValue(7);
+            check(h, m.energy() == blade.energyLeft(stack), "energy is live");
+            // a mob with no attack
+            p.closeContainer();
+            var c = open(h, p, cow);
+            check(h, c.attack() < 0 && java.util.Objects.equals(c.info.patron(), Patrons.patronOf(cow)) && c.info.chants().isEmpty(), "a cow has no attack and no chants, and shows whatever god it follows (" + c.info.patron() + ")");
+            h.succeed();
+        } finally {
+            Patrons.setMobPatron(zombie, null);
+            zombie.discard();
+            cow.discard();
+            leave(p);
         }
     }
 

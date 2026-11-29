@@ -33,6 +33,10 @@ public final class EUNetwork {
                 .encoder(DiscoveriesPacket::encode).decoder(DiscoveriesPacket::decode).consumerMainThread(DiscoveriesPacket::handle).add();
         CHANNEL.messageBuilder(OpenBookPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(OpenBookPacket::encode).decoder(OpenBookPacket::decode).consumerMainThread(OpenBookPacket::handle).add();
+        CHANNEL.messageBuilder(ThrallOpenPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ThrallOpenPacket::encode).decoder(ThrallOpenPacket::decode).consumerMainThread(ThrallOpenPacket::handle).add();
+        CHANNEL.messageBuilder(ThrallRenamePacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ThrallRenamePacket::encode).decoder(ThrallRenamePacket::decode).consumerMainThread(ThrallRenamePacket::handle).add();
     }
 
     public static void sendTo(ServerPlayer player, Object packet) {
