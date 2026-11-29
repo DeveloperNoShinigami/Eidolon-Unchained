@@ -1,0 +1,363 @@
+package com.bluelotuscoding.eidolonunchained.gametest;
+
+import com.bluelotuscoding.eidolonunchained.EidolonUnchained;
+import com.bluelotuscoding.eidolonunchained.effigy.Effigies;
+import com.bluelotuscoding.eidolonunchained.effigy.ScriptedEffigyBlock;
+import com.bluelotuscoding.eidolonunchained.effigy.ScriptedEffigyTile;
+import com.bluelotuscoding.eidolonunchained.patron.Patrons;
+import elucent.eidolon.api.altar.AltarInfo;
+import elucent.eidolon.api.spells.SignSequence;
+import elucent.eidolon.capability.IReputation;
+import elucent.eidolon.common.block.EffigyBlock;
+import elucent.eidolon.common.block.HorizontalBlockBase;
+import elucent.eidolon.common.deity.Deities;
+import elucent.eidolon.common.spell.PrayerSpell;
+import elucent.eidolon.common.tile.CenserTileEntity;
+import elucent.eidolon.common.tile.EffigyTileEntity;
+import elucent.eidolon.common.tile.GobletTileEntity;
+import elucent.eidolon.registries.Registry;
+import elucent.eidolon.registries.Signs;
+import elucent.eidolon.registries.Spells;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.function.Consumer;
+
+import static com.bluelotuscoding.eidolonunchained.gametest.EUGameTests.check;
+import static com.bluelotuscoding.eidolonunchained.gametest.EUGameTests.leave;
+import static com.bluelotuscoding.eidolonunchained.gametest.EUGameTests.player;
+import static com.bluelotuscoding.eidolonunchained.gametest.EUGameTests.rl;
+import static com.bluelotuscoding.eidolonunchained.gametest.EUGameTests.told;
+
+/**
+ * In-game proofs of scripted effigies ({@code 'eidolonunchained:effigy'}, the example pack's {@code effigies.js}): they are
+ * real Eidolon effigy tiles, so prayer, sacrifice and incense work at them exactly as at Eidolon's unholy effigy; a
+ * {@code .deity} effigy refuses other gods; an altar's pieces count. Each test has its own batch (an effigy reaches 4
+ * blocks, so tests must not share ground) and its own real players (a prayer's cooldown is per player).
+ */
+@GameTestHolder(EidolonUnchained.MOD_ID)
+public final class EffigyGameTests {
+    private static final String STRUCTURE = EidolonUnchained.MOD_ID + ":empty";
+    private static final ResourceLocation PLAIN = rl("eu_examples:plain_effigy");
+    private static final ResourceLocation APOSTLE_EFFIGY = rl("eu_examples:apostle_effigy");
+    private static final ResourceLocation GEO_EFFIGY = rl("eu_examples:placeholder_effigy");
+    private static final ResourceLocation APOSTLE = rl("eu_examples:apostle_of_myrkul");
+    private static final ResourceLocation DARK = Deities.DARK_DEITY.getId();
+    private static final ResourceLocation LIGHT = Deities.LIGHT_DEITY.getId();
+    private static final BlockPos ALTAR = new BlockPos(4, 1, 4);
+    private static final BlockPos AT = ALTAR.above();
+
+    public EffigyGameTests() {
+    }
+
+    @GameTestGenerator
+    public Collection<TestFunction> tests() {
+        var t = new ArrayList<TestFunction>();
+        t.add(test("a", "effigy.block_type", EffigyGameTests::blockType));
+        t.add(test("b", "effigy.nearest_and_deity_helpers", EffigyGameTests::helpers));
+        t.add(test("c", "effigy.prayer_works", EffigyGameTests::prayerWorks));
+        t.add(test("d", "effigy.deity_restriction", EffigyGameTests::deityRestriction));
+        t.add(test("e", "effigy.sacrifice_works", EffigyGameTests::sacrificeWorks));
+        t.add(test("f", "effigy.altar_entry_counts", EffigyGameTests::altarCounts));
+        t.add(test("g", "effigy.incense", EffigyGameTests::incense));
+        return EUGameTests.only(t);
+    }
+
+    private static TestFunction test(String batch, String name, Consumer<GameTestHelper> fn) {
+        return new TestFunction(EidolonUnchained.MOD_ID + "_effigy_" + batch, EidolonUnchained.MOD_ID + "." + name, STRUCTURE, 100, 0, true, fn);
+    }
+
+    // ---- helpers ----
+
+    private static Block block(ResourceLocation id) {
+        return ForgeRegistries.BLOCKS.getValue(id);
+    }
+
+    /** An altar with an effigy standing on it (the effigy at AT unless another spot is given). */
+    private static BlockPos effigy(GameTestHelper h, Block effigy, BlockPos at) {
+        h.setBlock(at.below(), Registry.STONE_ALTAR.get());
+        h.setBlock(at, effigy.defaultBlockState().setValue(HorizontalBlockBase.HORIZONTAL_FACING, Direction.NORTH));
+        return h.absolutePos(at);
+    }
+
+    private static double rep(GameTestHelper h, ServerPlayer p, ResourceLocation deity) {
+        return h.getLevel().getServer().overworld().getCapability(IReputation.INSTANCE).resolve().get().getReputation(p, deity);
+    }
+
+    /** Reputation is locked until the player follows the god (Eidolon's own gods too, by default), so pledge first. */
+    private static void setRep(GameTestHelper h, ServerPlayer p, ResourceLocation deity, double value) {
+        Patrons.setReputation(p, deity, value);
+    }
+
+    /** The effigy's refusal line (the server has the mod's language file, so the key arrives as its English text). */
+    private static boolean isRefusal(String line) {
+        return line.contains("eidolonunchained.effigy.other_god") || line.contains(net.minecraft.network.chat.Component.translatable("eidolonunchained.effigy.other_god").getString());
+    }
+
+    /** A new real player who follows the god (Eidolon's prayers are only open to a god's followers). */
+    private static ServerPlayer follower(GameTestHelper h, ResourceLocation deity) {
+        var p = player(h);
+        check(h, Patrons.pledge(p, deity) == null, "the test player pledged to " + deity);
+        return p;
+    }
+
+    /** Eidolon's own cast path: canCast (SpellCastEvent.Pre, the mana and reputation checks, the effigy), then cast. */
+    private static boolean pray(GameTestHelper h, PrayerSpell spell, ServerPlayer p, BlockPos abs) {
+        var signs = new SignSequence();
+        if (!spell.canCast(h.getLevel(), abs, p, signs)) return false;
+        spell.cast(h.getLevel(), abs, p, signs);
+        return true;
+    }
+
+    // ---- the block type ----
+
+    private static void blockType(GameTestHelper h) {
+        for (var id : new ResourceLocation[]{PLAIN, APOSTLE_EFFIGY, GEO_EFFIGY}) {
+            var b = block(id);
+            check(h, b instanceof ScriptedEffigyBlock && b instanceof EffigyBlock, id + " is registered, an Eidolon EffigyBlock");
+            check(h, ForgeRegistries.ITEMS.containsKey(id), id + " has its block item");
+        }
+        var abs = effigy(h, block(APOSTLE_EFFIGY), AT);
+        var be = h.getLevel().getBlockEntity(abs);
+        check(h, be instanceof ScriptedEffigyTile && be instanceof EffigyTileEntity, "its block entity is an EffigyTileEntity (the class Eidolon's prayers look for)");
+        check(h, be.getType() == ForgeRegistries.BLOCK_ENTITY_TYPES.getValue(APOSTLE_EFFIGY), "the tile reports the block's own type");
+        var loaded = BlockEntity.loadStatic(abs, h.getLevel().getBlockState(abs), be.saveWithId());
+        check(h, loaded instanceof ScriptedEffigyTile, "a saved effigy loads back as the scripted tile, got " + loaded);
+        check(h, h.getLevel().getBlockState(abs).getLightEmission() == 6, ".lightLevel(0.4) = emission 6, got " + h.getLevel().getBlockState(abs).getLightEmission());
+        check(h, !h.getLevel().getBlockState(abs).getValue(BlockStateProperties.WATERLOGGED), "not waterlogged by default");
+        // .box(2,0,4,10,16,12) faces north and turns with the block
+        var north = h.getLevel().getBlockState(abs).getShape(h.getLevel(), abs).bounds();
+        check(h, near(north.minX, .125) && near(north.maxX, .625) && near(north.minZ, .25) && near(north.maxZ, .75), "north shape " + north);
+        h.setBlock(AT, block(APOSTLE_EFFIGY).defaultBlockState().setValue(HorizontalBlockBase.HORIZONTAL_FACING, Direction.EAST));
+        var east = h.getLevel().getBlockState(abs).getShape(h.getLevel(), abs).bounds();
+        check(h, near(east.minX, .25) && near(east.maxX, .75) && near(east.minZ, .125) && near(east.maxZ, .625), "east shape " + east);
+        // no .box: the unholy effigy's column
+        effigy(h, block(PLAIN), AT);
+        var column = h.getLevel().getBlockState(abs).getShape(h.getLevel(), abs).bounds();
+        check(h, near(column.minX, .25) && near(column.maxX, .75) && near(column.maxY, 1), "default shape is the unholy effigy's column, got " + column);
+        check(h, h.getLevel().getBlockState(abs).getLightEmission() == 0, "no light by default");
+        h.succeed();
+    }
+
+    private static boolean near(double a, double b) {
+        return Math.abs(a - b) < 1e-9;
+    }
+
+    // ---- the helper the dialogue system calls ----
+
+    private static void helpers(GameTestHelper h) {
+        var near = effigy(h, block(PLAIN), AT);
+        var far = effigy(h, block(APOSTLE_EFFIGY), new BlockPos(6, 2, 4));      // 2 blocks from the first
+        var here = h.absolutePos(new BlockPos(4, 2, 5));
+        check(h, Effigies.nearestEffigy(h.getLevel(), here) != null && Effigies.nearestEffigy(h.getLevel(), here).getBlockPos().equals(near), "the nearest of two effigies");
+        check(h, Effigies.nearestEffigy(h.getLevel(), h.absolutePos(new BlockPos(7, 2, 5))).getBlockPos().equals(far), "and from the other side");
+        check(h, Effigies.nearestEffigy(h.getLevel(), h.absolutePos(new BlockPos(4, 2, 12))) == null, "none beyond 4 blocks");
+        var nearTile = (EffigyTileEntity) h.getLevel().getBlockEntity(near);
+        var farTile = (EffigyTileEntity) h.getLevel().getBlockEntity(far);
+        check(h, Effigies.deityOf(nearTile) == null && Effigies.accepts(nearTile, DARK) && Effigies.accepts(nearTile, APOSTLE), "an effigy without .deity hears any god");
+        check(h, APOSTLE.equals(Effigies.deityOf(farTile)) && Effigies.accepts(farTile, APOSTLE) && !Effigies.accepts(farTile, DARK), ".deity: only that god");
+        h.setBlock(AT, Registry.ELDER_EFFIGY.get().defaultBlockState());
+        check(h, Effigies.deityOf((EffigyTileEntity) h.getLevel().getBlockEntity(near)) == null, "Eidolon's own effigy has no restriction");
+        h.succeed();
+    }
+
+    // ---- prayer ----
+
+    private static void prayerWorks(GameTestHelper h) {
+        var stonePlayer = follower(h, DARK);
+        var scriptedPlayer = follower(h, DARK);
+        try {
+            // Eidolon's unholy effigy as the baseline
+            var abs = effigy(h, Registry.ELDER_EFFIGY.get(), AT);
+            double before = rep(h, stonePlayer, DARK);
+            check(h, pray(h, (PrayerSpell) Spells.DARK_PRAYER, stonePlayer, abs), "the Dark prayer works at Eidolon's own effigy");
+            double stoneGain = rep(h, stonePlayer, DARK) - before;
+            check(h, stoneGain > 0, "and gives reputation, got " + stoneGain);
+            // the scripted effigy in its place: same prayer, same result
+            abs = effigy(h, block(PLAIN), AT);
+            before = rep(h, scriptedPlayer, DARK);
+            check(h, pray(h, (PrayerSpell) Spells.DARK_PRAYER, scriptedPlayer, abs), "the Dark prayer works at a scripted effigy without .deity");
+            check(h, near(rep(h, scriptedPlayer, DARK) - before, stoneGain), "the same reputation as at Eidolon's effigy: " + (rep(h, scriptedPlayer, DARK) - before) + " vs " + stoneGain);
+            check(h, !pray(h, (PrayerSpell) Spells.DARK_PRAYER, scriptedPlayer, abs), "the prayer cooldown holds at the scripted effigy too");
+            // another god's prayer at the same effigy (no .deity: any god) works for another player
+            var light = follower(h, LIGHT);
+            try {
+                check(h, pray(h, (PrayerSpell) Spells.LIGHT_PRAYER, light, abs) && rep(h, light, LIGHT) > 0, "an effigy without .deity hears the Light as well");
+            } finally {
+                leave(light);
+            }
+            h.succeed();
+        } finally {
+            leave(stonePlayer);
+            leave(scriptedPlayer);
+        }
+    }
+
+    private static void deityRestriction(GameTestHelper h) {
+        var dark = follower(h, DARK);
+        var light = follower(h, LIGHT);
+        var apostle = follower(h, APOSTLE);
+        try {
+            var abs = effigy(h, block(APOSTLE_EFFIGY), AT);
+            told(dark);
+            check(h, !pray(h, (PrayerSpell) Spells.DARK_PRAYER, dark, abs), "the Dark's prayer is refused at the Apostle's effigy");
+            check(h, told(dark).stream().anyMatch(EffigyGameTests::isRefusal), "with the effigy's action-bar line");
+            check(h, rep(h, dark, DARK) == 0, "and no reputation");
+            told(light);
+            check(h, !pray(h, (PrayerSpell) Spells.LIGHT_PRAYER, light, abs), "the Light's too");
+            check(h, told(light).stream().anyMatch(EffigyGameTests::isRefusal), "with the same line");
+            // the Apostle's own prayer counts (a prayer for his god, built the way scripts build them)
+            var prayer = new PrayerSpell(rl("eu_examples:effigy_test_prayer"), Deities.find(APOSTLE), 1, 0.25, Signs.SOUL_SIGN);
+            check(h, pray(h, prayer, apostle, abs), "the Apostle's prayer works at his effigy");
+            check(h, rep(h, apostle, APOSTLE) > 0, "and gives him reputation, got " + rep(h, apostle, APOSTLE));
+            // an effigy bound to the Light (the GeckoLib placeholder) hears the Light, not the Dark
+            abs = effigy(h, block(GEO_EFFIGY), AT);
+            told(dark);
+            check(h, !pray(h, (PrayerSpell) Spells.DARK_PRAYER, dark, abs), "the Dark is refused at the Light's effigy");
+            check(h, told(dark).stream().anyMatch(EffigyGameTests::isRefusal), "with the effigy's line there too");
+            check(h, pray(h, (PrayerSpell) Spells.LIGHT_PRAYER, light, abs) && rep(h, light, LIGHT) > 0, "the Light's prayer works there");
+            h.succeed();
+        } finally {
+            leave(dark);
+            leave(light);
+            leave(apostle);
+        }
+    }
+
+    // ---- sacrifice ----
+
+    private static void sacrificeWorks(GameTestHelper h) {
+        var stonePlayer = follower(h, DARK);
+        var scriptedPlayer = follower(h, DARK);
+        var apostlePlayer = follower(h, DARK);
+        try {
+            var goblet = new BlockPos(6, 2, 3);
+            h.setBlock(goblet, Registry.GOBLET.get());
+            var cup = (GobletTileEntity) h.getLevel().getBlockEntity(h.absolutePos(goblet));
+            var sacrifice = (PrayerSpell) Spells.DARK_ANIMAL_SACRIFICE;
+            // baseline: Eidolon's own effigy
+            var abs = effigy(h, Registry.ELDER_EFFIGY.get(), AT);
+            setRep(h, stonePlayer, DARK, 3.5);
+            cup.setEntityType(EntityType.COW);
+            double before = rep(h, stonePlayer, DARK);
+            check(h, pray(h, sacrifice, stonePlayer, abs), "the animal sacrifice works at Eidolon's own effigy");
+            double stoneGain = rep(h, stonePlayer, DARK) - before;
+            check(h, cup.getEntityType() == null && stoneGain > 0, "it emptied the goblet and paid " + stoneGain);
+            // a scripted effigy without .deity: the same
+            abs = effigy(h, block(PLAIN), AT);
+            setRep(h, scriptedPlayer, DARK, 3.5);
+            cup.setEntityType(EntityType.COW);
+            before = rep(h, scriptedPlayer, DARK);
+            check(h, pray(h, sacrifice, scriptedPlayer, abs), "the animal sacrifice works at a scripted effigy");
+            check(h, cup.getEntityType() == null, "the goblet is empty");
+            check(h, near(rep(h, scriptedPlayer, DARK) - before, stoneGain), "the same reward: " + (rep(h, scriptedPlayer, DARK) - before) + " vs " + stoneGain);
+            // the Apostle's effigy refuses the Dark's sacrifice and leaves the goblet filled
+            abs = effigy(h, block(APOSTLE_EFFIGY), AT);
+            setRep(h, apostlePlayer, DARK, 3.5);
+            double kept = rep(h, apostlePlayer, DARK);
+            cup.setEntityType(EntityType.COW);
+            check(h, !pray(h, sacrifice, apostlePlayer, abs), "the Dark's sacrifice is refused at the Apostle's effigy");
+            check(h, cup.getEntityType() == EntityType.COW, "the goblet stays filled");
+            check(h, rep(h, apostlePlayer, DARK) == kept, "no reputation: " + kept + " -> " + rep(h, apostlePlayer, DARK));
+            h.succeed();
+        } finally {
+            leave(stonePlayer);
+            leave(scriptedPlayer);
+            leave(apostlePlayer);
+        }
+    }
+
+    // ---- the altar ----
+
+    private static void altarCounts(GameTestHelper h) {
+        var bare = follower(h, DARK);
+        var lit = follower(h, DARK);
+        try {
+            var abs = effigy(h, block(PLAIN), AT);
+            var info = AltarInfo.getAltarInfo(h.getLevel(), abs);
+            check(h, info.getIcon() == block(PLAIN) && info.getAltar() == Registry.STONE_ALTAR.get(), "the scripted effigy is the altar's icon on a stone altar");
+            check(h, info.getPower() == 0, "a bare altar has no power");
+            double before = rep(h, bare, DARK);
+            check(h, pray(h, (PrayerSpell) Spells.DARK_PRAYER, bare, abs), "prayer on the bare altar");
+            double bareGain = rep(h, bare, DARK) - before;
+            // a candle (light piece, power 2) on the next altar block
+            h.setBlock(ALTAR.east(), Registry.STONE_ALTAR.get());
+            h.setBlock(AT.east(), Registry.CANDLE.get());
+            info = AltarInfo.getAltarInfo(h.getLevel(), abs);
+            check(h, info.getPower() == 2, "the candle on the altar adds power 2 at the effigy, got " + info.getPower());
+            before = rep(h, lit, DARK);
+            check(h, pray(h, (PrayerSpell) Spells.DARK_PRAYER, lit, abs), "prayer with the candle");
+            double litGain = rep(h, lit, DARK) - before;
+            check(h, near(litGain - bareGain, 0.25 * 2), "the prayer pays base + 0.25 x power: " + litGain + " vs " + bareGain);
+            h.succeed();
+        } finally {
+            leave(bare);
+            leave(lit);
+        }
+    }
+
+    // ---- prayer incense ----
+
+    private static void incense(GameTestHelper h) {
+        var refused = follower(h, LIGHT);
+        var plain = follower(h, LIGHT);
+        var own = follower(h, LIGHT);
+        try {
+            var censerRel = new BlockPos(6, 1, 4);
+            var censerAbs = h.absolutePos(censerRel);
+            h.setBlock(censerRel, Registry.CENSER.get());
+            // the Apostle's effigy: the Light's prayer incense is refused (not lit, nothing paid)
+            effigy(h, block(APOSTLE_EFFIGY), AT);
+            setRep(h, refused, LIGHT, 3.5);
+            double kept = rep(h, refused, LIGHT);
+            check(h, !light(h, censerAbs, refused), "the prayer incense is refused at the Apostle's effigy");
+            check(h, rep(h, refused, LIGHT) == kept, "no reputation: " + kept + " -> " + rep(h, refused, LIGHT));
+            // no .deity: it burns and pays, as at Eidolon's
+            effigy(h, block(PLAIN), AT);
+            setRep(h, plain, LIGHT, 3.5);
+            double before = rep(h, plain, LIGHT);
+            check(h, light(h, censerAbs, plain), "the prayer incense burns at a scripted effigy without .deity");
+            check(h, rep(h, plain, LIGHT) > before, "and pays reputation: " + before + " -> " + rep(h, plain, LIGHT));
+            // an effigy bound to the Light accepts it
+            effigy(h, block(GEO_EFFIGY), AT);
+            setRep(h, own, LIGHT, 3.5);
+            before = rep(h, own, LIGHT);
+            check(h, light(h, censerAbs, own), "the incense burns at the Light's own effigy");
+            check(h, rep(h, own, LIGHT) > before, "and pays: " + before + " -> " + rep(h, own, LIGHT));
+            h.succeed();
+        } finally {
+            leave(refused);
+            leave(plain);
+            leave(own);
+        }
+    }
+
+    /** Puts Eidolon's prayer incense in the censer and lights it; whether it burns. A fresh censer each time. */
+    private static boolean light(GameTestHelper h, BlockPos censerAbs, ServerPlayer p) {
+        // through air: replacing a lit censer with the same block would keep its tile (and its burning incense)
+        h.getLevel().setBlockAndUpdate(censerAbs, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        h.getLevel().setBlockAndUpdate(censerAbs, Registry.CENSER.get().defaultBlockState());
+        var censer = (CenserTileEntity) h.getLevel().getBlockEntity(censerAbs);
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Registry.OFFERING_INCENSE.get()));
+        censer.onActivated(censer.getBlockState(), censerAbs, p, InteractionHand.MAIN_HAND);
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.FLINT_AND_STEEL));
+        censer.onActivated(censer.getBlockState(), censerAbs, p, InteractionHand.MAIN_HAND);
+        return h.getLevel().getBlockState(censerAbs).getValue(BlockStateProperties.LIT);
+    }
+}
