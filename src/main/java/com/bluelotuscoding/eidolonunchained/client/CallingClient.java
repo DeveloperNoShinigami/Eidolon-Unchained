@@ -39,11 +39,18 @@ public final class CallingClient {
         speaker = p.speaker();
         color = p.color();
         voice = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(p.voice());   // any sound id, registered or only in a sounds.json
-        for (var l : p.lines()) queue.add(l.getString());       // translated here, on the client
+        for (var l : p.lines()) queue.add(text(l, p.vars()));   // translated here, on the client
         awaitAnswer = p.awaitAnswer();
         line = null;
         if (queue.isEmpty() && !awaitAnswer) Minecraft.getInstance().gui.setOverlayMessage(Component.empty(), false);
         next();
+    }
+
+    /** A lang line's placeholders are filled before %s formatting (Minecraft's formatter rejects %deed:...%). */
+    private static String text(Component line, java.util.Map<String, String> vars) {
+        if (vars.isEmpty() || !(line.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t)) return line.getString();
+        var template = net.minecraft.locale.Language.getInstance().getOrDefault(t.getKey(), t.getFallback() != null ? t.getFallback() : t.getKey());
+        return Component.translatableWithFallback(EidolonUnchained.MOD_ID + ".filled", CallingPacket.fill(template, vars), t.getArgs()).getString();
     }
 
     private static void next() {

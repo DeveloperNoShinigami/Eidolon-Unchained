@@ -127,6 +127,28 @@ public final class EUBinding {
         return EUApi.player(player);
     }
 
+    @Info("Dialogue: the god listens for a prayer kind, as after an effigy prayer (false when it has none or the player is mid-conversation)")
+    public boolean pray(net.minecraft.server.level.ServerPlayer player, String deityId) {
+        return com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.pray(player, com.bluelotuscoding.eidolonunchained.api.Ids.of(deityId, "deity"), null);
+    }
+
+    @Info("Dialogue: the god judges this prayer kind now, at the player's place")
+    public boolean pray(net.minecraft.server.level.ServerPlayer player, String deityId, String kind) {
+        return com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.pray(player, com.bluelotuscoding.eidolonunchained.api.Ids.of(deityId, "deity"), kind);
+    }
+
+    @Info("Dialogue: a talk with the god opens (the player types in chat)")
+    public boolean talk(net.minecraft.server.level.ServerPlayer player, String deityId) {
+        return com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.talk(player, com.bluelotuscoding.eidolonunchained.api.Ids.of(deityId, "deity"));
+    }
+
+    @Info("Dialogue: the god speaks unprompted (lang keys or text); false within its speechCooldown or mid-conversation")
+    public boolean speak(net.minecraft.server.level.ServerPlayer player, String deityId, String... lines) {
+        var god = com.bluelotuscoding.eidolonunchained.api.Ids.of(deityId, "deity");
+        var ctx = new com.bluelotuscoding.eidolonunchained.api.condition.EventContext("speech").player(player).id(god).with("deity", god);
+        return com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.speak(player, god, ctx, List.of(lines));
+    }
+
     @Info("Declare a divine damage (startup): .deity(god) required, .name(text); creates its damage type and <id>_damage / <id>_resistance attributes")
     public com.bluelotuscoding.eidolonunchained.api.DivineDamageBuilder divineDamage(String id) {
         return EUApi.divineDamage(id);

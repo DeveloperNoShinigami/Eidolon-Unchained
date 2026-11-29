@@ -67,6 +67,7 @@ public final class EUEvents {
     public static final EventHandler ENTHRALLED = GROUP.server("enthralled", () -> WorldEventJS.class).extra(Extra.ID);
     public static final EventHandler TAMED = GROUP.server("tamed", () -> WorldEventJS.class).extra(Extra.ID);
     public static final EventHandler DISCOVERIES = GROUP.server("discoveries", () -> DiscoveriesEventJS.class);
+    public static final EventHandler DIALOGUE = GROUP.server("dialogue", () -> DialogueEventJS.class);
     public static final EventHandler CODEX_PRE_INIT = GROUP.client("codexPreInit", () -> CodexEventJS.class);
     public static final EventHandler CODEX_POST_INIT = GROUP.client("codexPostInit", () -> CodexEventJS.class);
 
@@ -106,6 +107,8 @@ public final class EUEvents {
         com.bluelotuscoding.eidolonunchained.api.condition.Discoveries.beginScripted();
         if (DISCOVERIES.hasListeners()) DISCOVERIES.post(ScriptType.SERVER, new DiscoveriesEventJS(server));
         com.bluelotuscoding.eidolonunchained.api.condition.Discoveries.endScripted();
+        com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.beginScripted();             // Wave C: prayers, talk
+        if (DIALOGUE.hasListeners()) DIALOGUE.post(ScriptType.SERVER, new DialogueEventJS(server));
     }
 
     @SubscribeEvent

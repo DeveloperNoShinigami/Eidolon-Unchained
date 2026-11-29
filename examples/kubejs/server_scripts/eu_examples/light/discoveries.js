@@ -19,4 +19,17 @@ EidolonUnchainedEvents.discoveries(event => {
         .when(C.entity().patron('eu_examples:apostle_of_myrkul'))
         .reputation('eidolon:light', 1)
         .repeatable(10)
+
+    // Wave C: deed memory. The Light remembers every undead you put to rest and every follower of the Apostle you stop
+    // (its prayers judge them, and %deed:name% lines quote them).
+    event.discover('eu_examples:light_remembers_undead').on('kill').when(C.entity().undead()).repeatable()
+        .deed('eidolon:light', 'undead_slain')
+    event.discover('eu_examples:light_remembers_apostle_followers').on('kill')
+        .when(C.entity().patron('eu_examples:apostle_of_myrkul')).repeatable()
+        .deed('eidolon:light', 'apostle_followers_slain')
+
+    // Wave C: speech triggers. The Light speaks when you gain one of its stages (at most once per its speech limit).
+    event.discover('eu_examples:light_stage_speech').on('stage').when(C.deity('eidolon:light'))
+        .when(C.player().pledged('eidolon:light')).repeatable()
+        .speaks('eidolon:light', 'You rise in my light, %s.')
 })

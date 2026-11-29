@@ -60,6 +60,7 @@ public final class WorldEvents {
             EidolonUnchained.LOGGER.error("script event for {} threw: {}", ctx, e.toString());
         }
         Discoveries.handle(ctx);
+        com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.onWorldEvent(ctx);
         com.bluelotuscoding.eidolonunchained.research.ResearchEvents.track(ctx);
     }
 
@@ -77,6 +78,7 @@ public final class WorldEvents {
         var t = TRACKS.computeIfAbsent(sp.getUUID(), k -> new PlayerTrack());
         if (sp.tickCount % 10 == 0) checkKnowledge(sp, t);
         if (sp.tickCount % 20 == 5) checkLocation(sp, t);
+        if (sp.tickCount % 100 == 15) fire(new EventContext("time").player(sp));   // place and time conditions (dialogue seek-outs)
     }
 
     /** The client learns the player's discoveries (codex chapters locked with {@code .requiresDiscovery}). */
