@@ -67,7 +67,7 @@ public class SealedLetterRenderer extends GeoItemRenderer<SealedLetterItem> {
     private static final float PAGE_LEFT = 7.5F, PAGE_TOP = 25F, PAGE_BOTTOM = 1.5F, PX = 8F;   // PX: font pixels per unit
     private static final int WIDTH = 120, LINE = 13;                     // 15 units of line; 13 px line pitch (12 px glyphs)
     private static final int INK = 0x2A0E3A, FRESH = 0xF2DAFF;           // violet-black ink; a just-written letter glows
-    private static final int LIT = 0xF4ECFF;                             // the words' flash, as the Seer's sign: no outline
+    private static final int LIT = 0x7A3CD6;                             // the words' flash: Seer violet (his glowmask's 0xA77FD6, deeper), full-bright, no outline
 
     public SealedLetterRenderer() {
         super(new DefaultedItemGeoModel<>(rl("sealed_letter")));
