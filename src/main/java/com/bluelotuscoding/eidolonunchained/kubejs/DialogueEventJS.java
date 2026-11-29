@@ -17,4 +17,9 @@ public class DialogueEventJS extends ServerEventJS {
     public DialogueBuilder god(String deityId) {
         return Dialogue.god(Ids.of(deityId, "deity"));
     }
+
+    @Info("A fate, the gods' task (Wave D): .god .text .objective(EidolonUnchained.tasks…) .fulfilled .onComplete .then .once/.repeatable. Given with EidolonUnchained.giveFate(player, id)")
+    public com.bluelotuscoding.eidolonunchained.task.Fate fate(String id) {
+        return com.bluelotuscoding.eidolonunchained.task.Tasks.declare(new com.bluelotuscoding.eidolonunchained.task.Fate(Ids.of(id, "fate")));
+    }
 }

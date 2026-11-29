@@ -62,6 +62,7 @@ public final class WorldEvents {
         Discoveries.handle(ctx);
         com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.onWorldEvent(ctx);
         com.bluelotuscoding.eidolonunchained.research.ResearchEvents.track(ctx);
+        com.bluelotuscoding.eidolonunchained.task.Tasks.track(ctx);
     }
 
     // ---- per-player tracking: location every second, knowledge every half second ----

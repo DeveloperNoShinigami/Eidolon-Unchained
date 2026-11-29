@@ -21,6 +21,10 @@ public final class EUConfig {
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends Double>> PROTECTION_MANA_SHARE;
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends Integer>> PROTECTION_COOLDOWN_TICKS;
     public static final ForgeConfigSpec.BooleanValue PATRON_REQUIRED_FOR_EIDOLON_DEITIES;
+    public static final ForgeConfigSpec.BooleanValue MULTIPLE_PATRONS;
+    public static final ForgeConfigSpec.IntValue SEER_REPEL_RADIUS;
+    public static final ForgeConfigSpec.IntValue SEER_DETECT_RADIUS;
+    public static final ForgeConfigSpec.DoubleValue SEER_VISIT_CHANCE;
     public static final ForgeConfigSpec.DoubleValue DIVINE_WEAKNESS_FLOOR;
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> ENTHRALLING_SUMMON_RITUALS;
     public static final ForgeConfigSpec.DoubleValue THRALL_REPUTATION_SHARE;
@@ -75,6 +79,21 @@ public final class EUConfig {
         PATRON_REQUIRED_FOR_EIDOLON_DEITIES = b.comment("Eidolon's own deities (eidolon:light, eidolon:dark) give no reputation until the player pledges to them (D47),",
                         "unless a script sets .patronRequired(...) through extendDeity. Every other deity defaults to true in its script.")
                 .define("patronRequiredForEidolonDeities", true);
+        MULTIPLE_PATRONS = b.comment("Whether a player may serve more than one patron-required god at once. false (the default): one major patron,",
+                        "other required gods refuse a pledge while it holds that place. true: every pledge is accepted; the first is the major patron.",
+                        "Any player may hold any god's book either way.")
+                .define("multiplePatrons", false);
+        b.pop();
+        b.push("seer");
+        SEER_REPEL_RADIUS = b.comment("While the Seer is in the world, no monster within this many blocks of him attacks or spawns, and monsters",
+                        "inside are driven out (Eidolon's Ritual of Repelling uses about 80).")
+                .defineInRange("repelRadius", 80, 0, 256);
+        SEER_DETECT_RADIUS = b.comment("How far the Seer senses: a prophecy with .near(...) is offered only when its target is this close to him,",
+                        "and a discovery a player makes this close to him reaches him (the seerSensed event and the discovery's .seerLine).")
+                .defineInRange("detectRadius", 64, 0, 256);
+        SEER_VISIT_CHANCE = b.comment("Chance, checked once a minute for each player within 48 blocks of a village meeting point, that the Seer",
+                        "comes to that village (when no Seer is within 128 blocks). 0 = he never visits on his own.")
+                .defineInRange("visitChance", 0.02, 0.0, 1.0);
         b.pop();
         b.push("divine_damage");
         DIVINE_WEAKNESS_FLOOR = b.comment("Lowest effective percent resistance to divine damage after penetration: -1.0 means a weakness can at most double a hit.")

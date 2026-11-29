@@ -87,6 +87,11 @@ public final class Patrons {
         s.stageMana.putAll(stageMana);
     }
 
+    /** Config {@code patrons.multiplePatrons}: a player may serve more than one major (patron-required) god. */
+    public static boolean manyPatrons() {
+        return EUConfig.MULTIPLE_PATRONS.get();
+    }
+
     /** Whether the deity needs a pledge before it gives reputation (script setting; Eidolon's own deities follow the config; else true). */
     public static boolean isRequired(ResourceLocation deity) {
         var s = SETTINGS.get(deity);
@@ -298,10 +303,10 @@ public final class Patrons {
         if (pledged(player, deity)) return Component.translatable("eidolonunchained.patron.already_pledged", player.getDisplayName(), deity.toString());
         var previous = majorPatron(player);
         var root = data(player);
-        if (isRequired(deity)) {
+        if (isRequired(deity) && (previous == null || !manyPatrons())) {
             if (previous != null) return Component.translatable("eidolonunchained.patron.other_major", player.getDisplayName(), previous.toString());
             root.putString("major", deity.toString());
-        } else {
+        } else {                                                     // a free god, or (config patrons.multiplePatrons) another major one
             var list = root.getList("minor", Tag.TAG_STRING);
             list.add(StringTag.valueOf(deity.toString()));
             root.put("minor", list);
@@ -328,6 +333,12 @@ public final class Patrons {
             var list = root.getList("minor", Tag.TAG_STRING);
             var out = new ListTag();
             for (int i = 0; i < list.size(); i++) if (!list.getString(i).equals(d.toString())) out.add(list.get(i));
+            if (d.equals(previous)) {                                // with several patrons, the next required one moves up
+                for (int i = 0; i < out.size(); i++) {
+                    var next = ResourceLocation.tryParse(out.getString(i));
+                    if (next != null && isRequired(next)) { root.putString("major", next.toString()); out.remove(i); break; }
+                }
+            }
             root.put("minor", out);
             save(player, root);
             setReputation(player, d, reputationAfter);

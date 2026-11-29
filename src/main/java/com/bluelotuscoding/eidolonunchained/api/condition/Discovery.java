@@ -49,6 +49,9 @@ public final class Discovery {
     final List<ResourceLocation> offers = new ArrayList<>();
     /** Dialogue (Wave C): {god, deed name} recorded, and {god, lines} spoken unprompted. */
     final List<Object[]> deeds = new ArrayList<>(), speeches = new ArrayList<>();
+    /** Wave D: the Seer's chance appearance, and his line when it is made near him. */
+    double seerChance;
+    @Nullable String seerLine;
 
     public Discovery(ResourceLocation id) {
         this.id = id;
@@ -153,6 +156,23 @@ public final class Discovery {
         return this;
     }
 
+    @Info("Wave D: with this chance (0-1) the Seer appears near the player when it fires (not when one is already within seer.detectRadius)")
+    public Discovery summonSeer(double chance) {
+        if (!(chance > 0 && chance <= 1)) throw new IllegalArgumentException("Eidolon Unchained: discovery '" + id + "': summonSeer(chance) needs 0 < chance <= 1");
+        this.seerChance = chance;
+        return this;
+    }
+
+    @Info("Wave D: what a Seer within seer.detectRadius says when this is discovered near him (lang key or text, %s = the player); the seerSensed event fires either way")
+    public Discovery seerLine(String keyOrText) {
+        this.seerLine = keyOrText;
+        return this;
+    }
+
+    public @Nullable String seerLine() {
+        return seerLine;
+    }
+
     @Info("Once per player (the default)")
     public Discovery once() {
         this.once = true;
@@ -220,6 +240,8 @@ public final class Discovery {
                     com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.speak(sp, (ResourceLocation) s[0], ctx, lines);
                 }
                 for (var god : offers) com.bluelotuscoding.eidolonunchained.patron.Callings.offer(sp, god);
+                com.bluelotuscoding.eidolonunchained.seer.Seers.onDiscovery(this, sp, ctx);
+                if (seerChance > 0 && sp.getRandom().nextDouble() < seerChance) com.bluelotuscoding.eidolonunchained.seer.Seers.summonNear(sp);
             }
         } catch (RuntimeException e) {
             EidolonUnchained.LOGGER.error("discovery '{}' failed: {}", id, e.toString());
@@ -232,11 +254,17 @@ public final class Discovery {
 
     /** As Eidolon's notetaking tools make them: {research, stepsDone: 0}. */
     private static void giveNotes(Player player, ResourceLocation researchId) {
+        var stack = notes(researchId);
+        if (!player.getInventory().add(stack)) player.drop(stack, false);
+    }
+
+    /** Fresh research notes for this research (also what an opened prophecy letter becomes). */
+    public static ItemStack notes(ResourceLocation researchId) {
         if (Researches.find(researchId) == null) throw new IllegalArgumentException("Eidolon Unchained: unknown research '" + researchId + "'");
         var stack = new ItemStack(Registry.RESEARCH_NOTES.get());
         stack.getOrCreateTag().putString("research", researchId.toString());
         stack.getOrCreateTag().putInt("stepsDone", 0);
-        if (!player.getInventory().add(stack)) player.drop(stack, false);
+        return stack;
     }
 
     // ---- per-player memory ----

@@ -39,6 +39,7 @@ public class EUKubeJSPlugin extends KubeJSPlugin {
         EUEvents.hookWeapons();
         EUEvents.hookWorld();
         EUEvents.hookPatrons();
+        EUEvents.hookSeer();
         EidolonUnchained.LOGGER.info("KubeJS plugin registered: event group '{}'", EUEvents.GROUP);
     }
 

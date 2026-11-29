@@ -52,8 +52,15 @@ public final class AvatarParticlesClient {
     private AvatarParticlesClient() {
     }
 
+    /** The Seer's lantern wisps at night (soft violet), unless a script declares his particles itself. */
+    private static final List<AvatarParticles.Emitter> SEER_NIGHT = List.of(new AvatarParticles.Emitter("lantern", "wisp",
+            new float[]{0.72f, 0.61f, 1f}, new float[]{0.45f, 0.35f, 0.9f}, 0.35, 0.2f, 30, 0.6f, 0.06, new double[]{0, 0.012, 0}, 0.006, 0));
+
     private static List<AvatarParticles.Emitter> emitters(Entity e) {
-        return AvatarParticles.BY_ENTITY.isEmpty() ? null : AvatarParticles.BY_ENTITY.get(ForgeRegistries.ENTITY_TYPES.getKey(e.getType()));
+        var scripted = AvatarParticles.BY_ENTITY.isEmpty() ? null : AvatarParticles.BY_ENTITY.get(ForgeRegistries.ENTITY_TYPES.getKey(e.getType()));
+        if (scripted == null && e instanceof com.bluelotuscoding.eidolonunchained.seer.SeerEntity)
+            return com.bluelotuscoding.eidolonunchained.seer.SeerEntity.isNight(e.level()) ? SEER_NIGHT : null;
+        return scripted;
     }
 
     @SubscribeEvent

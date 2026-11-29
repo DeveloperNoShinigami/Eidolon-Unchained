@@ -83,7 +83,9 @@ public final class EUCommands {
                                     com.bluelotuscoding.eidolonunchained.api.condition.Discovery.forget(c.getSource().getPlayerOrException(), null);
                                     com.bluelotuscoding.eidolonunchained.patron.Callings.forget(c.getSource().getPlayerOrException());
                                     com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.forget(c.getSource().getPlayerOrException());
-                                    c.getSource().sendSuccess(() -> Component.literal("Your discoveries are forgotten"), false);
+                                    com.bluelotuscoding.eidolonunchained.task.Tasks.forget(c.getSource().getPlayerOrException());
+                                    com.bluelotuscoding.eidolonunchained.seer.Seers.forget(c.getSource().getPlayerOrException());
+                                    c.getSource().sendSuccess(() -> Component.literal("Your discoveries, prophecies and fates are forgotten"), false);
                                     return 1;
                                 })
                                 .then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id())

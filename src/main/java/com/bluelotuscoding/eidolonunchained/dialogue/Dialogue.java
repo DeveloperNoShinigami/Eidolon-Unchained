@@ -103,7 +103,12 @@ public final class Dialogue {
     }
 
     private static boolean busy(Player player) {
-        return isOpen(player) || Callings.inConversation(player);
+        return isOpen(player) || Callings.inConversation(player) || com.bluelotuscoding.eidolonunchained.seer.Seers.isAsking(player);
+    }
+
+    /** In a prayer, a talk, a calling or the Seer's question: one conversation at a time. */
+    public static boolean inConversation(Player player) {
+        return busy(player);
     }
 
     /** A god demanded something of the player and waits for it (no other prayer meanwhile). */

@@ -100,7 +100,8 @@ public final class Callings {
     public static void offer(ServerPlayer player, ResourceLocation god) {
         if (Deities.find(god) == null) { skip(player, god, "unknown god"); return; }
         if (Patrons.pledged(player, god)) { skip(player, god, "already a follower"); return; }
-        if (ACTIVE.containsKey(player.getUUID()) || com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.isOpen(player)) { skip(player, god, "already in a conversation"); return; }
+        if (ACTIVE.containsKey(player.getUUID()) || com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.isOpen(player)
+                || com.bluelotuscoding.eidolonunchained.seer.Seers.isAsking(player)) { skip(player, god, "already in a conversation"); return; }
         long now = player.level().getGameTime();
         var data = data(player);
         var next = data.getCompound("next");
@@ -110,7 +111,7 @@ public final class Callings {
         }
         var s = settings(god);
         var major = Patrons.majorPatron(player);
-        if (Patrons.isRequired(god) && major != null && !major.equals(god)) {
+        if (Patrons.isRequired(god) && major != null && !major.equals(god) && !Patrons.manyPatrons()) {
             // it can't have them while another major god does: it says so once per rival, then keeps silent
             var told = data(player).getCompound("bound_told");
             if (major.toString().equals(told.getString(god.toString()))) { skip(player, god, "bound to " + major + " (already told)"); return; }
@@ -214,7 +215,7 @@ public final class Callings {
     }
 
     /** An answer matches a phrase when it is the phrase, or starts with it as whole words ("yes, my lord"). */
-    private static boolean matches(String answer, List<String> phrases) {
+    public static boolean matches(String answer, List<String> phrases) {
         for (var p : phrases) {
             var n = normalize(p);
             if (!n.isEmpty() && (answer.equals(n) || answer.startsWith(n + " "))) return true;

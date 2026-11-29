@@ -55,7 +55,8 @@ public final class ScriptTask {
         return new ScriptTask(k, kindId, subject, ItemStack.EMPTY, 0);
     }
 
-    boolean tracked() {
+    @dev.latvian.mods.rhino.util.HideFromJS
+    public boolean tracked() {
         return !kind.equals("items") && !kind.equals("xp");
     }
 
@@ -97,16 +98,23 @@ public final class ScriptTask {
         return this;
     }
 
-    // ---- runtime ----
+    // ---- runtime (research task sets, prophecy and fate objectives) ----
 
-    boolean accepts(EventContext ctx) {
+    /** How many matching events it takes. */
+    public int count() {
+        return count;
+    }
+
+    @dev.latvian.mods.rhino.util.HideFromJS
+    public boolean accepts(EventContext ctx) {
         if (!kind.equals(ctx.getKind())) return false;
         if (kindId != null && !kindId.equals(ctx.idOf(kind))) return false;
         for (var c : conditions) if (!c.matches(ctx)) return false;
         return true;
     }
 
-    void complete(EventContext ctx) {
+    @dev.latvian.mods.rhino.util.HideFromJS
+    public void complete(EventContext ctx) {
         if (onComplete == null) return;
         try {
             onComplete.run(ctx);
@@ -138,7 +146,8 @@ public final class ScriptTask {
         };
     }
 
-    Component label() {
+    @dev.latvian.mods.rhino.util.HideFromJS
+    public Component label() {
         if (text != null) return Component.translatableWithFallback(text, text);
         if (kind.equals("items")) return Component.translatable("eidolonunchained.task.items", stack.getCount(), stack.getHoverName());
         if (kind.equals("xp")) return Component.translatable("eidolonunchained.task.xp", levels);

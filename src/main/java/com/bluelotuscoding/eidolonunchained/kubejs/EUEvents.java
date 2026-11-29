@@ -74,6 +74,11 @@ public final class EUEvents {
     public static final EventHandler IMBUE_CAST = GROUP.server("imbueCast", () -> WeaponChantEventJS.class).extra(Extra.ID).hasResult();
     public static final EventHandler PATRON_CHANGED = GROUP.server("patronChanged", () -> PatronEventJS.class).extra(Extra.ID);
     public static final EventHandler PROTECTION_TRIGGERED = GROUP.server("protectionTriggered", () -> WeaponChantEventJS.class).extra(Extra.ID).hasResult();
+    // Wave D: the Seer
+    public static final EventHandler SEER = GROUP.server("seer", () -> SeerEventJS.class);
+    public static final EventHandler PROPHECY_ACCEPTED = GROUP.server("prophecyAccepted", () -> SeerPlayerEventJS.class).extra(Extra.ID);
+    public static final EventHandler PROPHECY_COMPLETED = GROUP.server("prophecyCompleted", () -> SeerPlayerEventJS.class).extra(Extra.ID);
+    public static final EventHandler SEER_SENSED = GROUP.server("seerSensed", () -> SeerPlayerEventJS.class).extra(Extra.ID);
 
     private EUEvents() {
     }
@@ -107,8 +112,25 @@ public final class EUEvents {
         com.bluelotuscoding.eidolonunchained.api.condition.Discoveries.beginScripted();
         if (DISCOVERIES.hasListeners()) DISCOVERIES.post(ScriptType.SERVER, new DiscoveriesEventJS(server));
         com.bluelotuscoding.eidolonunchained.api.condition.Discoveries.endScripted();
+        com.bluelotuscoding.eidolonunchained.task.Tasks.beginScripted();                    // Wave D: fates (dialogue) and prophecies (seer)
+        com.bluelotuscoding.eidolonunchained.seer.Seers.beginScripted();
         com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.beginScripted();             // Wave C: prayers, talk
         if (DIALOGUE.hasListeners()) DIALOGUE.post(ScriptType.SERVER, new DialogueEventJS(server));
+        if (SEER.hasListeners()) SEER.post(ScriptType.SERVER, new SeerEventJS(server));
+        com.bluelotuscoding.eidolonunchained.task.Tasks.endScripted();
+    }
+
+    /** Wave D: the Seer's hooks to prophecyAccepted / prophecyCompleted / seerSensed. */
+    static void hookSeer() {
+        com.bluelotuscoding.eidolonunchained.seer.Seers.onAccepted = (p, s, id) -> {
+            if (PROPHECY_ACCEPTED.hasListeners()) PROPHECY_ACCEPTED.post(ScriptType.SERVER, id, new SeerPlayerEventJS(p, s, id));
+        };
+        com.bluelotuscoding.eidolonunchained.seer.Seers.onCompleted = (p, s, id) -> {
+            if (PROPHECY_COMPLETED.hasListeners()) PROPHECY_COMPLETED.post(ScriptType.SERVER, id, new SeerPlayerEventJS(p, s, id));
+        };
+        com.bluelotuscoding.eidolonunchained.seer.Seers.onSensed = (p, s, id) -> {
+            if (SEER_SENSED.hasListeners()) SEER_SENSED.post(ScriptType.SERVER, id, new SeerPlayerEventJS(p, s, id));
+        };
     }
 
     @SubscribeEvent

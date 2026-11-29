@@ -30,6 +30,7 @@ public final class EidolonUnchained {
         context.getModEventBus().addListener(this::loadComplete);
         EUNetwork.register();
         EUEntities.register(context.getModEventBus());
+        com.bluelotuscoding.eidolonunchained.seer.SealedLetterItem.ITEMS.register(context.getModEventBus());
         com.bluelotuscoding.eidolonunchained.thrall.ThrallScreens.register(context.getModEventBus());
         com.bluelotuscoding.eidolonunchained.imbue.EUEnchantments.register(context.getModEventBus());
         com.bluelotuscoding.eidolonunchained.imbue.ImbueRecipe.register(context.getModEventBus());

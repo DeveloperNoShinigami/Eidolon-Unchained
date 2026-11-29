@@ -149,6 +149,26 @@ public final class EUBinding {
         return com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.speak(player, god, ctx, List.of(lines));
     }
 
+    @Info("Fates (Wave D): give the player a declared fate (from a prayer answer, a talk topic or a speech trigger's .run); false when they have it or it is once and fulfilled")
+    public boolean giveFate(net.minecraft.server.level.ServerPlayer player, String fateId) {
+        return com.bluelotuscoding.eidolonunchained.task.Fate.give(player, com.bluelotuscoding.eidolonunchained.api.Ids.of(fateId, "fate"));
+    }
+
+    @Info("Prophecies and fates: is this one open for the player (given, not yet fulfilled)?")
+    public boolean pursues(Player player, String id) {
+        return com.bluelotuscoding.eidolonunchained.task.Tasks.isActive(player, com.bluelotuscoding.eidolonunchained.api.Ids.of(id, "task"));
+    }
+
+    @Info("Prophecies and fates: how many times the player has fulfilled this one")
+    public int fulfilled(Player player, String id) {
+        return com.bluelotuscoding.eidolonunchained.task.Tasks.completed(player, com.bluelotuscoding.eidolonunchained.api.Ids.of(id, "task"));
+    }
+
+    @Info("The Seer appears near the player (stays 5 minutes unless a prophecy keeps him); null when one is already within seer.detectRadius or there is no room")
+    public com.bluelotuscoding.eidolonunchained.seer.SeerEntity summonSeer(net.minecraft.server.level.ServerPlayer player) {
+        return com.bluelotuscoding.eidolonunchained.seer.Seers.summonNear(player);
+    }
+
     @Info("Declare a divine damage (startup): .deity(god) required, .name(text); creates its damage type and <id>_damage / <id>_resistance attributes")
     public com.bluelotuscoding.eidolonunchained.api.DivineDamageBuilder divineDamage(String id) {
         return EUApi.divineDamage(id);

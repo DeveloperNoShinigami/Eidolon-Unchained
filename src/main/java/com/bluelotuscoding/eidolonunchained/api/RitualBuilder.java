@@ -207,7 +207,8 @@ public final class RitualBuilder {
                     return net.minecraft.network.chat.Component.translatable("eidolonunchained.ritual.not_called", com.bluelotuscoding.eidolonunchained.patron.Patrons.deityName(d));
                 if (com.bluelotuscoding.eidolonunchained.patron.Patrons.pledged(player, d) && !revokes(player, d))
                     return net.minecraft.network.chat.Component.translatable("eidolonunchained.ritual.already_follower", com.bluelotuscoding.eidolonunchained.patron.Patrons.deityName(d));
-                if (com.bluelotuscoding.eidolonunchained.patron.Patrons.isRequired(d) && majorAfter != null && !majorAfter.equals(d))
+                if (com.bluelotuscoding.eidolonunchained.patron.Patrons.isRequired(d) && majorAfter != null && !majorAfter.equals(d)
+                        && !com.bluelotuscoding.eidolonunchained.patron.Patrons.manyPatrons())
                     return net.minecraft.network.chat.Component.translatable("eidolonunchained.ritual.jealous",
                             com.bluelotuscoding.eidolonunchained.patron.Patrons.deityName(majorAfter), com.bluelotuscoding.eidolonunchained.patron.Patrons.deityName(d));
             }
