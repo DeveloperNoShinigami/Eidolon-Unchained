@@ -150,7 +150,7 @@ public final class ThrallScreen extends AbstractContainerScreen<ThrallMenu> {
 
     /** One stats line, wrapped to the panel. */
     private void line(GuiGraphics gfx, int x, Component text, int color) {
-        for (var row : font.split(text, PANEL_W - (x - leftPos - PANEL_X))) {
+        for (var row : font.split(text, PANEL_W - (x - leftPos - PANEL_X) - 5)) {   // the same 5 px margin on the right as on the left
             gfx.drawString(font, row, x, textY, color, false);
             textY += 10;
         }
