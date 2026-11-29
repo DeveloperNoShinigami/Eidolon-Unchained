@@ -580,6 +580,7 @@ public final class GodsGameTests {
             // left/structure detection needs a real walk (walk-through); the contexts it fires are matched here
             var city = rl("minecraft:ancient_city");
             WorldEvents.fire(new EventContext("structure").player(p).id(city).with("structure", city));
+            EUGameTests.dismissSeers(p);
             WorldEvents.fire(new EventContext("structure_left").player(p).id(city).with("structure", city));
             var plains = rl("minecraft:plains");
             WorldEvents.fire(new EventContext("biome_left").player(p).id(plains).with("biome", plains));

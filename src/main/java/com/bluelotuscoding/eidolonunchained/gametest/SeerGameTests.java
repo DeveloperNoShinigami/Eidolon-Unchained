@@ -133,6 +133,12 @@ public final class SeerGameTests {
         probe(STAY, 1);
     }
 
+    /** The example pack's prophecies stay out of a probe test (a full run's world can have a mineshaft near the test). */
+    private static ServerPlayer isolated(ServerPlayer p) {
+        for (var t : Tasks.all()) if (t instanceof Prophecy x && !x.id.getNamespace().equals("eu_probe")) Tasks.markLost(p, x.id);
+        return p;
+    }
+
     private static SeerEntity seer(GameTestHelper h) {
         return (SeerEntity) ThrallGameTests.still(h, EUEntities.SEER.get(), 2, 1, 2);
     }
@@ -194,7 +200,7 @@ public final class SeerGameTests {
     /** A fate: given once, its objectives counted per player from EU events, then the god's lines, the reward and the next fate. */
     private static void fateTaskCore(GameTestHelper h) {
         declare();
-        var p = player(h);
+        var p = isolated(player(h));
         try {
             RAN.clear();
             check(h, Fate.give(p, FATE_A), "the fate is given");
@@ -247,7 +253,7 @@ public final class SeerGameTests {
     private static void prophecyAcceptOpen(GameTestHelper h) {
         declare();
         var seer = seer(h);
-        var p = player(h);
+        var p = isolated(player(h));
         var hook = Seers.onAccepted;
         var hookDone = Seers.onCompleted;
         try {
@@ -294,7 +300,7 @@ public final class SeerGameTests {
     private static void prophecyDecline(GameTestHelper h) {
         declare();
         var seer = seer(h);
-        var p = player(h);
+        var p = isolated(player(h));
         try {
             p.addTag(tag(DECLINE));
             check(h, Seers.interact(seer, p) && Seers.isAsking(p), "offered");
@@ -319,7 +325,7 @@ public final class SeerGameTests {
     private static void prophecyGiveUp(GameTestHelper h) {
         declare();
         var seer = seer(h);
-        var p = player(h);
+        var p = isolated(player(h));
         try {
             var letter = acceptByTalk(h, seer, p, GIVE_UP);
             p.getInventory().removeItem(letter);
@@ -341,7 +347,7 @@ public final class SeerGameTests {
     private static void prophecyBurn(GameTestHelper h) {
         declare();
         var seer = seer(h);
-        var p = player(h);
+        var p = isolated(player(h));
         try {
             var letter = acceptByTalk(h, seer, p, BURN);
             p.getInventory().removeItem(letter);
@@ -365,7 +371,7 @@ public final class SeerGameTests {
     private static void prophecyChainNear(GameTestHelper h) {
         declare();
         var seer = seer(h);
-        var p = player(h);
+        var p = isolated(player(h));
         int radius = EUConfig.SEER_DETECT_RADIUS.get();
         try {
             p.addTag(tag(CHAIN_A));
@@ -409,7 +415,7 @@ public final class SeerGameTests {
     /** Within seer.repelRadius no monster takes a target, lands a blow or spawns naturally; thralls and radius 0 are exempt. */
     private static void repel(GameTestHelper h) {
         var seer = seer(h);
-        var p = player(h);
+        var p = isolated(player(h));
         int radius = EUConfig.SEER_REPEL_RADIUS.get();
         try {
             var zombie = (net.minecraft.world.entity.monster.Zombie) ThrallGameTests.still(h, EntityType.ZOMBIE, 6, 1, 6);
@@ -444,7 +450,7 @@ public final class SeerGameTests {
     private static void staysWhilePending(GameTestHelper h) {
         declare();
         var seer = seer(h);
-        var p = player(h);
+        var p = isolated(player(h));
         var q = player(h);
         var stay = Seers.find(STAY);
         Seers.accept(p, seer, stay);
@@ -485,7 +491,7 @@ public final class SeerGameTests {
     /** Scripted trades become his offers; he appears near a player (script, discovery .summonSeer), once per area. */
     private static void tradesAndAppearing(GameTestHelper h) {
         var seer = seer(h);
-        var p = player(h);
+        var p = isolated(player(h));
         var level = h.getLevel();
         try {
             var offers = seer.getOffers();
@@ -511,7 +517,7 @@ public final class SeerGameTests {
     /** A discovery made within seer.detectRadius of him reaches him: seerSensed and the discovery's .seerLine. */
     private static void sensesDiscovery(GameTestHelper h) {
         var seer = seer(h);
-        var p = player(h);
+        var p = isolated(player(h));
         var hook = Seers.onSensed;
         int radius = EUConfig.SEER_DETECT_RADIUS.get();
         try {
@@ -539,7 +545,7 @@ public final class SeerGameTests {
         var light = Deities.LIGHT_DEITY_ID;
         var dark = Deities.DARK_DEITY_ID;
         var free = ThrallGameTests.probeGod();
-        var p = player(h);
+        var p = isolated(player(h));
         boolean was = EUConfig.MULTIPLE_PATRONS.get();
         try {
             cfg(EUConfig.MULTIPLE_PATRONS, false);

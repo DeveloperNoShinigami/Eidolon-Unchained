@@ -545,7 +545,8 @@ public final class DialogueGameTests {
             MinecraftForge.EVENT_BUS.post(new SpellCastEvent.Post(Spells.LIGHT_PRAYER, h.getLevel(), p.blockPosition(), p, new SignSequence()));
             check(h, heard(p).saidText("Speak, " + name + ". The Light listens."), "Eidolon's Light prayer at an effigy: the Light listens");
             chat(p, "guidance");
-            check(h, heard(p).saidText("The dead gather where no light reaches. Carry a torch below."), "the Light's guidance");
+            check(h, heard(p).saidText("I have a task for you, " + name + "."), "the Light's guidance");
+            check(h, com.bluelotuscoding.eidolonunchained.task.Tasks.isActive(p, rl("eu_examples:light_rest_the_dead")), "guidance gives the Light's fate (Wave D)");
             Dialogue.pray(p, LIGHT, "blessing");
             check(h, heard(p).saidText("Not yet."), "blessing under its reputation gate: refused");
             h.succeed();

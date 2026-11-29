@@ -57,6 +57,8 @@ public final class EUGameTests {
     @GameTestGenerator
     public Collection<TestFunction> tests() {   // vanilla calls generators on a new instance
         var t = new ArrayList<TestFunction>();
+        // the test world is a normal one with villages: a visiting Seer would repel mobs and talk into unrelated tests
+        cfg(com.bluelotuscoding.eidolonunchained.EUConfig.SEER_VISIT_CHANCE, 0.0);
         // night batch: sets the world to midnight (the .foundBy and step 2 tasks need night)
         t.add(test("night", "research.found_by_kill_at_night", h -> atNight(h, EUGameTests::foundByKillAtNight)));
         t.add(test("night", "research.found_by_skips_known", h -> atNight(h, EUGameTests::foundBySkipsKnown)));
@@ -298,6 +300,12 @@ public final class EUGameTests {
     static void enterAncientCity(ServerPlayer p) {
         var city = rl("minecraft:ancient_city");
         WorldEvents.fire(new EventContext("structure").player(p).at(p.level(), p.blockPosition()).id(city).with("structure", city));
+        dismissSeers(p);
+    }
+
+    /** The example eu_examples:seer_omen may bring a Seer to an ancient city; he would repel and talk into other tests. */
+    static void dismissSeers(ServerPlayer p) {
+        p.level().getEntitiesOfClass(com.bluelotuscoding.eidolonunchained.seer.SeerEntity.class, p.getBoundingBox().inflate(32)).forEach(net.minecraft.world.entity.Entity::discard);
     }
 
     static void award(GameTestHelper h, ServerPlayer p, String id) {
