@@ -15,6 +15,7 @@ import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
@@ -40,17 +41,31 @@ import java.util.function.Consumer;
 /**
  * The Seer's sealed letter, a GeckoLib item (geo/animations/textures {@code item/sealed_letter}, clips {@code sealed}
  * loop and {@code open} hold), glinting once unsealed. It belongs to one player and carries what its tooltip needs on any
- * client: {@code {prophecy, owner, owner_name, clue, labels:[json…], counts, progress, done}}, plus {@code open_at} (game
- * time) while it is being opened. Its prophecy counts whether or not it is carried; opening it unsealed plays the open clip
- * for {@link #OPEN_TICKS}, then fulfils the prophecy and becomes the research notes; burning the dropped letter (fire, lava
- * or an explosion, while its owner is online) loses the prophecy for good. A letter lost any other way is written again
- * by the Seer on the owner's next talk with him.
+ * client: {@code {prophecy, owner, owner_name, clue, labels:[json…], counts, progress, done}}. Opened unsealed by its
+ * owner it also carries {@code open_at} (the game time it is done), {@code open_len} (ticks) and {@code letter} (the
+ * prophecy's lines, component json), and every client plays the same sequence from them (see SealedLetterRenderer): the
+ * seal cracks and the sheet unfolds ({@link #UNFOLD}), an unseen hand writes the prophecy on the page ({@link #writeTicks}),
+ * a flash ({@link #FLASH}), it burns ({@link #BURN}); then the server fulfils the prophecy and the letter becomes its
+ * research notes. Its prophecy counts whether or not it is carried; burning the dropped letter (fire, lava or an
+ * explosion, while its owner is online) loses the prophecy for good, unless it was already being read. A letter lost any
+ * other way is written again by the Seer on the owner's next talk with him.
  */
 public final class SealedLetterItem extends Item implements GeoItem {
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, EidolonUnchained.MOD_ID);
     public static final RegistryObject<SealedLetterItem> LETTER = ITEMS.register("sealed_letter", SealedLetterItem::new);
-    /** Length of the open clip (36 frames at 24 fps): the notes are handed over once it has played. */
-    public static final int OPEN_TICKS = 30;
+    /** The open sequence, in ticks: the open clip (36 frames at 24 fps), the flash, the burn. */
+    public static final int UNFOLD = 30, FLASH = 6, BURN = 24;
+
+    /** The hand writes about a character a tick, never quicker than 3 s nor slower than 5 s; nothing to write, no wait. */
+    public static int writeTicks(int chars) {
+        return chars == 0 ? 0 : net.minecraft.util.Mth.clamp(chars, 60, 100);
+    }
+
+    /** Ticks since the letter was opened (fractional with the frame's partial tick). */
+    public static float openAge(ItemStack stack, long gameTime, float partialTick) {
+        var tag = stack.getTag();
+        return gameTime + partialTick - (tag.getLong("open_at") - tag.getInt("open_len"));
+    }
 
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 
@@ -62,14 +77,19 @@ public final class SealedLetterItem extends Item implements GeoItem {
         return stack.hasTag() && stack.getTag().contains("open_at");
     }
 
-    /** Like the hexblade's awakened flag: the stack's own data picks the clip, so every viewer sees it open. */
+    /**
+     * Like the hexblade's awakened flag: the stack's own data picks the clip, so every viewer sees it open. Inventory
+     * slots and item frames always show it sealed (their own animation instance, see SealedLetterRenderer).
+     */
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         RawAnimation sealed = RawAnimation.begin().thenLoop("animation.sealed_letter.sealed");
         RawAnimation open = RawAnimation.begin().thenPlayAndHold("animation.sealed_letter.open");
         controllers.add(new AnimationController<>(this, "letter", 0, state -> {
             var stack = state.getData(DataTickets.ITEMSTACK);
-            return state.setAndContinue(stack != null && isOpening(stack) ? open : sealed);
+            var view = state.getData(DataTickets.ITEM_RENDER_PERSPECTIVE);
+            boolean icon = view == ItemDisplayContext.GUI || view == ItemDisplayContext.FIXED;
+            return state.setAndContinue(!icon && stack != null && isOpening(stack) ? open : sealed);
         }));
     }
 
@@ -85,8 +105,7 @@ public final class SealedLetterItem extends Item implements GeoItem {
 
             @Override
             public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                if (renderer == null) renderer = new software.bernie.geckolib.renderer.GeoItemRenderer<SealedLetterItem>(
-                        new software.bernie.geckolib.model.DefaultedItemGeoModel<>(new ResourceLocation(EidolonUnchained.MOD_ID, "sealed_letter")));
+                if (renderer == null) renderer = new com.bluelotuscoding.eidolonunchained.client.SealedLetterRenderer();
                 return renderer;
             }
         });
@@ -158,8 +177,12 @@ public final class SealedLetterItem extends Item implements GeoItem {
     @Override
     public void inventoryTick(ItemStack stack, Level level, net.minecraft.world.entity.Entity entity, int slot, boolean selected) {
         if (level.isClientSide || !(entity instanceof ServerPlayer sp)) return;
+        if (stack.hasTag()) GeoItem.getOrAssignId(stack, sp.serverLevel());   // letters from before GeckoLib, or from /give
         if (isOpening(stack)) {
-            if (level.getGameTime() >= stack.getTag().getLong("open_at") && sp.getUUID().equals(owner(stack))) finishOpening(sp, stack);
+            if (!sp.getUUID().equals(owner(stack))) return;            // only its owner's hands finish it
+            long left = stack.getTag().getLong("open_at") - level.getGameTime();
+            if (left <= 0) finishOpening(sp, stack);
+            else if (left <= BURN) burning(sp, left);
             return;
         }
         if (entity.tickCount % 20 != 0) return;
@@ -201,14 +224,18 @@ public final class SealedLetterItem extends Item implements GeoItem {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
-        if (!(player instanceof ServerPlayer sp)) return InteractionResultHolder.success(stack);  // the clip follows open_at
-        if (isOpening(stack)) return InteractionResultHolder.consume(stack);
         var id = prophecyOf(stack);
         if (id == null) return InteractionResultHolder.fail(stack);
-        if (!player.getUUID().equals(owner(stack))) {
+        boolean mine = player.getUUID().equals(owner(stack));
+        if (!(player instanceof ServerPlayer sp)) {                    // the client guesses what the server will answer
+            if (!mine || !stack.getTag().getBoolean("done")) return InteractionResultHolder.fail(stack);
+            return isOpening(stack) ? InteractionResultHolder.consume(stack) : InteractionResultHolder.success(stack);
+        }
+        if (!mine) {
             player.displayClientMessage(Component.translatable("eidolonunchained.letter.not_yours"), true);
             return InteractionResultHolder.fail(stack);
         }
+        if (isOpening(stack)) return InteractionResultHolder.consume(stack);
         if (!Tasks.isActive(sp, id)) {                                 // given up, burnt or reset: an empty envelope
             player.displayClientMessage(Component.translatable("eidolonunchained.letter.empty"), true);
             return InteractionResultHolder.success(ItemStack.EMPTY);
@@ -223,44 +250,76 @@ public final class SealedLetterItem extends Item implements GeoItem {
             return InteractionResultHolder.fail(stack);
         }
         level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN, net.minecraft.sounds.SoundSource.PLAYERS, 1, 1);
-        stack.getTag().putLong("open_at", level.getGameTime() + OPEN_TICKS);   // the open clip plays; inventoryTick hands over the notes
+        // what the hand will write, resolved on each client (lang keys) with the owner's name for %s
+        var lines = new ListTag();
+        int chars = 0;
+        for (var line : p.letterText()) {
+            var text = Component.translatableWithFallback(line, line, Component.literal(sp.getGameProfile().getName()));
+            lines.add(StringTag.valueOf(Component.Serializer.toJson(text)));
+            chars += text.getString().length();
+        }
+        int len = UNFOLD + writeTicks(chars) + FLASH + BURN;
+        var tag = stack.getTag();
+        tag.put("letter", lines);
+        tag.putInt("open_len", len);
+        tag.putLong("open_at", level.getGameTime() + len);              // the sequence plays; inventoryTick hands over the notes
         return InteractionResultHolder.success(stack);
     }
 
+    /** The burn: embers and ash rise off the letter before its owner's eyes, seen by everyone near. */
+    private static void burning(ServerPlayer sp, long left) {
+        var level = sp.serverLevel();
+        var at = sp.getEyePosition().add(sp.getLookAngle().scale(0.7)).add(0, -0.3, 0);
+        if (left == BURN) level.playSound(null, sp.blockPosition(), net.minecraft.sounds.SoundEvents.FIRECHARGE_USE, net.minecraft.sounds.SoundSource.PLAYERS, 0.6F, 1.3F);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME, at.x, at.y, at.z, 2, 0.22, 0.25, 0.05, 0.01);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.ASH, at.x, at.y + 0.1, at.z, 4, 0.25, 0.25, 0.05, 0.0);
+        if (left % 4 == 0) level.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE, at.x, at.y + 0.2, at.z, 1, 0.15, 0.1, 0.05, 0.01);
+    }
+
     /**
-     * The open clip has played: the prophecy is fulfilled and this letter (wherever it is in the inventory) becomes its
-     * research notes. Given up or reset meanwhile, it is an empty envelope and goes.
+     * The sequence has played: this letter (wherever it is in the inventory) becomes its research notes and the prophecy
+     * is fulfilled. Given up, reset or already read from another copy meanwhile, it is an empty envelope and goes.
      */
     private static void finishOpening(ServerPlayer sp, ItemStack stack) {
-        var id = prophecyOf(stack);
-        var p = id == null ? null : Seers.find(id);
-        var result = ItemStack.EMPTY;
-        if (p != null && Tasks.isActive(sp, id) && Tasks.isDone(sp, id)) {
-            if (p.research != null) result = Discovery.notes(p.research);
-            p.fulfil(sp);
-        }
         var inv = sp.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) {
             if (inv.getItem(i) == stack) {
-                inv.setItem(i, result);
+                inv.setItem(i, read(sp, stack));
                 return;
             }
         }
     }
 
+    /** Fulfils the letter's prophecy if it is still its owner's to fulfil; returns the notes (or nothing). */
+    private static ItemStack read(ServerPlayer owner, ItemStack stack) {
+        var id = prophecyOf(stack);
+        var p = id == null ? null : Seers.find(id);
+        if (p == null || !Tasks.isActive(owner, id) || !Tasks.isDone(owner, id)) return ItemStack.EMPTY;
+        var notes = p.research != null ? Discovery.notes(p.research) : ItemStack.EMPTY;
+        p.fulfil(owner);
+        return notes;
+    }
+
     /**
      * Burnt (fire, lava) or blown up as a dropped item: the prophecy is lost for good. Anything else that destroys it
-     * (a cactus, the void) only loses the paper; the Seer writes the owner a new one.
+     * (a cactus, the void) only loses the paper; the Seer writes the owner a new one. A letter its owner was already
+     * reading is read: the notes go to the owner.
      */
     @Override
     public void onDestroyed(ItemEntity entity, net.minecraft.world.damagesource.DamageSource source) {
-        if (!source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) && !source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) return;
         var stack = entity.getItem();
         var id = prophecyOf(stack);
         var ownerId = owner(stack);
         if (id == null || ownerId == null || entity.level().getServer() == null) return;
         var owner = entity.level().getServer().getPlayerList().getPlayer(ownerId);
-        if (owner == null || !Tasks.drop(owner, id)) return;          // ponytail: offline owner keeps it; add a pending-loss list if it matters
+        if (owner == null) return;                                     // ponytail: offline owner keeps it; add a pending-loss list if it matters
+        if (isOpening(stack)) {
+            var notes = read(owner, stack);
+            if (!notes.isEmpty() && !owner.getInventory().add(notes)) owner.drop(notes, false);
+            if (!notes.isEmpty() || !Tasks.isActive(owner, id)) return;
+        }
+        if (!source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) && !source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) return;
+        if (!Tasks.drop(owner, id)) return;
         Tasks.markLost(owner, id);
         Seers.release(owner, id);
         owner.displayClientMessage(Component.translatable("eidolonunchained.letter.burnt").withStyle(ChatFormatting.DARK_RED), false);

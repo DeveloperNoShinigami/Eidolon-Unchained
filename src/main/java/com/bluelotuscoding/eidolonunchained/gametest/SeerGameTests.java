@@ -71,7 +71,9 @@ public final class SeerGameTests {
     private static final ResourceLocation FATE_A = rl("eu_probe:fate_a"), FATE_B = rl("eu_probe:fate_b");
     private static final ResourceLocation ACCEPT = rl("eu_probe:accept"), DECLINE = rl("eu_probe:decline"), GIVE_UP = rl("eu_probe:give_up"),
             BURN = rl("eu_probe:burn"), CHAIN_A = rl("eu_probe:chain_a"), CHAIN_B = rl("eu_probe:chain_b"), NEAR_BLOCK = rl("eu_probe:near_block"),
-            NEAR_BIOME = rl("eu_probe:near_biome"), STAY = rl("eu_probe:stay"), REISSUE = rl("eu_probe:reissue"), FATE_C = rl("eu_probe:fate_c");
+            NEAR_BIOME = rl("eu_probe:near_biome"), STAY = rl("eu_probe:stay"), REISSUE = rl("eu_probe:reissue"), FATE_C = rl("eu_probe:fate_c"),
+            OPEN_DROP = rl("eu_probe:open_drop"), OPEN_STRANGER = rl("eu_probe:open_stranger"), OPEN_TWICE = rl("eu_probe:open_twice"),
+            OPEN_BURNT = rl("eu_probe:open_burnt");
     private static final List<String> RAN = new ArrayList<>();
     private static boolean declared;
 
@@ -86,6 +88,7 @@ public final class SeerGameTests {
         t.add(test("prophecy_decline", SeerGameTests::prophecyDecline));
         t.add(test("prophecy_give_up", SeerGameTests::prophecyGiveUp));
         t.add(test("prophecy_burn", SeerGameTests::prophecyBurn));
+        t.add(test("letter_open_cases", SeerGameTests::letterOpenCases));
         t.add(test("prophecy_chain_near", SeerGameTests::prophecyChainNear));
         t.add(test("repel", SeerGameTests::repel));
         t.add(test("stays_while_pending", SeerGameTests::staysWhilePending));
@@ -137,6 +140,7 @@ public final class SeerGameTests {
         probe(STAY, 1);
         probe(REISSUE, 2);
         Tasks.declare(new Fate(FATE_C)).objective(T.kill("minecraft:zombie", 3));
+        for (var id : List.of(OPEN_DROP, OPEN_STRANGER, OPEN_TWICE, OPEN_BURNT)) probe(id, 1).research(RITES.toString());
     }
 
     /** The example pack's prophecies stay out of a probe test (a full run's world can have a mineshaft near the test). */
@@ -186,7 +190,7 @@ public final class SeerGameTests {
     }
 
     /**
-     * Opens the letter held in the main hand: use starts the open clip, then (its OPEN_TICKS taken as passed, since a
+     * Opens the letter held in the main hand: use starts the open sequence, then (its open_len taken as passed, since a
      * test player never ticks) one inventory tick hands over the notes. Returns what is in the hand afterwards.
      */
     private static ItemStack openNow(GameTestHelper h, ServerPlayer p, ItemStack letter) {
@@ -307,9 +311,12 @@ public final class SeerGameTests {
             p.getInventory().removeItem(letter);
             p.setItemInHand(InteractionHand.MAIN_HAND, letter);
             var used = letter.use(h.getLevel(), p, InteractionHand.MAIN_HAND);
-            check(h, used.getResult().consumesAction() && used.getObject() == letter && SealedLetterItem.isOpening(letter), "use starts the open clip, the letter stays in hand");
+            check(h, used.getResult().consumesAction() && used.getObject() == letter && SealedLetterItem.isOpening(letter), "use starts the open sequence, the letter stays in hand");
             long openAt = letter.getTag().getLong("open_at");
-            check(h, openAt == h.getLevel().getGameTime() + SealedLetterItem.OPEN_TICKS, "the notes wait for the clip, got " + openAt);
+            int len = SealedLetterItem.UNFOLD + SealedLetterItem.writeTicks("probe message".length()) + SealedLetterItem.FLASH + SealedLetterItem.BURN;
+            check(h, letter.getTag().getInt("open_len") == len && openAt == h.getLevel().getGameTime() + len, "the notes wait for the sequence (" + len + " ticks), got " + openAt);
+            var page = letter.getTag().getList("letter", net.minecraft.nbt.Tag.TAG_STRING);
+            check(h, page.size() == 1 && "probe message".equals(Component.Serializer.fromJson(page.getString(0)).getString()), "the message (no .letter) is what the hand writes, got " + page);
             check(h, Tasks.isActive(p, ACCEPT) && heard(p).isEmpty() && letter.hasFoil(), "not fulfilled while it opens, still glinting");
             letter.use(h.getLevel(), p, InteractionHand.MAIN_HAND);
             check(h, letter.getTag().getLong("open_at") == openAt, "using it again does not restart the clip");
@@ -397,6 +404,68 @@ public final class SeerGameTests {
             h.succeed();
         } finally {
             seer.discard();
+            leave(p);
+        }
+    }
+
+    /** A letter being read: what happens when it leaves its owner's hands (dropped, a stranger, a copy, the fire) before it is done. */
+    private static void letterOpenCases(GameTestHelper h) {
+        declare();
+        var seer = seer(h);
+        var p = isolated(player(h));
+        var level = h.getLevel();
+        var at = h.absoluteVec(new net.minecraft.world.phys.Vec3(5, 1, 5));
+        java.util.function.Function<ResourceLocation, ItemStack> opening = id -> {
+            var letter = acceptByTalk(h, seer, p, id);
+            kill(h, p, EntityType.ZOMBIE);
+            p.getInventory().removeItem(letter);
+            p.setItemInHand(InteractionHand.MAIN_HAND, letter);
+            letter.use(level, p, InteractionHand.MAIN_HAND);
+            check(h, SealedLetterItem.isOpening(letter), id + " is being read");
+            return letter;
+        };
+        java.util.function.Function<ServerPlayer, Integer> notes = pl -> (int) pl.getInventory().items.stream().filter(s -> s.is(Registry.RESEARCH_NOTES.get())).count();
+        var stranger = player(h);
+        try {
+            // dropped mid-way, its time runs out on the ground; picked up again, it finishes
+            var a = opening.apply(OPEN_DROP);
+            p.getInventory().removeItem(a);
+            var dropped = new ItemEntity(level, at.x, at.y, at.z, a);
+            level.addFreshEntity(dropped);
+            a.getTag().putLong("open_at", level.getGameTime());
+            p.getInventory().tick();
+            check(h, Tasks.isActive(p, OPEN_DROP), "on the ground it is not read");
+            p.getInventory().add(dropped.getItem());
+            dropped.discard();
+            p.getInventory().tick();
+            check(h, !Tasks.isActive(p, OPEN_DROP) && Tasks.completed(p, OPEN_DROP) == 1 && notes.apply(p) == 1, "picked up again, it finishes into notes");
+            // two copies read together: one reward, the other an empty envelope
+            var c = opening.apply(OPEN_TWICE);
+            c.getTag().putLong("open_at", level.getGameTime());
+            p.getInventory().add(c.copy());                              // (the inventory keeps its own copy)
+            int before = notes.apply(p);
+            p.getInventory().tick();
+            check(h, Tasks.completed(p, OPEN_TWICE) == 1 && notes.apply(p) == before + 1 && letter(p, OPEN_TWICE).isEmpty(), "one reward, the other copy is gone");
+            // thrown in the fire while being read: it was read, the notes go to the owner, nothing is lost
+            var d = opening.apply(OPEN_BURNT);
+            p.getInventory().removeItem(d);
+            var burning = new ItemEntity(level, at.x, at.y, at.z, d);
+            level.addFreshEntity(burning);
+            before = notes.apply(p);
+            burning.hurt(level.damageSources().inFire(), 10);
+            check(h, burning.isRemoved() && Tasks.completed(p, OPEN_BURNT) == 1 && !Tasks.isLost(p, OPEN_BURNT) && notes.apply(p) == before + 1,
+                    "burnt while being read: fulfilled, the notes given");
+            // last (its letter stays open): a stranger holding it (a copy) never reads it
+            var b = opening.apply(OPEN_STRANGER);
+            stranger.setItemInHand(InteractionHand.MAIN_HAND, b.copy());
+            stranger.getMainHandItem().getTag().putLong("open_at", level.getGameTime());
+            stranger.getInventory().tick();
+            check(h, Tasks.isActive(p, OPEN_STRANGER) && stranger.getMainHandItem().getItem() instanceof SealedLetterItem && notes.apply(stranger) == 0,
+                    "in a stranger's hands it is never fulfilled");
+            h.succeed();
+        } finally {
+            seer.discard();
+            leave(stranger);
             leave(p);
         }
     }
@@ -733,6 +802,7 @@ public final class SeerGameTests {
             h.succeed();
         } finally {
             Tasks.declare(new Fate(FATE_C)).objective(T.kill("minecraft:zombie", 3));
+        for (var id : List.of(OPEN_DROP, OPEN_STRANGER, OPEN_TWICE, OPEN_BURNT)) probe(id, 1).research(RITES.toString());
             leave(p);
         }
     }

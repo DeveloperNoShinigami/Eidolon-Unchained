@@ -30,6 +30,8 @@ public final class Prophecy extends TaskBuilder<Prophecy> {
     public List<String> offer = List.of("eidolonunchained.seer.offer");
     public String clue = "eidolonunchained.seer.clue";
     public List<String> message = List.of();
+    /** The prophecy written on the opened letter's page; empty = {@link #message}. */
+    public List<String> letter = List.of();
     public @Nullable ResourceLocation research;
     public final List<Condition> offeredIf = new ArrayList<>();
     public int weight = 10;
@@ -63,6 +65,17 @@ public final class Prophecy extends TaskBuilder<Prophecy> {
     public Prophecy message(String... lines) {
         this.message = List.of(lines);
         return this;
+    }
+
+    @Info("The prophecy an unseen hand writes on the opened letter before it burns (lang keys or text, %s = the player). Default: the message")
+    public Prophecy letter(String... lines) {
+        this.letter = List.of(lines);
+        return this;
+    }
+
+    /** What the opened letter's page shows. */
+    public List<String> letterText() {
+        return letter.isEmpty() ? message : letter;
     }
 
     @Info("The research the opened letter becomes notes for (Eidolon research notes, finished at a research table). Without it the letter is used up")

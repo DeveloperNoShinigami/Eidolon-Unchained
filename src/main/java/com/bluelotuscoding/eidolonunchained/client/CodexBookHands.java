@@ -66,23 +66,7 @@ public final class CodexBookHands {
         PoseStack pose = event.getPoseStack();
         MultiBufferSource buffers = event.getMultiBufferSource();
         int light = event.getPackedLight();
-        float tilt = mapTilt(event.getInterpolatedPitch());
-        pose.pushPose();
-        pose.translate(0.0F, 0.04F + event.getEquipProgress() * -1.2F + tilt * -0.5F, -0.72F);
-        pose.mulPose(Axis.XP.rotationDegrees(tilt * -85.0F));
-        if (!player.isInvisible()) {
-            var renderer = (PlayerRenderer) mc.getEntityRenderDispatcher().getRenderer(player);
-            for (float side : new float[] {1.0F, -1.0F}) {
-                pose.pushPose();
-                pose.mulPose(Axis.YP.rotationDegrees(90.0F + 92.0F));
-                pose.mulPose(Axis.XP.rotationDegrees(45.0F));
-                pose.mulPose(Axis.ZP.rotationDegrees(side * -41.0F));
-                pose.translate(side * 0.3F, -1.1F, 0.45F);
-                if (side > 0) renderer.renderRightHand(pose, buffers, light, player);
-                else renderer.renderLeftHand(pose, buffers, light, player);
-                pose.popPose();
-            }
-        }
+        holdUp(event, mapTilt(event.getInterpolatedPitch()));
         // the open book (game x -5..21, y 0..2.5): centred, pages toward the reader, head up
         pose.translate(0.0F, -0.2F, 0.0F);              // down onto the hands, its lower corners in the fists
         pose.mulPose(Axis.XP.rotationDegrees(-25.0F));  // top leaning away, as a book is read
@@ -92,6 +76,30 @@ public final class CodexBookHands {
         pose.translate(-8 / 16F, -1.25F / 16F, 0.0F);  // (renderItem's -0.5 and GeckoLib's +0.5 cancel out)
         mc.getEntityRenderDispatcher().getItemInHandRenderer().renderItem(player, book, ItemDisplayContext.NONE, false, pose, buffers, light);
         pose.popPose();
+    }
+
+    /**
+     * Vanilla's two-handed map hold: pushes the pose to the middle of the screen (tilt 1 = low and flat, 0 = up and facing
+     * the camera) and draws both arms reaching in. The caller draws what is held at the origin, then pops the pose.
+     */
+    public static void holdUp(RenderHandEvent event, float tilt) {
+        var mc = Minecraft.getInstance();
+        var player = mc.player;
+        PoseStack pose = event.getPoseStack();
+        pose.pushPose();
+        pose.translate(0.0F, 0.04F + event.getEquipProgress() * -1.2F + tilt * -0.5F, -0.72F);
+        pose.mulPose(Axis.XP.rotationDegrees(tilt * -85.0F));
+        if (player == null || player.isInvisible() || !(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
+        for (float side : new float[] {1.0F, -1.0F}) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(90.0F + 92.0F));
+            pose.mulPose(Axis.XP.rotationDegrees(45.0F));
+            pose.mulPose(Axis.ZP.rotationDegrees(side * -41.0F));
+            pose.translate(side * 0.3F, -1.1F, 0.45F);
+            if (side > 0) renderer.renderRightHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
+            else renderer.renderLeftHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
+            pose.popPose();
+        }
     }
 
     /** Third person: the open book before the chest, between the hands (the in-hand copy is hidden, see CodexBookRenderer). */
