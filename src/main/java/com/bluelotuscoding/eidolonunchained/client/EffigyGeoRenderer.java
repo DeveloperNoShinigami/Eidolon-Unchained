@@ -51,7 +51,12 @@ public class EffigyGeoRenderer extends GeoBlockRenderer<ScriptedEffigyTile> {
             for (var block : ScriptedEffigyBlock.ALL) {
                 if (block.geoModel == null) continue;
                 var type = (BlockEntityType<ScriptedEffigyTile>) block.type();
-                BlockEntityRendererProvider<ScriptedEffigyTile> provider = ctx -> new EffigyGeoRenderer(block.geoModel);
+                // a missing .geo.json would make GeckoLib throw on every frame and crash the client: draw nothing instead
+                BlockEntityRendererProvider<ScriptedEffigyTile> provider = ctx -> {
+                    if (Minecraft.getInstance().getResourceManager().getResource(EffigyGeo.geo(block.geoModel)).isPresent()) return new EffigyGeoRenderer(block.geoModel);
+                    EidolonUnchained.LOGGER.warn("effigy '{}': no model at {}; it is drawn without one", block.geoModel, EffigyGeo.geo(block.geoModel));
+                    return (tile, partialTick, pose, buffers, light, overlay) -> {};
+                };
                 event.registerBlockEntityRenderer(type, provider);
             }
         }

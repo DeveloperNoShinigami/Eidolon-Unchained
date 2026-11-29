@@ -48,7 +48,8 @@ public final class CallingClient {
 
     /** A lang line's placeholders are filled before %s formatting (Minecraft's formatter rejects %deed:...%). */
     private static String text(Component line, java.util.Map<String, String> vars) {
-        if (vars.isEmpty() || !(line.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t)) return line.getString();
+        // no vars still fills: a %deed:x% with no deeds yet reads 0, never the raw template
+        if (!(line.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t)) return line.getString();
         var template = net.minecraft.locale.Language.getInstance().getOrDefault(t.getKey(), t.getFallback() != null ? t.getFallback() : t.getKey());
         return Component.translatableWithFallback(EidolonUnchained.MOD_ID + ".filled", CallingPacket.fill(template, vars), t.getArgs()).getString();
     }

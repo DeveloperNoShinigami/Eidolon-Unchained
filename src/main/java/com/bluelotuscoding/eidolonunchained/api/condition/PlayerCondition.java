@@ -121,7 +121,7 @@ public final class PlayerCondition extends Condition {
         return narrow("deed " + god + " " + name + " since prayer >= " + min, ctx -> com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.deedsSincePrayer(p(ctx), god, name) >= min);
     }
 
-    @Info("Hurt by or hurting a mob in the last 10 seconds (use .not() for 'not in combat')")
+    @Info("Hurt by a mob in the last 5 seconds, or its last target is still alive (use .not() for 'not in combat')")
     public PlayerCondition inCombat() {
         return narrow("in combat", ctx -> {
             var p = p(ctx);

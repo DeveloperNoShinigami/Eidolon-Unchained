@@ -117,7 +117,7 @@ public final class ThrallMenu extends AbstractContainerMenu {
     /** The rename field: sets or clears the thrall's custom name, as a name tag does. Server side. */
     public void rename(String name) {
         if (mob == null) return;
-        var clean = name.strip();
+        var clean = net.minecraft.SharedConstants.filterText(name).strip();   // no § codes or control characters, as the EditBox
         if (clean.length() > 50) clean = clean.substring(0, 50);
         mob.setCustomName(clean.isEmpty() ? null : net.minecraft.network.chat.Component.literal(clean));
         if (mob instanceof Mob m && !clean.isEmpty()) m.setPersistenceRequired();

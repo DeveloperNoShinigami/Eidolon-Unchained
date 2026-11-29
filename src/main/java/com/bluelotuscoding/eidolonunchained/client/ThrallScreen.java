@@ -43,6 +43,7 @@ public final class ThrallScreen extends AbstractContainerScreen<ThrallMenu> {
         var thrall = thrall();
         nameBox.setValue(thrall != null && thrall.hasCustomName() ? thrall.getCustomName().getString() : "");
         nameBox.setHint(Component.translatable("eidolonunchained.thrall.name_hint"));
+        // set after the value: opening must not send back a flattened copy of a styled name
         nameBox.setResponder(name -> EUNetwork.sendToServer(new ThrallRenamePacket(name)));
         addWidget(nameBox);
         setInitialFocus(nameBox);
@@ -52,7 +53,7 @@ public final class ThrallScreen extends AbstractContainerScreen<ThrallMenu> {
     public void resize(Minecraft mc, int w, int h) {
         var name = nameBox.getValue();
         init(mc, w, h);
-        nameBox.setValue(name);
+        if (!name.equals(nameBox.getValue())) nameBox.setValue(name);   // only an unsent edit is sent again
     }
 
     @Override

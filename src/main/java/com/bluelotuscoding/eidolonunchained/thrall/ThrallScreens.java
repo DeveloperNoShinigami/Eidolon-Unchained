@@ -45,7 +45,7 @@ public final class ThrallScreens {
 
     /** May this player open the thrall's screen: it is their own living thrall, within reach. */
     public static boolean canOpen(Player player, Entity entity) {
-        return entity instanceof Mob mob && mob.isAlive() && player.distanceToSqr(mob) <= REACH_SQR && EntityUtil.isEnthralledBy(mob, player);
+        return entity instanceof Mob mob && mob.isAlive() && mob.level() == player.level() && player.distanceToSqr(mob) <= REACH_SQR && EntityUtil.isEnthralledBy(mob, player);
     }
 
     /** Opens the screen for the owner of the thrall; false (nothing opens) when {@link #canOpen} says no. */
@@ -67,10 +67,18 @@ public final class ThrallScreens {
     /** Sneak + right-click on your own thrall. */
     @SubscribeEvent
     public static void onInteract(PlayerInteractEvent.EntityInteract event) {
-        if (event.getHand() != InteractionHand.MAIN_HAND || event.getLevel().isClientSide() || !event.getEntity().isShiftKeyDown()) return;
-        if (!open(event.getEntity(), event.getTarget())) return;
+        if (event.getLevel().isClientSide() || !event.getEntity().isShiftKeyDown()) return;
+        // the client saw PASS for the main hand and also sends the off hand: swallow it, so a lead or name tag is not used too
+        if (event.getHand() == InteractionHand.MAIN_HAND ? !open(event.getEntity(), event.getTarget()) : !canOpen(event.getEntity(), event.getTarget())) return;
         event.setCancellationResult(InteractionResult.SUCCESS);
         event.setCanceled(true);
+    }
+
+    /** A thrall that converts (piglin in the overworld, drowned zombie, cured villager…) keeps its bag and its bond. */
+    @SubscribeEvent
+    public static void onConvert(net.minecraftforge.event.entity.living.LivingConversionEvent.Post event) {
+        if (event.getEntity().level().isClientSide()) return;
+        event.getOutcome().getPersistentData().merge(event.getEntity().getPersistentData().copy());
     }
 
     /** Everything in the bag drops with the thrall. */
