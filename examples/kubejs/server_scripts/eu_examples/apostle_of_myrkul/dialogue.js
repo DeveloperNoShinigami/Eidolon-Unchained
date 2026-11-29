@@ -14,6 +14,14 @@ EidolonUnchainedEvents.dialogue(event => {
         .refuse('You have not earned my bones.')
             .run(ctx => ctx.player.potionEffects.add('minecraft:weakness', 200, 0))   // a cost for asking too soon or too early
 
+    // a demand: he names his price first, and the gift waits until a filled goblet stands before his effigy (2 minutes)
+    apostle.prayer('gift').minReputation(5).cooldown(1200)
+        .answer('The cup is full. Take this, and remember who gave it.')
+            .demand('Blood first, %s. Fill a goblet before my effigy.')
+            .until(C.goblet(true), 120)
+            .run(ctx => ctx.player.give('minecraft:bone_block'))
+        .refuse('No blood, no gift.')                 // also said when the two minutes run out
+
     apostle.prayer('talk').opensTalk().cooldown(60).answer('Sit. Speak.')
     apostle.topic('death', 'dying', 'die').answer('Death is a door. I keep the key.')
     apostle.topic('villager', 'villagers').answer('%deed:villagers_slain% of them, so far. I keep count.')

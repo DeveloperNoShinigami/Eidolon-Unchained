@@ -113,6 +113,11 @@ public final class DialogueBuilder {
         public final List<String> lines;
         public final List<Condition> when = new ArrayList<>();
         public @Nullable Discovery.Action run;
+        /** A demand: said first; the lines and .run wait until {@link #until} is met (a trigger kind, or a state when null). */
+        public @Nullable List<String> demand;
+        public @Nullable String untilKind;
+        public @Nullable Condition until;
+        public long demandTicks;
 
         Answer(String[] lines) {
             this.lines = List.of(lines);
@@ -213,6 +218,32 @@ public final class DialogueBuilder {
         public Prayer refuse(String... lines) {
             refusal = new Answer(lines);
             last = refusal;
+            return this;
+        }
+
+        @Info("The last .answer is a demand first: the god says these lines and waits (.until); met in time, the answer's lines and .run follow, else the refusal")
+        public Prayer demand(String... lines) {
+            if (last == null || !answers.contains(last))
+                throw new IllegalStateException("Eidolon Unchained: dialogue '" + owner.speaker + "' " + what() + ": .demand goes after an .answer(...)");
+            last.demand = List.of(lines);
+            return this;
+        }
+
+        @Info("The demand is met when this holds at the effigy (checked every second), within the seconds")
+        public Prayer until(Condition met, double seconds) {
+            return until(null, met, seconds);
+        }
+
+        @Info("The demand is met by an event of this trigger kind (as discoveries: 'kill', 'pickup' …) within 8 blocks of the effigy for which the condition holds, within the seconds")
+        public Prayer until(@Nullable String kind, Condition met, double seconds) {
+            if (last == null || last.demand == null)
+                throw new IllegalStateException("Eidolon Unchained: dialogue '" + owner.speaker + "' " + what() + ": .until goes after a .demand(...)");
+            if (kind != null && !Discovery.KINDS.contains(kind))
+                throw new IllegalArgumentException("Eidolon Unchained: dialogue '" + owner.speaker + "' " + what() + ": unknown trigger kind '" + kind + "'; one of " + Discovery.KINDS);
+            if (met == null) throw new IllegalArgumentException("Eidolon Unchained: dialogue '" + owner.speaker + "' " + what() + ": .until needs a condition");
+            last.untilKind = kind;
+            last.until = met;
+            last.demandTicks = owner.ticks(seconds, what() + " demand");
             return this;
         }
 

@@ -61,6 +61,15 @@ public final class Dialogue {
 
     private static final Map<ResourceLocation, DialogueBuilder> SPEAKERS = new LinkedHashMap<>();
     private static final Map<UUID, Open> OPEN = new HashMap<>();
+
+    /** A demand waiting to be met: one per player, in memory only (cleared on timeout, logout and reload). */
+    private record Pending(ResourceLocation speaker, DialogueBuilder.Prayer kind, DialogueBuilder.Answer answer, EventContext ctx, long expiresAt,
+                           Map<String, String> vars) {
+    }
+
+    private static final Map<UUID, Pending> PENDING = new HashMap<>();
+    /** How near the effigy a demanded event must happen. */
+    private static final double DEMAND_RANGE = 8;
     private static @Nullable DialogueProvider provider;
 
     private Dialogue() {
@@ -71,6 +80,7 @@ public final class Dialogue {
     /** Server scripts: a fresh set (server start, /reload). */
     public static void beginScripted() {
         SPEAKERS.clear();
+        PENDING.clear();
     }
 
     /** {@code event.god(id)}: the god's dialogue, created on first use. */
@@ -96,6 +106,11 @@ public final class Dialogue {
         return isOpen(player) || Callings.inConversation(player);
     }
 
+    /** A god demanded something of the player and waits for it (no other prayer meanwhile). */
+    public static boolean hasDemand(Player player) {
+        return PENDING.containsKey(player.getUUID());
+    }
+
     // ---- prayer ----
 
     /** Eidolon's prayer succeeded at an effigy: if its god has prayer kinds, it listens. */
@@ -113,6 +128,7 @@ public final class Dialogue {
         var d = SPEAKERS.get(god);
         if (d == null || d.prayers.isEmpty()) { skip(player, god, "prayer", "no prayer kinds"); return false; }
         if (busy(player)) { skip(player, god, "prayer", "already in a conversation"); return false; }
+        if (hasDemand(player)) { skip(player, god, "prayer", "a demand is pending"); return false; }
         OPEN.put(player.getUUID(), new Open(god, Mode.LISTEN, now(player) + TYPING_GRACE_TICKS + d.talkTimeoutTicks, ctx));
         say(player, god, "listen", ctx, List.of(d.listen, "(" + String.join(", ", d.prayers.keySet()) + ")"), true, null);
         return true;
@@ -126,6 +142,7 @@ public final class Dialogue {
         var k = d == null ? null : d.prayers.get(Callings.normalize(kind));
         if (k == null) throw new IllegalArgumentException("Eidolon Unchained: '" + god + "' has no prayer kind '" + kind + "'");
         if (busy(player)) { skip(player, god, "prayer", "already in a conversation"); return false; }
+        if (hasDemand(player)) { skip(player, god, "prayer", "a demand is pending"); return false; }
         judge(player, d, k, ctx);
         return true;
     }
@@ -140,26 +157,64 @@ public final class Dialogue {
         var answer = !tooSoon && gate ? k.first(ctx) : null;
         var given = answer != null ? answer : k.refusal;
         var vars = vars(player, god);                                   // the lines see the deeds as judged
-        run(given, ctx, god);
-        if (!tooSoon) {
-            var data = data(player, god);
-            var cds = data.getCompound("cooldowns");
-            cds.putLong(k.name, now + k.cooldownTicks);
-            data.put("cooldowns", cds);
-            var deeds = data.getCompound("deeds");
-            for (var name : deeds.getAllKeys()) deeds.getCompound(name).putInt("since", 0);
-            save(player, god, data);
+        EidolonUnchained.LOGGER.debug("prayer '{}' to {} by {}: {}", k.name, god, player.getName().getString(),
+                answer != null ? (answer.until != null ? "demanded" : "answered") : tooSoon ? "too soon" : !gate ? "under the reputation gate" : "no answer held");
+        if (answer != null && answer.until != null) {                  // a demand first: the answer waits until it is met
+            startCooldown(player, god, k, now);
+            PENDING.put(player.getUUID(), new Pending(god, k, answer, ctx, now + answer.demandTicks, vars));
+            say(player, god, "demand:" + k.name, ctx, answer.demand, false, null, vars);
+            return;
         }
-        boolean talk = answer != null && k.opensTalk;
-        if (talk) OPEN.put(player.getUUID(), new Open(god, Mode.TALK, now + TYPING_GRACE_TICKS + d.talkTimeoutTicks,
+        run(given, ctx, god);
+        if (!tooSoon) startCooldown(player, god, k, now);
+        reply(player, god, k, given, answer != null, ctx, vars);
+    }
+
+    /** The kind may be prayed again after its cooldown; the deeds since the last prayer start over. */
+    private static void startCooldown(ServerPlayer player, ResourceLocation god, DialogueBuilder.Prayer k, long now) {
+        var data = data(player, god);
+        var cds = data.getCompound("cooldowns");
+        cds.putLong(k.name, now + k.cooldownTicks);
+        data.put("cooldowns", cds);
+        var deeds = data.getCompound("deeds");
+        for (var name : deeds.getAllKeys()) deeds.getCompound(name).putInt("since", 0);
+        save(player, god, data);
+    }
+
+    /** The answer's or refusal's lines (none: silence); an answered opensTalk kind opens a talk. */
+    private static void reply(ServerPlayer player, ResourceLocation god, DialogueBuilder.Prayer k, @Nullable DialogueBuilder.Answer given, boolean answered,
+                              EventContext ctx, Map<String, String> vars) {
+        var d = SPEAKERS.get(god);
+        boolean talk = answered && k.opensTalk && d != null && !busy(player);
+        if (talk) OPEN.put(player.getUUID(), new Open(god, Mode.TALK, now(player) + TYPING_GRACE_TICKS + d.talkTimeoutTicks,
                 talkContext(player, god, ctx.getLevel(), ctx.getPos())));
         var lines = given == null ? List.<String>of() : given.lines;
-        EidolonUnchained.LOGGER.debug("prayer '{}' to {} by {}: {}", k.name, god, player.getName().getString(),
-                answer != null ? "answered" : tooSoon ? "too soon" : !gate ? "under the reputation gate" : "no answer held");
         if (lines.isEmpty() && !talk) {
             Callings.speak(player, god, false, Map.of(), List.of());    // clears the hint
             player.displayClientMessage(Component.translatable("eidolonunchained.dialogue.silence", Patrons.deityName(god)), true);
-        } else say(player, god, (answer != null ? "prayer:" : "refuse:") + k.name, ctx, lines, talk, null, vars);
+        } else say(player, god, (answered ? "prayer:" : "refuse:") + k.name, ctx, lines, talk, null, vars);
+    }
+
+    // ---- demands ----
+
+    /** A demand met (or timed out): the answer's lines and .run, or the kind's refusal and its cost. */
+    private static void settle(ServerPlayer player, Pending pd, boolean met) {
+        PENDING.remove(player.getUUID());
+        var given = met ? pd.answer : pd.kind.refusal;
+        EidolonUnchained.LOGGER.debug("demand of '{}' ({}) for {}: {}", pd.speaker, pd.kind.name, player.getName().getString(), met ? "met" : "timed out");
+        run(given, pd.ctx, pd.speaker);
+        reply(player, pd.speaker, pd.kind, given, met, pd.ctx, pd.vars);
+    }
+
+    /** Every EU event (WorldEvents.fire): a demanded trigger kind near the effigy, with its condition, meets the demand. */
+    public static void onWorldEvent(EventContext ev) {
+        if (PENDING.isEmpty() || !(ev.getPlayer() instanceof ServerPlayer player)) return;
+        var pd = PENDING.get(player.getUUID());
+        if (pd == null || pd.answer.untilKind == null || !pd.answer.untilKind.equals(ev.getKind())) return;
+        var at = ev.getPos() != null ? ev.getPos() : player.blockPosition();
+        var level = ev.getLevel() != null ? ev.getLevel() : player.level();
+        if (level != pd.ctx.getLevel() || at.distSqr(pd.ctx.getPos()) > DEMAND_RANGE * DEMAND_RANGE) return;
+        if (pd.answer.until.matches(ev)) settle(player, pd, true);
     }
 
     /** When the next prayer of that kind is answered (game time; 0 = now). */
@@ -216,8 +271,16 @@ public final class Dialogue {
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || OPEN.isEmpty() || event.getServer().getTickCount() % 20 != 0) return;
+        if (event.phase != TickEvent.Phase.END || OPEN.isEmpty() && PENDING.isEmpty() || event.getServer().getTickCount() % 20 != 0) return;
         long now = event.getServer().overworld().getGameTime();
+        for (var id : List.copyOf(PENDING.keySet())) {                   // copied: a callback may pray again
+            var pd = PENDING.get(id);
+            var player = event.getServer().getPlayerList().getPlayer(id);
+            if (pd == null) continue;
+            if (player == null) { PENDING.remove(id); continue; }
+            if (pd.answer.untilKind == null && pd.answer.until.matches(prayerContext(player, pd.speaker, pd.ctx.getLevel(), pd.ctx.getPos()))) settle(player, pd, true);
+            else if (pd.expiresAt <= now) settle(player, pd, false);
+        }
         for (var it = OPEN.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
             if (e.getValue().expiresAt > now) continue;
@@ -230,6 +293,7 @@ public final class Dialogue {
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         OPEN.remove(event.getEntity().getUUID());
+        PENDING.remove(event.getEntity().getUUID());
     }
 
     // ---- unprompted speech ----
@@ -316,6 +380,7 @@ public final class Dialogue {
     /** {@code /eu discoveries reset}: every speaker's cooldowns, speech times and deeds, and an open conversation. */
     public static void forget(ServerPlayer player) {
         var open = OPEN.remove(player.getUUID());
+        PENDING.remove(player.getUUID());
         var persisted = player.getPersistentData();
         var tag = persisted.getCompound(Player.PERSISTED_NBT_TAG);
         var root = tag.getCompound(ROOT);

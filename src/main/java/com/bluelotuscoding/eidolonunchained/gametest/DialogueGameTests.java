@@ -100,6 +100,9 @@ public final class DialogueGameTests {
         t.add(test("examples", DialogueGameTests::examples));
         t.add(new TestFunction(EidolonUnchained.MOD_ID + "_dialogue_slow", EidolonUnchained.MOD_ID + ".dialogue.talk_timeout",
                 STRUCTURE, 400, 0, true, DialogueGameTests::talkTimeout));
+        t.add(test("demand_goblet_met", DialogueGameTests::demandGobletMet));
+        t.add(test("demand_timeout", DialogueGameTests::demandTimeout));
+        t.add(test("demand_player_kill", DialogueGameTests::demandPlayerKill));
         // alone in its batch: it sets day and night
         t.add(new TestFunction(EidolonUnchained.MOD_ID + "_dialogue_night", EidolonUnchained.MOD_ID + ".dialogue.apostle_seeks_villager_killer",
                 STRUCTURE, 200, 0, true, DialogueGameTests::apostleSeeksVillagerKiller));
@@ -204,6 +207,103 @@ public final class DialogueGameTests {
             h.succeed();
         } finally {
             leave(p);
+        }
+    }
+
+    // ---- demands ----
+
+    /** At an effigy: the god demands a filled goblet; the answer and its .run wait until one stands before the effigy. */
+    private static void demandGobletMet(GameTestHelper h) {
+        ensureOracle();
+        var p = player(h);
+        h.setBlock(new BlockPos(6, 1, 4), Registry.STRAW_EFFIGY.get());
+        try {
+            MinecraftForge.EVENT_BUS.post(new SpellCastEvent.Post(oraclePrayer, h.getLevel(), p.blockPosition(), p, new SignSequence()));
+            heard(p);
+            chat(p, "cup");
+            var said = heard(p);
+            check(h, said.saidText("Oracle: fill the cup") && !said.saidText("Oracle: the cup is full") && Dialogue.hasDemand(p) && !ran(p).contains("cup"),
+                    "the demand is said; the answer waits, got " + texts(said));
+            check(h, !Dialogue.pray(p, ORACLE, "order") && !Dialogue.pray(p, ORACLE, null), "no other prayer while it waits");
+            check(h, !chat(p, "hello"), "chat is public meanwhile");
+        } catch (RuntimeException e) {
+            leave(p);
+            throw e;
+        }
+        h.runAfterDelay(25, () -> {
+            try {
+                check(h, Dialogue.hasDemand(p) && heard(p).callings.isEmpty(), "no goblet yet: still waiting");
+                var cup = h.absolutePos(new BlockPos(7, 1, 4));            // beside the effigy
+                h.getLevel().setBlockAndUpdate(cup, Registry.GOBLET.get().defaultBlockState());
+                ((elucent.eidolon.common.tile.GobletTileEntity) h.getLevel().getBlockEntity(cup)).setEntityType(EntityType.PIG);
+            } catch (RuntimeException e) {
+                leave(p);
+                throw e;
+            }
+            h.runAfterDelay(25, () -> {                                 // past the once-a-second check
+                try {
+                    check(h, heard(p).saidText("Oracle: the cup is full") && ran(p).contains("cup") && !Dialogue.hasDemand(p), "filled: the answer and its .run");
+                    h.succeed();
+                } finally {
+                    leave(p);
+                }
+            });
+        });
+    }
+
+    /** A demanded kill: the wrong mob does not count; out of time, the refusal and its cost. */
+    private static void demandTimeout(GameTestHelper h) {
+        ensureOracle();
+        var p = player(h);
+        try {
+            heard(p);
+            Dialogue.pray(p, ORACLE, "slay");
+            check(h, heard(p).saidText("Oracle: slay a zombie") && Dialogue.hasDemand(p), "the demand");
+            kill(h, p, EntityType.PIG);
+            check(h, Dialogue.hasDemand(p) && heard(p).callings.isEmpty(), "a pig is not a zombie");
+        } catch (RuntimeException e) {
+            leave(p);
+            throw e;
+        }
+        h.runAfterDelay(70, () -> {
+            try {
+                var said = heard(p);
+                check(h, said.saidText("Oracle: too slow") && ran(p).equals(List.of("slay cost")) && !Dialogue.hasDemand(p), "timed out: refusal and cost, got " + texts(said));
+                Dialogue.pray(p, ORACLE, "slay");
+                kill(h, p, EntityType.ZOMBIE);
+                check(h, heard(p).saidText("Oracle: slain") && ran(p).contains("slay"), "a zombie near the prayer place meets it");
+                Dialogue.pray(p, ORACLE, "slay");
+            } finally {
+                leave(p);
+            }
+            h.runAfterDelay(25, () -> {
+                check(h, !Dialogue.hasDemand(p), "the player left: the demand is cleared");
+                h.succeed();
+            });
+        });
+    }
+
+    /** A demanded player kill, with a second real player as the victim. */
+    private static void demandPlayerKill(GameTestHelper h) {
+        ensureOracle();
+        var p = player(h);
+        var victim = player(h);
+        try {
+            heard(p);
+            Dialogue.pray(p, ORACLE, "hunt");
+            check(h, heard(p).saidText("Oracle: bring me a death"), "the demand");
+            kill(h, p, EntityType.ZOMBIE);
+            check(h, Dialogue.hasDemand(p), "a zombie is not a player");
+            var source = p.damageSources().playerAttack(p);
+            victim.hurt(source, Float.MAX_VALUE);
+            if (victim.isAlive()) MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.LivingDeathEvent(victim, source));   // pvp off on the test server
+            var said = heard(p);
+            check(h, said.saidText("Oracle: a life for a life") && ran(p).contains("hunt") && !Dialogue.hasDemand(p), "the player's death meets it, got " + texts(said));
+            check(h, ran(victim).isEmpty() && !Dialogue.hasDemand(victim), "nothing for the victim");
+            h.succeed();
+        } finally {
+            leave(p);
+            leave(victim);
         }
     }
 
@@ -381,6 +481,10 @@ public final class DialogueGameTests {
         expect(h, () -> d.prayer("a").when(C.night()), ".when before .answer");
         expect(h, () -> d.prayer("b").run(ctx -> { }), ".run before .answer");
         expect(h, () -> d.prayer("c").refuse().when(C.night()), ".when after .refuse");
+        expect(h, () -> d.prayer("g").answer("x").until(C.night(), 5), ".until before .demand");
+        expect(h, () -> d.prayer("h").demand("x"), ".demand before .answer");
+        expect(h, () -> d.prayer("i").answer("x").demand("y").until("no_such_kind", C.night(), 5), "an unknown trigger kind");
+        expect(h, () -> d.prayer("j").answer("x").demand("y").until(C.night(), 0), "a demand of 0 seconds");
         expect(h, () -> d.talkTimeout(0), "talkTimeout 0");
         expect(h, () -> d.speechCooldown(-1), "a negative speechCooldown");
         expect(h, () -> d.prayer("e").cooldown(-5), "a negative cooldown");
@@ -428,6 +532,8 @@ public final class DialogueGameTests {
                     "the Light's kinds (examples/kubejs loaded)");
             check(h, Dialogue.of(DARK) != null && Dialogue.of(DARK).prayers.containsKey("blessing") && Dialogue.of(APOSTLE) != null
                     && Dialogue.of(APOSTLE).speechCooldownTicks == 300 * 20, "the Dark's and the Apostle's dialogue");
+            check(h, Dialogue.of(APOSTLE).prayers.get("gift").answers.get(0).until != null
+                    && "kill".equals(Dialogue.of(DARK).prayers.get("hunt").answers.get(0).untilKind), "the example demands (goblet, kill)");
             check(h, Dialogue.of(ELDRITCH) != null && Dialogue.of(ELDRITCH).prayers.get("guidance").minReputation == 30, "the Eldritch Deity's high gate");
             h.setBlock(new BlockPos(2, 1, 4), Registry.STRAW_EFFIGY.get());
             heard(p);
@@ -526,6 +632,12 @@ public final class DialogueGameTests {
         d.prayer("chat").cooldown(0).opensTalk().answer("Oracle: speak");
         d.prayer("deeds").cooldown(0).answer("Oracle: %deed:oracle_deed% / %deed_since:oracle_deed%")
                 .when(C.player().deedSincePrayer(ORACLE.toString(), "oracle_deed", 2)).answer("Oracle: too few");
+        d.prayer("cup").cooldown(0).answer("Oracle: the cup is full").demand("Oracle: fill the cup").until(C.goblet(true), 30).run(ctx -> mark(ctx, "cup"))
+                .refuse("Oracle: no cup");
+        d.prayer("slay").cooldown(0).answer("Oracle: slain").demand("Oracle: slay a zombie").until("kill", C.entity("minecraft:zombie"), 2)
+                .run(ctx -> mark(ctx, "slay")).refuse("Oracle: too slow").run(ctx -> mark(ctx, "slay cost"));
+        d.prayer("hunt").cooldown(0).answer("Oracle: a life for a life").demand("Oracle: bring me a death").until("kill", C.entity("minecraft:player"), 30)
+                .run(ctx -> mark(ctx, "hunt"));
         d.topic("stars").answer("Oracle: stars hidden").when(Condition.of(ctx -> false)).answer("Oracle: stars bright").run(ctx -> mark(ctx, "stars"));
         d.topic("the sky", "weather").answer("Oracle: rain");
     }

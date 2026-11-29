@@ -14,6 +14,15 @@ EidolonUnchainedEvents.dialogue(event => {
         .answer('Come back when the sun is gone, with blood in the cup.')
         .refuse()                                 // no lines: silence
 
+    // a demanded kill: another player slain within 8 blocks of the effigy, within 5 minutes (any trigger kind works)
+    dark.prayer('hunt').minReputation(20).cooldown(2400)
+        .answer('A life given in my sight. Take its strength.')
+            .demand('Spill a mortal\'s blood before my effigy.')
+            .until('kill', C.entity('minecraft:player'), 300)
+            .run(ctx => ctx.player.potionEffects.add('minecraft:strength', 2400, 1))
+        .refuse('Then you are not ready.')
+            .run(ctx => ctx.player.potionEffects.add('minecraft:blindness', 200, 0))   // the cost (also when the time runs out)
+
     dark.prayer('talk').opensTalk().cooldown(60).answer('Whisper, then.')
     dark.topic('light', 'sun').answer('Light makes shadows. Remember that.')
 })

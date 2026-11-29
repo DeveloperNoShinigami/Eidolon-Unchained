@@ -60,6 +60,7 @@ public final class WorldEvents {
             EidolonUnchained.LOGGER.error("script event for {} threw: {}", ctx, e.toString());
         }
         Discoveries.handle(ctx);
+        com.bluelotuscoding.eidolonunchained.dialogue.Dialogue.onWorldEvent(ctx);
         com.bluelotuscoding.eidolonunchained.research.ResearchEvents.track(ctx);
     }
 
