@@ -17,6 +17,12 @@ EidolonUnchainedEvents.discoveries(event => {
         .on('biome', 'minecraft:deep_dark')
         .grantSign('eu_examples:storm')
         .message('eu_examples.discovery.deep_dark')
+        .seerLine('Something old stirred down there when you came, %s.')   // said by a Seer within seer.detectRadius
+
+    // Wave D: the first ancient city you enter may bring the Seer (one chance in four)
+    event.discover('eu_examples:seer_omen')
+        .on('structure', 'minecraft:ancient_city')
+        .summonSeer(0.25)
 
     // Every Storm Rite you finish pleases the Apostle of Myrkul a little.
     event.discover('eu_examples:storm_rite_favor')

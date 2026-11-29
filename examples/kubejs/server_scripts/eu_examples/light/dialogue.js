@@ -23,7 +23,23 @@ EidolonUnchainedEvents.dialogue(event => {
             .run(ctx => { ctx.player.mainHandItem.shrink(1); ctx.player.give('minecraft:golden_apple') })
         .refuse('A gift asks a gift. Hold gold when you pray.')
 
+    // Wave D: a fate, the god's task. Guidance hands it out; its objectives count like a prophecy's
+    event.fate('eu_examples:light_rest_the_dead').god('eidolon:light')
+        .text('Put five of the restless dead to rest.')
+        .objective(EidolonUnchained.tasks.on('kill').when(C.entity().undead()).count(5))
+        .fulfilled('They rest. So may you, %s.')
+        .onComplete(ctx => ctx.player.give('minecraft:golden_apple'))
+        .then('eu_examples:light_carry_the_light')
+    event.fate('eu_examples:light_carry_the_light').god('eidolon:light')
+        .text('Carry my light into the Nether and return.')
+        .objective(EidolonUnchained.tasks.dimension('minecraft:the_nether'))
+        .fulfilled('Even there my light reached.')
+        .onComplete(ctx => EidolonUnchained.player(ctx.player).addReputation('eidolon:light', 10))
+
     light.prayer('guidance').cooldown(600)
+        .answer('I have a task for you, %s.')
+            .when(ctx => !EidolonUnchained.pursues(ctx.player, 'eu_examples:light_rest_the_dead') && EidolonUnchained.fulfilled(ctx.player, 'eu_examples:light_rest_the_dead') == 0)
+            .run(ctx => EidolonUnchained.giveFate(ctx.player, 'eu_examples:light_rest_the_dead'))
         .answer('The dead gather where no light reaches. Carry a torch below.')
 
     light.prayer('talk').opensTalk().cooldown(60)
