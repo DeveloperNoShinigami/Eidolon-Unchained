@@ -9,8 +9,7 @@
     "BrazierTileEntityMixin",
     "CenserTileEntityMixin",
     "PrayerIncenseMixin",
-    "PrayerSpellAccessor",
-    "SummonRitualMixin"
+    "PrayerSpellAccessor"
   ],
   "client": [
     "CodexGuiAccessor",

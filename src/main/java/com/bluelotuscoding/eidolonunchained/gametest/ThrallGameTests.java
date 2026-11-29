@@ -299,49 +299,65 @@ public final class ThrallGameTests {
         var god = probeGod();
         var p = player(h);
         var level = h.getLevel();
-        var pos = h.absolutePos(new BlockPos(4, 1, 4));
+        var pos = h.absolutePos(new BlockPos(4, 1, 6));
+        level.setBlockAndUpdate(pos, elucent.eidolon.registries.Registry.BRAZIER.get().defaultBlockState());
         var made = new ArrayList<net.minecraft.world.entity.Entity>();
+        // the whitelist, in memory only (ConfigValue.set would save it for the next run)
+        EUGameTests.cfg(com.bluelotuscoding.eidolonunchained.EUConfig.ENTHRALLING_SUMMON_RITUALS, java.util.List.of("eu_test:summon_zombie", "eu_test:summon_rabbit", "eu_test:summon_cow"));
         try {
-            var ritual = new SummonRitual(EntityType.ZOMBIE, 2);
-            ritual.start(level, pos);
+            atBrazier(level, pos, new SummonRitual(EntityType.ZOMBIE, 2).setRegistryName("eu_test", "summon_zombie"));
             var zombies = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class, new AABB(pos).inflate(4));
             made.addAll(zombies);
             check(h, zombies.size() == 2 && zombies.stream().allMatch(z -> EntityUtil.isEnthralledBy(z, p)), "two zombies from the ritual, both enthralled to the nearest player, got " + zombies.size());
             // a god's follower below the threshold stays free (Eidolon's behaviour)
             Patrons.setReputation(p, god, 0);
-            new SummonRitual(EntityType.RABBIT, 1).start(level, pos);
+            atBrazier(level, pos, new SummonRitual(EntityType.RABBIT, 1).setRegistryName("eu_test", "summon_rabbit"));
             var bees = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Rabbit.class, new AABB(pos).inflate(4));
             made.addAll(bees);
             check(h, bees.size() == 1 && free(bees.get(0)), "the probe god's rabbit, below its threshold, stays free");
             // no player near: nobody to bind them to
             p.teleportTo(pos.getX() + 40, pos.getY(), pos.getZ());
-            new SummonRitual(EntityType.COW, 1).start(level, pos);
+            atBrazier(level, pos, new SummonRitual(EntityType.COW, 1).setRegistryName("eu_test", "summon_cow"));
             var cows = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class, new AABB(pos).inflate(4));
             made.addAll(cows);
             check(h, cows.size() == 1 && free(cows.get(0)), "nobody at the brazier: the cow stays free");
-            // the SummonRitualMixin leaves no list behind: a later MOB_SUMMONED spawn (not from the ritual) is not collected
-            p.teleportTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+            // a MOB_SUMMONED mob on an idle brazier (no ritual running) is not taken
+            p.teleportTo(pos.getX() + 0.5, pos.getY(), pos.getZ() - 1.5);
             var stray = EntityType.COW.create(level);
-            stray.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 3.5);
+            stray.setPos(pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5);
             net.minecraftforge.event.ForgeEventFactory.onFinalizeSpawn(stray, level, level.getCurrentDifficultyAt(pos), net.minecraft.world.entity.MobSpawnType.MOB_SUMMONED, null, null);
             level.addFreshEntity(stray);
             made.add(stray);
             check(h, free(stray), "a summoned mob outside the ritual stays free");
-            // config off: Eidolon's behaviour (set in memory only; ConfigValue.set would save it for the next run)
-            EUGameTests.cfg(com.bluelotuscoding.eidolonunchained.EUConfig.SUMMON_RITUALS_ENTHRALL, false);
-            try {
-                new SummonRitual(EntityType.SHEEP, 1).start(level, pos);
-                var sheep = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Sheep.class, new AABB(pos).inflate(4));
-                made.addAll(sheep);
-                check(h, sheep.size() == 1 && free(sheep.get(0)), "thralls.summonRitualsEnthrall = false: the sheep stays free");
-            } finally {
-                EUGameTests.cfg(com.bluelotuscoding.eidolonunchained.EUConfig.SUMMON_RITUALS_ENTHRALL, true);
-            }
+            // a ritual not on the list keeps Eidolon's behaviour, and so does one with no id
+            atBrazier(level, pos, new SummonRitual(EntityType.SHEEP, 1).setRegistryName("eidolon", "summon_sheep"));
+            atBrazier(level, pos, new SummonRitual(EntityType.PIG, 1));
+            var sheep = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Sheep.class, new AABB(pos).inflate(4));
+            var pigs = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Pig.class, new AABB(pos).inflate(4));
+            made.addAll(sheep);
+            made.addAll(pigs);
+            check(h, sheep.size() == 1 && free(sheep.get(0)), "eidolon:summon_sheep is not in thralls.enthrallingSummonRituals: the sheep stays free");
+            check(h, pigs.size() == 1 && free(pigs.get(0)), "a ritual with no id stays Eidolon's: the pig stays free");
             h.succeed();
         } finally {
+            EUGameTests.cfg(com.bluelotuscoding.eidolonunchained.EUConfig.ENTHRALLING_SUMMON_RITUALS, java.util.List.of());
             for (var e : made) e.discard();
             Patrons.setReputation(p, god, 0);
             leave(p);
+        }
+    }
+
+    /** What the brazier does when a ritual's last step is done: hold the ritual, start it, clear it. */
+    private static void atBrazier(net.minecraft.server.level.ServerLevel level, BlockPos pos, elucent.eidolon.api.ritual.Ritual ritual) {
+        var tile = (elucent.eidolon.common.tile.BrazierTileEntity) level.getBlockEntity(pos);
+        try {
+            var f = elucent.eidolon.common.tile.BrazierTileEntity.class.getDeclaredField("ritual");
+            f.setAccessible(true);
+            f.set(tile, ritual);
+            ritual.start(level, pos);
+            f.set(tile, null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
         }
     }
 

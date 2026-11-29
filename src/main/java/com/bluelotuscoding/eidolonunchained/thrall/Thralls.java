@@ -9,7 +9,9 @@ import elucent.eidolon.Eidolon;
 import elucent.eidolon.api.spells.SpellCastEvent;
 import elucent.eidolon.common.entity.ai.FollowOwnerGoal;
 import elucent.eidolon.common.entity.ai.ThrallTargetGoal;
+import elucent.eidolon.common.ritual.SummonRitual;
 import elucent.eidolon.common.spell.StaticSpell;
+import elucent.eidolon.common.tile.BrazierTileEntity;
 import elucent.eidolon.common.spell.ThrallSpell;
 import elucent.eidolon.util.EntityUtil;
 import net.minecraft.core.BlockPos;
@@ -36,8 +38,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * {@code EidolonUnchained.enthrall(owner, target)}: Eidolon's thrall bond ({@code EntityUtil.enthrall}) for any living
@@ -103,27 +103,41 @@ public final class Thralls {
         return level.getNearestPlayer(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 16, false);
     }
 
-    // ---- Eidolon's own summon rituals: SummonRitualMixin brackets SummonRitual.start ----
+    // ---- Eidolon's own summon rituals (config thralls.enthrallingSummonRituals) ----
+    // SummonRitual.start finalizes each mob as MOB_SUMMONED, puts it 1.5 above the brazier and adds it, all while the
+    // brazier still holds the ritual (it clears it after start returns). So: remember MOB_SUMMONED mobs, and when one
+    // joins on top of a brazier running a listed summon ritual, enthrall it to the performer.
 
-    private static final ThreadLocal<List<Mob>> SUMMONED = new ThreadLocal<>();
+    private static final java.util.Set<Mob> SUMMONED = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    private static final java.lang.reflect.Field BRAZIER_RITUAL = brazierRitualField();
 
-    public static void beginRitualSummon() {
-        SUMMONED.set(new ArrayList<>());
-    }
-
-    /** Enthralls what the ritual just spawned to the performer (a mob that player is below the god's threshold for stays free). */
-    public static void endRitualSummon(Level level, BlockPos pos) {
-        var mobs = SUMMONED.get();
-        SUMMONED.remove();
-        if (mobs == null || level.isClientSide() || !EUConfig.SUMMON_RITUALS_ENTHRALL.get()) return;
-        var performer = performer(level, pos);
-        if (performer != null) for (var mob : mobs) enthrall(performer, mob);
+    private static java.lang.reflect.Field brazierRitualField() {
+        try {
+            var f = BrazierTileEntity.class.getDeclaredField("ritual");
+            f.setAccessible(true);
+            return f;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            EidolonUnchained.LOGGER.warn("Eidolon's BrazierTileEntity.ritual not found; thralls.enthrallingSummonRituals does nothing: {}", e.toString());
+            return null;
+        }
     }
 
     @SubscribeEvent
     public static void onFinalize(MobSpawnEvent.FinalizeSpawn event) {
-        var mobs = SUMMONED.get();
-        if (mobs != null && event.getSpawnType() == MobSpawnType.MOB_SUMMONED) mobs.add(event.getEntity());
+        if (event.getSpawnType() == MobSpawnType.MOB_SUMMONED && !event.getLevel().isClientSide()) SUMMONED.add(event.getEntity());
+    }
+
+    /** True when {@code mob} came from a listed summon ritual and is now enthralled to its performer. */
+    private static boolean ritualSummoned(Level level, Mob mob) {
+        if (BRAZIER_RITUAL == null || EUConfig.ENTHRALLING_SUMMON_RITUALS.get().isEmpty()) return false;
+        var brazier = mob.blockPosition().below();
+        if (!(level.getBlockEntity(brazier) instanceof BrazierTileEntity tile)) return false;
+        Object ritual;
+        try { ritual = BRAZIER_RITUAL.get(tile); } catch (IllegalAccessException e) { return false; }
+        if (!(ritual instanceof SummonRitual summon) || summon.getRegistryName() == null
+                || !EUConfig.ENTHRALLING_SUMMON_RITUALS.get().contains(summon.getRegistryName().toString())) return false;
+        var performer = performer(level, brazier);
+        return performer != null && enthrall(performer, mob);
     }
 
     /** Eidolon's Enthrall chant is held to the same {@code .enthrallAt} threshold as every other way of binding a follower. */
@@ -163,7 +177,8 @@ public final class Thralls {
 
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent event) {
-        if (!event.getLevel().isClientSide() && event.getEntity() instanceof PathfinderMob mob
-                && mob.getPersistentData().getBoolean(GOALS) && EntityUtil.isEnthralled(mob)) addGoals(mob);
+        if (event.getLevel().isClientSide() || !(event.getEntity() instanceof Mob mob)) return;
+        if (SUMMONED.remove(mob) && ritualSummoned(event.getLevel(), mob)) return; // enthrall already gave the goals
+        if (mob instanceof PathfinderMob pm && pm.getPersistentData().getBoolean(GOALS) && EntityUtil.isEnthralled(pm)) addGoals(pm);
     }
 }
