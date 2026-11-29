@@ -31,7 +31,7 @@ EidolonUnchainedEvents.dialogue(event => {
         .onComplete(ctx => ctx.player.give('minecraft:golden_apple'))
         .then('eu_examples:light_carry_the_light')
     event.fate('eu_examples:light_carry_the_light').god('eidolon:light')
-        .text('Carry my light into the Nether and return.')
+        .text('Carry my light into the Nether.')
         .objective(EidolonUnchained.tasks.dimension('minecraft:the_nether'))
         .fulfilled('Even there my light reached.')
         .onComplete(ctx => EidolonUnchained.player(ctx.player).addReputation('eidolon:light', 10))

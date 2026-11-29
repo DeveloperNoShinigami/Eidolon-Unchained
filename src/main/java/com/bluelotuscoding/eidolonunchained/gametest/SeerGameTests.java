@@ -71,7 +71,7 @@ public final class SeerGameTests {
     private static final ResourceLocation FATE_A = rl("eu_probe:fate_a"), FATE_B = rl("eu_probe:fate_b");
     private static final ResourceLocation ACCEPT = rl("eu_probe:accept"), DECLINE = rl("eu_probe:decline"), GIVE_UP = rl("eu_probe:give_up"),
             BURN = rl("eu_probe:burn"), CHAIN_A = rl("eu_probe:chain_a"), CHAIN_B = rl("eu_probe:chain_b"), NEAR_BLOCK = rl("eu_probe:near_block"),
-            NEAR_BIOME = rl("eu_probe:near_biome"), STAY = rl("eu_probe:stay");
+            NEAR_BIOME = rl("eu_probe:near_biome"), STAY = rl("eu_probe:stay"), REISSUE = rl("eu_probe:reissue"), FATE_C = rl("eu_probe:fate_c");
     private static final List<String> RAN = new ArrayList<>();
     private static boolean declared;
 
@@ -89,6 +89,10 @@ public final class SeerGameTests {
         t.add(test("prophecy_chain_near", SeerGameTests::prophecyChainNear));
         t.add(test("repel", SeerGameTests::repel));
         t.add(test("stays_while_pending", SeerGameTests::staysWhilePending));
+        t.add(test("pending_prune", SeerGameTests::pendingPrune));
+        t.add(test("letter_again", SeerGameTests::letterAgain));
+        t.add(test("calling_kept", SeerGameTests::callingKept));
+        t.add(test("task_all_met", SeerGameTests::taskAllMet));
         t.add(test("trades_and_appearing", SeerGameTests::tradesAndAppearing));
         t.add(test("senses_discovery", SeerGameTests::sensesDiscovery));
         t.add(test("multiple_patrons", SeerGameTests::multiplePatrons));
@@ -131,6 +135,8 @@ public final class SeerGameTests {
         probe(NEAR_BLOCK, 1).near("block", "minecraft:lodestone");
         probe(NEAR_BIOME, 1).near("biome", "#minecraft:is_overworld");
         probe(STAY, 1);
+        probe(REISSUE, 2);
+        Tasks.declare(new Fate(FATE_C)).objective(T.kill("minecraft:zombie", 3));
     }
 
     /** The example pack's prophecies stay out of a probe test (a full run's world can have a mineshaft near the test). */
@@ -151,9 +157,15 @@ public final class SeerGameTests {
 
     /** Lines the player was told by speakers (callings, the Seer, gods) since last asked; awaiting ones get a "?" prefix. */
     private static List<String> heard(ServerPlayer p) {
+        return heard(p, new ArrayList<>());
+    }
+
+    /** The same, and the chat lines into {@code chat}. */
+    private static List<String> heard(ServerPlayer p, List<String> chat) {
         var channel = (EmbeddedChannel) p.connection.connection.channel();
         var out = new ArrayList<String>();
         for (Object m; (m = channel.readOutbound()) != null; ) {
+            if (m instanceof net.minecraft.network.protocol.game.ClientboundSystemChatPacket c && !c.overlay()) chat.add(c.content().getString());
             if (!(m instanceof ClientboundCustomPayloadPacket c) || !EU_CHANNEL.equals(c.getIdentifier())) continue;
             var buf = new FriendlyByteBuf(c.getData().copy());
             try {
@@ -412,18 +424,29 @@ public final class SeerGameTests {
 
     // ---- 3. the Seer ----
 
-    /** Within seer.repelRadius no monster takes a target, lands a blow or spawns naturally; thralls and radius 0 are exempt. */
+    /** Within seer.repelRadius no monster takes a target, lands a blow or spawns naturally, and those inside are driven out; thralls, bosses and radius 0 are exempt. */
     private static void repel(GameTestHelper h) {
         var seer = seer(h);
         var p = isolated(player(h));
+        p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);       // a creative player takes no blow anyway
         int radius = EUConfig.SEER_REPEL_RADIUS.get();
+        var zombie = (net.minecraft.world.entity.monster.Zombie) ThrallGameTests.still(h, EntityType.ZOMBIE, 6, 1, 6);
+        var thrall = (net.minecraft.world.entity.monster.Zombie) ThrallGameTests.still(h, EntityType.ZOMBIE, 6, 1, 2);
+        var wither = ThrallGameTests.still(h, EntityType.WITHER, 2, 1, 6);
         try {
-            var zombie = (net.minecraft.world.entity.monster.Zombie) ThrallGameTests.still(h, EntityType.ZOMBIE, 6, 1, 6);
             zombie.setTarget(p);
             check(h, zombie.getTarget() == null, "a monster near him takes no target");
             float hp = p.getHealth();
             zombie.doHurtTarget(p);
             check(h, p.getHealth() == hp, "nor lands a blow");
+            elucent.eidolon.util.EntityUtil.enthrall(p, thrall);
+            var victim = ThrallGameTests.still(h, EntityType.PIG, 7, 1, 2);
+            float pigHp = victim.getHealth();
+            thrall.doHurtTarget(victim);
+            check(h, victim.getHealth() < pigHp, "a thrall still lands its blows");
+            wither.setTarget(p);
+            check(h, wither.getTarget() == p, "a boss (forge:bosses) is not kept off");
+            wither.setTarget(null);
             var pos = zombie.blockPosition();
             var unborn = EntityType.ZOMBIE.create(h.getLevel());          // spawn cancelling is only allowed before it joins the world
             unborn.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
@@ -438,10 +461,24 @@ public final class SeerGameTests {
             cfg(EUConfig.SEER_REPEL_RADIUS, 0);
             zombie.setTarget(p);
             check(h, zombie.getTarget() == p, "radius 0: no circle");
+            zombie.doHurtTarget(p);
+            check(h, p.getHealth() < hp, "radius 0: the blow lands (the survival player can be hurt)");
+            cfg(EUConfig.SEER_REPEL_RADIUS, radius);
+            for (var m : List.of(zombie, thrall, wither)) m.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            Seers.driveOut(seer);
+            var push = zombie.getDeltaMovement();
+            var away = zombie.position().subtract(seer.position());
+            check(h, zombie.getTarget() == null && push.x * away.x + push.z * away.z > 0, "driven out: target dropped, pushed away from him, got " + push);
+            check(h, thrall.getDeltaMovement().horizontalDistanceSqr() < 1.0E-6, "the thrall is not pushed");
+            victim.discard();
+            check(h, wither.getDeltaMovement().horizontalDistanceSqr() < 1.0E-6, "the boss is not pushed");
             h.succeed();
         } finally {
             cfg(EUConfig.SEER_REPEL_RADIUS, radius);
             seer.discard();
+            zombie.discard();
+            thrall.discard();
+            wither.discard();
             leave(p);
         }
     }
@@ -557,10 +594,123 @@ public final class SeerGameTests {
             check(h, light.equals(Patrons.majorPatron(p)) && Patrons.pledged(p, dark), "the first stays major, the Dark is served");
             Patrons.revoke(p, light, 0);
             check(h, dark.equals(Patrons.majorPatron(p)), "revoking the major moves the next required god up");
+            check(h, Patrons.pledge(p, light) == null && dark.equals(Patrons.majorPatron(p)), "on: the Light again, as a minor pledge");
+            cfg(EUConfig.MULTIPLE_PATRONS, false);
+            Patrons.revoke(p, dark, 0);
+            check(h, Patrons.majorPatron(p) == null && Patrons.pledged(p, light), "off: revoking the major moves nobody up, got " + Patrons.majorPatron(p));
             h.succeed();
         } finally {
             cfg(EUConfig.MULTIPLE_PATRONS, was);
             Patrons.revoke(p, null, 0);
+            leave(p);
+        }
+    }
+
+    /** A held prophecy is checked against the player's record: another Seer's stops holding him; an offline player with no saved record keeps him waiting. */
+    private static void pendingPrune(GameTestHelper h) {
+        declare();
+        var giver = seer(h);
+        var other = (SeerEntity) ThrallGameTests.still(h, EUEntities.SEER.get(), 6, 1, 2);
+        var p = isolated(player(h));
+        var offline = java.util.UUID.randomUUID();
+        Seers.accept(p, giver, Seers.find(STAY));
+        other.addPending(p.getUUID(), STAY);                           // not his: the player's record names the giver
+        other.addPending(offline, STAY);
+        giver.tickCount = 99;                                         // the check runs every 100 ticks
+        other.tickCount = 99;
+        h.runAfterDelay(3, () -> {
+            try {
+                check(h, giver.waitsFor(p.getUUID(), STAY), "the giver still waits for it");
+                check(h, !other.waitsFor(p.getUUID(), STAY), "another Seer is not held by it");
+                check(h, other.waitsFor(offline, STAY), "an offline player with no saved record keeps him waiting");
+                h.succeed();
+            } finally {
+                giver.discard();
+                other.discard();
+                leave(p);
+            }
+        });
+    }
+
+    /** A letter lost any way but fire: he writes it again with the progress so far; a copy back in the inventory catches up. */
+    private static void letterAgain(GameTestHelper h) {
+        declare();
+        var seer = seer(h);
+        var p = isolated(player(h));
+        try {
+            var letter = acceptByTalk(h, seer, p, REISSUE);
+            kill(h, p, EntityType.ZOMBIE);
+            p.getInventory().removeItem(letter);
+            var at = h.absoluteVec(new net.minecraft.world.phys.Vec3(5, 1, 5));
+            var dropped = new ItemEntity(h.getLevel(), at.x, at.y, at.z, letter);
+            h.getLevel().addFreshEntity(dropped);
+            dropped.hurt(h.getLevel().damageSources().cactus(), 10);
+            check(h, dropped.isRemoved() && Tasks.isActive(p, REISSUE) && !Tasks.isLost(p, REISSUE), "a cactus destroys the paper, not the prophecy");
+            heard(p);
+            check(h, Seers.interact(seer, p) && !Seers.isAsking(p), "he speaks and asks nothing");
+            var said = heard(p);
+            check(h, said.stream().anyMatch(l -> l.contains("written it again") || l.contains("letter_again")), "he says he wrote it again, got " + said);
+            var again = letter(p, REISSUE);
+            check(h, !again.isEmpty() && p.getUUID().equals(SealedLetterItem.owner(again)) && tooltip(again).stream().anyMatch(l -> l.endsWith(" 1/2")),
+                    "a fresh letter with the progress so far, got " + tooltip(again));
+            Seers.interact(seer, p);
+            check(h, p.getInventory().items.stream().filter(s -> REISSUE.equals(SealedLetterItem.prophecyOf(s))).count() == 1, "carrying it, he does not write another");
+            if (Seers.isAsking(p)) chat(p, "no");
+            p.getInventory().removeItem(again);
+            kill(h, p, EntityType.ZOMBIE);
+            check(h, Tasks.isDone(p, REISSUE) && !again.hasFoil(), "a copy outside the inventory misses the progress");
+            p.getInventory().add(again);                                  // moves it into a slot (a new stack)
+            var back = letter(p, REISSUE);
+            check(h, !back.hasFoil(), "still stale when it comes back");
+            p.tickCount = 20;
+            back.inventoryTick(h.getLevel(), p, 0, false);
+            check(h, back.hasFoil() && tooltip(back).stream().anyMatch(l -> l.endsWith(" 2/2")), "back in the inventory it catches up, got " + tooltip(back));
+            h.succeed();
+        } finally {
+            seer.discard();
+            leave(p);
+        }
+    }
+
+    /** A god's calling is open: his remark goes to chat only, so the god's question stays on the action bar. */
+    private static void callingKept(GameTestHelper h) {
+        var seer = seer(h);
+        var p = isolated(player(h));
+        var god = ThrallGameTests.probeGod();
+        try {
+            com.bluelotuscoding.eidolonunchained.patron.Callings.offer(p, god);
+            check(h, com.bluelotuscoding.eidolonunchained.patron.Callings.inConversation(p), "the god calls");
+            var asked = heard(p);
+            check(h, !asked.isEmpty() && asked.stream().allMatch(l -> l.startsWith("?")), "its question awaits an answer, got " + asked);
+            var chat = new ArrayList<String>();
+            new Discovery(rl("eu_probe:sensed_in_calling")).seerLine("probe remark").grant(p);
+            var after = heard(p, chat);
+            check(h, after.isEmpty(), "no Seer line replaces the god's question, got " + after);
+            check(h, chat.stream().anyMatch(l -> l.endsWith("probe remark")), "his remark is in chat, got " + chat);
+            check(h, com.bluelotuscoding.eidolonunchained.patron.Callings.inConversation(p), "the calling stays open");
+            h.succeed();
+        } finally {
+            com.bluelotuscoding.eidolonunchained.patron.Callings.forget(p);
+            seer.discard();
+            leave(p);
+        }
+    }
+
+    /** A record whose objectives are all met without a step (a /reload lowered the count) completes on the next event. */
+    private static void taskAllMet(GameTestHelper h) {
+        declare();
+        var p = isolated(player(h));
+        var T = ResearchBuilder.Tasks.INSTANCE;
+        try {
+            check(h, Fate.give(p, FATE_C), "given");
+            kill(h, p, EntityType.ZOMBIE);
+            kill(h, p, EntityType.ZOMBIE);
+            Tasks.declare(new Fate(FATE_C)).objective(T.kill("minecraft:zombie", 2));
+            kill(h, p, EntityType.SKELETON);
+            check(h, !Tasks.isActive(p, FATE_C) && Tasks.completed(p, FATE_C) == 1, "fulfilled on the next event");
+            h.succeed();
+        } finally {
+            Tasks.declare(new Fate(FATE_C)).objective(T.kill("minecraft:zombie", 3));
             leave(p);
         }
     }
