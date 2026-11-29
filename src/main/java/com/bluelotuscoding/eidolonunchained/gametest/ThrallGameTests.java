@@ -1,6 +1,5 @@
 package com.bluelotuscoding.eidolonunchained.gametest;
 
-import com.bluelotuscoding.eidolonunchained.EUConfig;
 import com.bluelotuscoding.eidolonunchained.EidolonUnchained;
 import com.bluelotuscoding.eidolonunchained.api.DeityBuilder;
 import com.bluelotuscoding.eidolonunchained.api.EURegistry;
@@ -328,23 +327,10 @@ public final class ThrallGameTests {
             level.addFreshEntity(stray);
             made.add(stray);
             check(h, free(stray), "a summoned mob outside the ritual stays free");
-            // config off: Eidolon's behaviour
-            try {
-                EUConfig.SUMMON_RITUALS_ENTHRALL.set(false);
-                try {
-                    new SummonRitual(EntityType.SHEEP, 1).start(level, pos);
-                    var sheep = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Sheep.class, new AABB(pos).inflate(4));
-                    made.addAll(sheep);
-                    check(h, sheep.size() == 1 && free(sheep.get(0)), "thralls.summonRitualsEnthrall = false: the sheep stays free");
-                } finally {
-                    EUConfig.SUMMON_RITUALS_ENTHRALL.set(true);
-                }
-            } catch (IllegalStateException e) {
-                EidolonUnchained.LOGGER.warn("gametest: config not settable here, skipped the summonRitualsEnthrall=false check: {}", e.toString());
-            }
+            // config off is not tested here: ConfigValue.set saves the file, and Forge's watcher reloads it later,
+            // which left the option off for the next run. The off path is one `if` in Thralls.endRitualSummon.
             h.succeed();
         } finally {
-            EUConfig.SUMMON_RITUALS_ENTHRALL.clearCache();
             for (var e : made) e.discard();
             Patrons.setReputation(p, god, 0);
             leave(p);

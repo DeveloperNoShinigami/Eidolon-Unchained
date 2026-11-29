@@ -109,6 +109,11 @@ public final class DialogueGameTests {
         return EUGameTests.only(t);
     }
 
+    /** Eidolon's effigy is waterlogged by default: its water would wash away a goblet placed beside it. */
+    private static net.minecraft.world.level.block.state.BlockState dryEffigy() {
+        return Registry.STRAW_EFFIGY.get().defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, false);
+    }
+
     private static TestFunction test(String name, Consumer<GameTestHelper> fn) {
         return new TestFunction(EidolonUnchained.MOD_ID + "_dialogue", EidolonUnchained.MOD_ID + ".dialogue." + name, STRUCTURE, 100, 0, true, fn);
     }
@@ -121,7 +126,7 @@ public final class DialogueGameTests {
         var p = player(h);
         try {
             var name = p.getDisplayName().getString();
-            h.setBlock(new BlockPos(6, 1, 4), Registry.STRAW_EFFIGY.get());
+            h.setBlock(new BlockPos(6, 1, 4), dryEffigy());
             var effigy = h.absolutePos(new BlockPos(6, 1, 4));
             heard(p);
             MinecraftForge.EVENT_BUS.post(new SpellCastEvent.Post(oraclePrayer, h.getLevel(), p.blockPosition(), p, new SignSequence()));
@@ -216,7 +221,7 @@ public final class DialogueGameTests {
     private static void demandGobletMet(GameTestHelper h) {
         ensureOracle();
         var p = player(h);
-        h.setBlock(new BlockPos(6, 1, 4), Registry.STRAW_EFFIGY.get());
+        h.setBlock(new BlockPos(6, 1, 4), dryEffigy());
         try {
             MinecraftForge.EVENT_BUS.post(new SpellCastEvent.Post(oraclePrayer, h.getLevel(), p.blockPosition(), p, new SignSequence()));
             heard(p);
@@ -535,7 +540,7 @@ public final class DialogueGameTests {
             check(h, Dialogue.of(APOSTLE).prayers.get("gift").answers.get(0).until != null
                     && "kill".equals(Dialogue.of(DARK).prayers.get("hunt").answers.get(0).untilKind), "the example demands (goblet, kill)");
             check(h, Dialogue.of(ELDRITCH) != null && Dialogue.of(ELDRITCH).prayers.get("guidance").minReputation == 30, "the Eldritch Deity's high gate");
-            h.setBlock(new BlockPos(2, 1, 4), Registry.STRAW_EFFIGY.get());
+            h.setBlock(new BlockPos(2, 1, 4), dryEffigy());
             heard(p);
             MinecraftForge.EVENT_BUS.post(new SpellCastEvent.Post(Spells.LIGHT_PRAYER, h.getLevel(), p.blockPosition(), p, new SignSequence()));
             check(h, heard(p).saidText("Speak, " + name + ". The Light listens."), "Eidolon's Light prayer at an effigy: the Light listens");
