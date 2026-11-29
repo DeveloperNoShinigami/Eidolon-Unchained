@@ -327,8 +327,16 @@ public final class ThrallGameTests {
             level.addFreshEntity(stray);
             made.add(stray);
             check(h, free(stray), "a summoned mob outside the ritual stays free");
-            // config off is not tested here: ConfigValue.set saves the file, and Forge's watcher reloads it later,
-            // which left the option off for the next run. The off path is one `if` in Thralls.endRitualSummon.
+            // config off: Eidolon's behaviour (set in memory only; ConfigValue.set would save it for the next run)
+            EUGameTests.cfg(com.bluelotuscoding.eidolonunchained.EUConfig.SUMMON_RITUALS_ENTHRALL, false);
+            try {
+                new SummonRitual(EntityType.SHEEP, 1).start(level, pos);
+                var sheep = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Sheep.class, new AABB(pos).inflate(4));
+                made.addAll(sheep);
+                check(h, sheep.size() == 1 && free(sheep.get(0)), "thralls.summonRitualsEnthrall = false: the sheep stays free");
+            } finally {
+                EUGameTests.cfg(com.bluelotuscoding.eidolonunchained.EUConfig.SUMMON_RITUALS_ENTHRALL, true);
+            }
             h.succeed();
         } finally {
             for (var e : made) e.discard();
