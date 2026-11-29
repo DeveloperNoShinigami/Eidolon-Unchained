@@ -61,6 +61,7 @@
   "eidolonunchained.ritual.no_performer": "No one stands at the brazier to make the vow",
   "eidolonunchained.ritual.pledged": "You are now pledged to %s",
   "eidolonunchained.ritual.revoked": "%s no longer answers you",
+  "eidolonunchained.thrall.too_little_favour": "%s keeps its servants from you: you need %s favour to bind them",
   "eidolonunchained.spell.not_follower": "%s does not answer those who do not follow it",
   "eidolonunchained.hexblade.not_follower": "The blade sleeps: you do not follow %s",
   "command.eidolonunchained.patron.get_mob": "%s: patron %s",

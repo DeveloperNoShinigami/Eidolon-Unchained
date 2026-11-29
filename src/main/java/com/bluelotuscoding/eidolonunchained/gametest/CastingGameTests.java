@@ -1623,6 +1623,9 @@ public final class CastingGameTests {
             editCaster(husk, c -> c.putString("target", "allies"));
             check(h, !goal.canUse(), "allies: the attack target and players with no bond are not allies");
             husk.setTarget(null);
+            // opt_caster follows the Apostle, whose .enthrallAt(30) the owner must meet
+            ThrallGameTests.pledgeApostle(h, survival);
+            com.bluelotuscoding.eidolonunchained.patron.Patrons.setReputation(survival, APOSTLE, 30);
             check(h, com.bluelotuscoding.eidolonunchained.thrall.Thralls.enthrall(survival, husk), "the husk is enthralled to the survival player");
             check(h, goal.canUse(), "allies: its owner is an ally");
             goal.start();

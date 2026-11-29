@@ -143,6 +143,9 @@ public final class ContentGameTests {
         t.add(test("_r_matrix", "ritual.patron_matrix", ContentGameTests::ritualPatronMatrix));
         t.add(test("_r_health", "ritual.require_health", ContentGameTests::ritualRequireHealth));
         t.add(test("_r_goblet", "ritual.require_goblet_and_condition", ContentGameTests::ritualGoblet));
+        t.add(test("", "ritual.summons_builder_options", ContentGameTests::ritualSummonsOptions));
+        t.add(test("_r_summon_a", "ritual.summons_example_rite_runs", ContentGameTests::summonRiteRuns));
+        t.add(test("_r_summon_b", "ritual.summons_refused_below_threshold", ContentGameTests::summonRiteRefused));
         t.add(test("_thrall", "thrall.enthrall_core", ContentGameTests::enthrallCore));
         t.add(test("", "altar.entry_kinds_and_errors", ContentGameTests::altarEntryKinds));
         t.add(test("", "avatar.emit_options_and_defaults", ContentGameTests::avatarEmitOptions));
@@ -927,6 +930,135 @@ public final class ContentGameTests {
         } finally {
             for (var e : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(4))) e.discard();
             level.setBlockAndUpdate(cup, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            leave(p);
+        }
+    }
+
+    private static final ResourceLocation BONE_GUARD = rl("eu_examples:bone_guard");
+
+    private static List<net.minecraft.world.entity.Mob> mobsAround(GameTestHelper h, BlockPos at, Class<? extends net.minecraft.world.entity.Mob> type) {
+        return new ArrayList<>(h.getLevel().getEntitiesOfClass(type, new AABB(at).inflate(5)));
+    }
+
+    /** .summons(entity, count): its own action, conjured at the brazier and enthralled to the performer; refusals before anything is taken; clones keep it. */
+    private static void ritualSummonsOptions(GameTestHelper h) {
+        var god = ThrallGameTests.probeGod();
+        var p = player(h);
+        var level = h.getLevel();
+        var pos = h.absolutePos(BRAZIER);
+        var made = new ArrayList<net.minecraft.world.entity.Mob>();
+        try {
+            check(h, thrown(() -> scratchRitual("eu_probe:sum_zero").summons("minecraft:zombie", 0)) instanceof IllegalArgumentException, ".summons with a count below 1 is refused");
+            check(h, thrown(() -> scratchRitual("eu_probe:sum_blank").summons("", 1)) instanceof IllegalArgumentException, ".summons needs an entity id");
+            var err = register(ritual("eu_probe:sum_unknown").color(1, 2, 3).summons("minecraft:no_such_mob", 1), EURegistry.Stage.RITUALS, "eu_probe:sum_unknown");
+            check(h, has(err, "unknown entity type"), "an unknown entity type fails at registration, got " + err);
+
+            // .summons alone is a complete ritual (no .onComplete needed)
+            var only = regRitual(h, ritual("eu_probe:sum_only").color(1, 2, 3).summons("minecraft:zombie", 3), "eu_probe:sum_only");
+            check(h, only.setup(level, pos, 0) == Ritual.SetupResult.SUCCEED, "a player stands at the brazier: it sets up");
+            check(h, only.start(level, pos) == Ritual.RitualResult.TERMINATE, "start summons and ends the ritual");
+            made.addAll(mobsAround(h, pos, net.minecraft.world.entity.monster.Zombie.class));
+            check(h, made.size() == 3 && made.stream().allMatch(z -> elucent.eidolon.util.EntityUtil.isEnthralledBy(z, p)), "three zombies, all enthralled to the performer, got " + made.size());
+            check(h, made.stream().map(z -> z.blockPosition()).distinct().count() == 3, "spread around the brazier, not stacked");
+            for (var m : made) m.discard();
+            made.clear();
+
+            // a clone keeps it, and it runs beside .onComplete
+            var ran = new AtomicBoolean(false);
+            var both = regRitual(h, ritual("eu_probe:sum_both").color(1, 2, 3).summons("minecraft:husk", 1).onComplete((l, at) -> ran.set(true)), "eu_probe:sum_both");
+            check(h, both.cloneRitual().start(level, pos) == Ritual.RitualResult.TERMINATE && ran.get(), "a clone summons and runs .onComplete");
+            made.addAll(mobsAround(h, pos, net.minecraft.world.entity.monster.Husk.class));
+            check(h, made.size() == 1 && elucent.eidolon.util.EntityUtil.isEnthralledBy(made.get(0), p), "one husk, enthralled");
+            for (var m : made) m.discard();
+            made.clear();
+
+            // the god's follower: refused below its threshold, with the reagent back and nothing summoned
+            var bees = regRitual(h, ritual("eu_probe:sum_bee").color(1, 2, 3).summons("minecraft:rabbit", 1), "eu_probe:sum_bee");
+            Patrons.setReputation(p, god, 3);
+            bees.reagent = new ItemStack(Items.FEATHER);
+            check(h, bees.setup(level, pos, 0) == Ritual.SetupResult.FAIL, "below the god's .enthrallAt: refused at setup");
+            check(h, level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2), e -> e.getItem().is(Items.FEATHER)).size() == 1, "the reagent came back");
+            check(h, mobsAround(h, pos, net.minecraft.world.entity.animal.Rabbit.class).isEmpty(), "nothing summoned");
+            for (var e : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(4))) e.discard();
+            Patrons.setReputation(p, god, 10);
+            check(h, bees.setup(level, pos, 0) == Ritual.SetupResult.SUCCEED && bees.start(level, pos) == Ritual.RitualResult.TERMINATE, "at the threshold: it runs");
+            made.addAll(mobsAround(h, pos, net.minecraft.world.entity.animal.Rabbit.class));
+            check(h, made.size() == 1 && elucent.eidolon.util.EntityUtil.isEnthralledBy(made.get(0), p), "the rabbit is enthralled");
+            for (var m : made) m.discard();
+            made.clear();
+
+            // the performer leaves while it sets up: start refuses and leaves the mark the brazier mixin reads
+            p.teleportTo(pos.getX() + 40, pos.getY(), pos.getZ());
+            check(h, only.start(level, pos) == Ritual.RitualResult.TERMINATE && RitualBuilder.ScriptedRitual.consumeRefusal(level, pos), "nobody at the brazier at start: refused, not reported as completed");
+            check(h, mobsAround(h, pos, net.minecraft.world.entity.monster.Zombie.class).isEmpty(), "nothing summoned");
+            only.reagent = new ItemStack(Items.FEATHER);
+            check(h, only.setup(level, pos, 0) == Ritual.SetupResult.FAIL, "nobody at the brazier at setup: refused");
+            check(h, level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2), e -> e.getItem().is(Items.FEATHER)).size() == 1, "reagent refunded");
+            h.succeed();
+        } finally {
+            Patrons.setReputation(p, god, 0);
+            for (var e : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(4))) e.discard();
+            for (var m : made) m.discard();
+            for (var m : mobsAround(h, pos, net.minecraft.world.entity.Mob.class)) m.discard();
+            leave(p);
+        }
+    }
+
+    /** The example Bone Guard rite through a real brazier: two skeletons, enthralled to the performer who has the Apostle's favour. */
+    private static void summonRiteRuns(GameTestHelper h) {
+        var p = player(h);
+        var skeletons = new ArrayList<net.minecraft.world.entity.Mob>();
+        try {
+            aside(h, p);
+            ThrallGameTests.pledgeApostle(h, p);
+            Patrons.setReputation(p, APOSTLE, 40);
+            var b = brazier(h, new ItemStack(Items.SKELETON_SKULL));
+            var bone = new ItemStack(Items.BONE);
+            hands(h, p, bone, bone, bone, bone);
+            tick(b, 80);
+            check(h, b.getStack().isEmpty() && BONE_GUARD.toString().equals(saved(b).getString("ritual")), "the recipe matched, got '" + saved(b).getString("ritual") + "'");
+            tick(b, RITUAL_TICKS);
+            check(h, !saved(b).getBoolean("burning"), "the ritual finished");
+            skeletons.addAll(mobsAround(h, h.absolutePos(BRAZIER), net.minecraft.world.entity.monster.Skeleton.class));
+            check(h, skeletons.size() == 2, "two skeletons, got " + skeletons.size());
+            check(h, skeletons.stream().allMatch(s -> elucent.eidolon.util.EntityUtil.isEnthralledBy(s, p)), "both enthralled to the performer");
+            for (var pos : HANDS) check(h, hand(h, pos).provide().isEmpty(), "pedestal " + pos + " gave its bone");
+            h.succeed();
+        } finally {
+            for (var s : skeletons) s.discard();
+            Patrons.revoke(p, null, 0);
+            leave(p);
+        }
+    }
+
+    /** The same rite below the Apostle's .enthrallAt(30): refused at the first setup step, pedestals untouched, skull back, nothing summoned. */
+    private static void summonRiteRefused(GameTestHelper h) {
+        var p = player(h);
+        var level = h.getLevel();
+        var at = h.absolutePos(BRAZIER);
+        try {
+            aside(h, p);
+            ThrallGameTests.pledgeApostle(h, p);
+            Patrons.setReputation(p, APOSTLE, 5);
+            var b = brazier(h, new ItemStack(Items.SKELETON_SKULL));
+            var bone = new ItemStack(Items.BONE);
+            hands(h, p, bone, bone, bone, bone);
+            tick(b, 80);
+            check(h, BONE_GUARD.toString().equals(saved(b).getString("ritual")), "the recipe matched, got '" + saved(b).getString("ritual") + "'");
+            tick(b, 60);
+            check(h, !saved(b).getBoolean("burning"), "refused: the brazier went out");
+            check(h, mobsAround(h, at, net.minecraft.world.entity.monster.Skeleton.class).isEmpty(), "no skeleton was summoned");
+            check(h, hand(h, HANDS.get(0)).provide().is(Items.BONE) && hand(h, HANDS.get(3)).provide().is(Items.BONE), "the pedestals kept their bones");
+            check(h, level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(2), e -> e.getItem().is(Items.SKELETON_SKULL)).size() == 1, "the skull came back over the brazier");
+            check(h, !Discovery.hasDiscovered(p, FIRST_RITUAL), "a refused ritual is not a completed one");
+            h.succeed();
+        } finally {
+            for (var e : level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(4))) e.discard();
+            for (var pos : HANDS) {
+                var be = level.getBlockEntity(h.absolutePos(pos));
+                if (be instanceof HandTileEntity hand) hand.take();
+            }
+            Patrons.revoke(p, null, 0);
             leave(p);
         }
     }

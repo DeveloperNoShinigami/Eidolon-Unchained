@@ -55,6 +55,19 @@ EidolonUnchained.chant('eu_examples:blood_bond')
             level.spawnParticles('minecraft:soul', true, hit.entity.x, hit.entity.y + 1, hit.entity.z, 0.3, 0.5, 0.3, 16, 0.02)
     })
 
+// Wave C: EidolonUnchained.summon(owner, entityType, pos) conjures a mob finalized as summoned and enthralled to the caster (bosses
+// too: try 'minecraft:wither'). A skeleton is the Apostle's follower, so this needs the 30 reputation his .enthrallAt asks (deity.js);
+// below it nothing spawns and the caster is told. Gear can then be given to the guard: right-click it with armour, a shield or a weapon.
+EidolonUnchained.chant('eu_examples:raise_guard')
+    .deity('eu_examples:apostle_of_myrkul')
+    .cost(30)
+    .delay(8)
+    .notImbuable()
+    .cast((level, pos, player) => {
+        const guard = EidolonUnchained.summon(player, 'minecraft:skeleton', pos.relative(player.facing, 2))
+        if (guard) level.spawnParticles('minecraft:soul', true, guard.x, guard.y + 1, guard.z, 0.3, 0.5, 0.3, 16, 0.02)
+    })
+
 // Wave B: a support chant for mobs with the 'allies' target policy. The caster profile picks its most hurt ally in range (its
 // owner and fellow thralls if it is a thrall, its own thralls, and the Apostle's other followers) and mends it.
 EidolonUnchained.chant('eu_examples:grave_mend')
