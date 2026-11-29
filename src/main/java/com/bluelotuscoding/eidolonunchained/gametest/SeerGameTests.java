@@ -185,6 +185,19 @@ public final class SeerGameTests {
         return ItemStack.EMPTY;
     }
 
+    /**
+     * Opens the letter held in the main hand: use starts the open clip, then (its OPEN_TICKS taken as passed, since a
+     * test player never ticks) one inventory tick hands over the notes. Returns what is in the hand afterwards.
+     */
+    private static ItemStack openNow(GameTestHelper h, ServerPlayer p, ItemStack letter) {
+        if (!SealedLetterItem.isOpening(letter)) letter.use(h.getLevel(), p, InteractionHand.MAIN_HAND);
+        if (SealedLetterItem.isOpening(letter)) {
+            letter.getTag().putLong("open_at", h.getLevel().getGameTime());
+            p.getInventory().tick();
+        }
+        return p.getMainHandItem();
+    }
+
     private static List<String> tooltip(ItemStack stack) {
         var lines = new ArrayList<Component>();
         stack.getItem().appendHoverText(stack, null, lines, TooltipFlag.Default.NORMAL);
@@ -293,7 +306,16 @@ public final class SeerGameTests {
             heard(p);
             p.getInventory().removeItem(letter);
             p.setItemInHand(InteractionHand.MAIN_HAND, letter);
-            var result = letter.use(h.getLevel(), p, InteractionHand.MAIN_HAND).getObject();
+            var used = letter.use(h.getLevel(), p, InteractionHand.MAIN_HAND);
+            check(h, used.getResult().consumesAction() && used.getObject() == letter && SealedLetterItem.isOpening(letter), "use starts the open clip, the letter stays in hand");
+            long openAt = letter.getTag().getLong("open_at");
+            check(h, openAt == h.getLevel().getGameTime() + SealedLetterItem.OPEN_TICKS, "the notes wait for the clip, got " + openAt);
+            check(h, Tasks.isActive(p, ACCEPT) && heard(p).isEmpty() && letter.hasFoil(), "not fulfilled while it opens, still glinting");
+            letter.use(h.getLevel(), p, InteractionHand.MAIN_HAND);
+            check(h, letter.getTag().getLong("open_at") == openAt, "using it again does not restart the clip");
+            p.getInventory().tick();
+            check(h, p.getMainHandItem() == letter && Tasks.isActive(p, ACCEPT), "before the clip ends it is still the letter");
+            var result = openNow(h, p, letter);
             check(h, result.is(Registry.RESEARCH_NOTES.get()) && RITES.toString().equals(result.getTag().getString("research")), "the letter becomes research notes, got " + result);
             check(h, heard(p).contains("probe message"), "his message is typed out");
             check(h, !Tasks.isActive(p, ACCEPT) && Tasks.completed(p, ACCEPT) == 1, "fulfilled");
@@ -394,7 +416,7 @@ public final class SeerGameTests {
             var letter = letter(p, CHAIN_A);
             p.getInventory().removeItem(letter);
             p.setItemInHand(InteractionHand.MAIN_HAND, letter);
-            letter.use(h.getLevel(), p, InteractionHand.MAIN_HAND);
+            openNow(h, p, letter);
             check(h, Tasks.completed(p, CHAIN_A) == 1 && ids(seer, p).isEmpty(), "fulfilled, but the next waits for its research");
             KnowledgeUtil.grantResearch(p, Researches.find(RITES));
             check(h, ids(seer, p).equals(List.of(CHAIN_B)), "research known: the next is offered");
@@ -740,7 +762,7 @@ public final class SeerGameTests {
                 var letter = letter(p, light);
                 p.getInventory().removeItem(letter);
                 p.setItemInHand(InteractionHand.MAIN_HAND, letter);
-                letter.use(h.getLevel(), p, InteractionHand.MAIN_HAND);
+                openNow(h, p, letter);
                 var scripture = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(rl("eu_examples:scripture_of_the_deep"));
                 check(h, count(p, new ItemStack(scripture)) == 1, "opening it gives the scripture");
                 h.succeed();
