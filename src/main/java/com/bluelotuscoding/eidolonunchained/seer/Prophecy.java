@@ -22,7 +22,7 @@ import java.util.Set;
  * A prophecy (Wave D, step 12): the Seer's way of guiding a player to discover something, then research it. Declared in
  * {@code EidolonUnchainedEvents.seer(e => e.prophecy(id)…)}. He offers it in his voice; yes hands over a sealed letter
  * tied to the player (its clue and progress in the tooltip); when every objective is met the letter unseals, and
- * opening it types his message and turns it into research notes for {@link #research} (the real reward, at the table).
+ * opening it plays the letter (its {@link #letter}, else the message, written on the page) and turns it into research notes for {@link #research} (the real reward, at the table).
  */
 public final class Prophecy extends TaskBuilder<Prophecy> {
     public static final Set<String> NEAR_KINDS = Set.of("structure", "block", "biome");
@@ -61,7 +61,7 @@ public final class Prophecy extends TaskBuilder<Prophecy> {
         return this;
     }
 
-    @Info("His message, typed across the screen when the unsealed letter is opened (lang keys or text)")
+    @Info("His message: written on the opened letter's page, or, when the prophecy has its own .letter, typed across the screen once it burns (lang keys or text)")
     public Prophecy message(String... lines) {
         this.message = List.of(lines);
         return this;
@@ -138,7 +138,7 @@ public final class Prophecy extends TaskBuilder<Prophecy> {
         var seerId = Tasks.seer(player, id);
         var seer = seerId != null && player.serverLevel().getEntity(seerId) instanceof SeerEntity s ? s : null;
         Tasks.finish(player, id);
-        if (!message.isEmpty()) Seers.speakAsSeer(player, seer, message, false);
+        if (!message.isEmpty() && !letter.isEmpty()) Seers.speakAsSeer(player, seer, message, false);   // without its own .letter, the letter already said it
         runOnComplete(new EventContext("prophecy").player(player).id(id).with("prophecy", id));
         Seers.onCompleted.run(player, seer, id);
     }

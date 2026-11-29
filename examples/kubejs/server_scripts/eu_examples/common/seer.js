@@ -1,7 +1,8 @@
 // Wave D example: the Seer (server scripts). He visits villages (config seer.visitChance) or appears through a
 // discovery's .summonSeer(chance). Right-click him for a prophecy (answer yes or no in chat); sneak + right-click to trade.
 // Yes gives a sealed letter: its tooltip shows the clue and progress; when every objective is met it unseals, and
-// opening it types his message and turns it into research notes. Lines are plain text here (lang keys work too).
+// opening it writes its letter (default: his message) on the page, the words flash, it burns and becomes research notes.
+// Lines are plain text here (lang keys work too).
 var C = EidolonUnchained.conditions
 var T = EidolonUnchained.tasks
 
@@ -17,6 +18,7 @@ EidolonUnchainedEvents.seer(event => {
         .objective(T.structure('#minecraft:mineshaft'))
         .objective(T.kill('minecraft:zombie', 3))
         .message('You walked among them and came back.', 'Read what I wrote for you: it is the start of a craft.')
+        .letter('The dead keep what the living bury.', 'Carry it, %s.')   // written on the page; the message is then said once it burns
         .research('eu_examples:necromantic_rites')
 
     // Getting started: a god's scripture for those who know its sign. The Light's book waits for the Sacred sign,

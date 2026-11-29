@@ -73,7 +73,7 @@ public final class SeerGameTests {
             BURN = rl("eu_probe:burn"), CHAIN_A = rl("eu_probe:chain_a"), CHAIN_B = rl("eu_probe:chain_b"), NEAR_BLOCK = rl("eu_probe:near_block"),
             NEAR_BIOME = rl("eu_probe:near_biome"), STAY = rl("eu_probe:stay"), REISSUE = rl("eu_probe:reissue"), FATE_C = rl("eu_probe:fate_c"),
             OPEN_DROP = rl("eu_probe:open_drop"), OPEN_STRANGER = rl("eu_probe:open_stranger"), OPEN_TWICE = rl("eu_probe:open_twice"),
-            OPEN_BURNT = rl("eu_probe:open_burnt");
+            OPEN_BURNT = rl("eu_probe:open_burnt"), LETTER_TEXT = rl("eu_probe:letter_text"), OWNER_GONE = rl("eu_probe:owner_gone");
     private static final List<String> RAN = new ArrayList<>();
     private static boolean declared;
 
@@ -89,6 +89,7 @@ public final class SeerGameTests {
         t.add(test("prophecy_give_up", SeerGameTests::prophecyGiveUp));
         t.add(test("prophecy_burn", SeerGameTests::prophecyBurn));
         t.add(test("letter_open_cases", SeerGameTests::letterOpenCases));
+        t.add(test("letter_text_and_owner", SeerGameTests::letterTextAndOwner));
         t.add(test("prophecy_chain_near", SeerGameTests::prophecyChainNear));
         t.add(test("repel", SeerGameTests::repel));
         t.add(test("stays_while_pending", SeerGameTests::staysWhilePending));
@@ -141,6 +142,8 @@ public final class SeerGameTests {
         probe(REISSUE, 2);
         Tasks.declare(new Fate(FATE_C)).objective(T.kill("minecraft:zombie", 3));
         for (var id : List.of(OPEN_DROP, OPEN_STRANGER, OPEN_TWICE, OPEN_BURNT)) probe(id, 1).research(RITES.toString());
+        probe(LETTER_TEXT, 1).message("probe said").letter("probe letter for %s");
+        probe(OWNER_GONE, 1);
     }
 
     /** The example pack's prophecies stay out of a probe test (a full run's world can have a mineshaft near the test). */
@@ -324,7 +327,7 @@ public final class SeerGameTests {
             check(h, p.getMainHandItem() == letter && Tasks.isActive(p, ACCEPT), "before the clip ends it is still the letter");
             var result = openNow(h, p, letter);
             check(h, result.is(Registry.RESEARCH_NOTES.get()) && RITES.toString().equals(result.getTag().getString("research")), "the letter becomes research notes, got " + result);
-            check(h, heard(p).contains("probe message"), "his message is typed out");
+            check(h, !heard(p).contains("probe message"), "without its own .letter the message is not said again (the page said it)");
             check(h, !Tasks.isActive(p, ACCEPT) && Tasks.completed(p, ACCEPT) == 1, "fulfilled");
             check(h, RAN.contains("accept") && RAN.contains("completed " + ACCEPT + true), "the script reward and prophecyCompleted ran, got " + RAN);
             check(h, !Seers.offerable(seer, p).stream().anyMatch(x -> x.id.equals(ACCEPT)), "a once prophecy is not offered again");
@@ -802,13 +805,58 @@ public final class SeerGameTests {
             h.succeed();
         } finally {
             Tasks.declare(new Fate(FATE_C)).objective(T.kill("minecraft:zombie", 3));
-        for (var id : List.of(OPEN_DROP, OPEN_STRANGER, OPEN_TWICE, OPEN_BURNT)) probe(id, 1).research(RITES.toString());
+            leave(p);
+        }
+    }
+
+    /**
+     * .letter is what the page shows (%s = the player) and the .message is then said; a letter from before GeckoLib gets its
+     * id on the next tick; a dead or offline owner's letter burnt on the ground is not lost.
+     */
+    private static void letterTextAndOwner(GameTestHelper h) {
+        declare();
+        var seer = seer(h);
+        var p = isolated(player(h));
+        var level = h.getLevel();
+        var at = h.absoluteVec(new net.minecraft.world.phys.Vec3(5, 1, 5));
+        try {
+            var letter = acceptByTalk(h, seer, p, LETTER_TEXT);
+            letter.getTag().remove(software.bernie.geckolib.animatable.GeoItem.ID_NBT_KEY);
+            p.getInventory().tick();
+            check(h, software.bernie.geckolib.animatable.GeoItem.getId(letter) != Long.MAX_VALUE, "an old letter without an animation id gets one");
+            kill(h, p, EntityType.ZOMBIE);
+            p.getInventory().removeItem(letter);
+            p.setItemInHand(InteractionHand.MAIN_HAND, letter);
+            letter.use(level, p, InteractionHand.MAIN_HAND);
+            var page = letter.getTag().getList("letter", net.minecraft.nbt.Tag.TAG_STRING);
+            var written = page.size() == 1 ? Component.Serializer.fromJson(page.getString(0)).getString() : "";
+            check(h, written.equals("probe letter for " + p.getGameProfile().getName()), ".letter, not the message, with %s = the player, got " + page);
+            heard(p);
+            openNow(h, p, letter);
+            check(h, Tasks.completed(p, LETTER_TEXT) == 1 && heard(p).contains("probe said"), "with its own .letter, the message is said once it burns");
+            // the owner dead, then offline: a letter burnt on the ground waits for them
+            var gone = acceptByTalk(h, seer, p, OWNER_GONE);
+            p.getInventory().removeItem(gone);
+            p.setHealth(0);
+            var a = new ItemEntity(level, at.x, at.y, at.z, gone.copy());
+            level.addFreshEntity(a);
+            a.hurt(level.damageSources().inFire(), 10);
+            p.setHealth(20);
+            check(h, a.isRemoved() && Tasks.isActive(p, OWNER_GONE) && !Tasks.isLost(p, OWNER_GONE), "a dead owner's letter burns without losing the prophecy");
+            var offline = gone.copy();
+            offline.getTag().putUUID("owner", java.util.UUID.randomUUID());
+            var b = new ItemEntity(level, at.x, at.y, at.z, offline);
+            level.addFreshEntity(b);
+            b.hurt(level.damageSources().inFire(), 10);
+            check(h, b.isRemoved() && Tasks.isActive(p, OWNER_GONE), "an offline owner's letter burns without a lookup failing");
+            h.succeed();
+        } finally {
+            seer.discard();
             leave(p);
         }
     }
 
     // ---- 4. the example pack ----
-
     /** The example book prophecies (Sacred / Wicked), bones_beneath's .near, and the Light's fate chain. */
     private static void examples(GameTestHelper h) {
         var seer = seer(h);
@@ -816,7 +864,7 @@ public final class SeerGameTests {
         EUGameTests.atNight(h, x -> {
             try {
                 var bones = Seers.find(rl("eu_examples:bones_beneath"));
-                check(h, bones != null && "structure".equals(bones.near[0]) && RITES.equals(bones.research), "bones_beneath waits for a mineshaft near him");
+                check(h, bones != null && "structure".equals(bones.near[0]) && RITES.equals(bones.research) && bones.letter.size() == 2, "bones_beneath waits for a mineshaft near him, with its own letter");
                 var light = rl("eu_examples:scripture_of_light");
                 var dark = rl("eu_examples:scripture_of_dark");
                 check(h, !ids(seer, p).contains(light) && !ids(seer, p).contains(dark), "no sign known: no book prophecy");

@@ -53,8 +53,8 @@ import java.util.function.Consumer;
 public final class SealedLetterItem extends Item implements GeoItem {
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, EidolonUnchained.MOD_ID);
     public static final RegistryObject<SealedLetterItem> LETTER = ITEMS.register("sealed_letter", SealedLetterItem::new);
-    /** The open sequence, in ticks: the open clip (36 frames at 24 fps), the flash, the burn. */
-    public static final int UNFOLD = 30, FLASH = 6, BURN = 24;
+    /** The open sequence, in ticks: the open clip (36 frames at 24 fps), the words' flash (the Seer's foresee sign, ~1.29 s), the burn. */
+    public static final int UNFOLD = 30, FLASH = 26, BURN = 24;
 
     /** The hand writes about a character a tick, never quicker than 3 s nor slower than 5 s; nothing to write, no wait. */
     public static int writeTicks(int chars) {
@@ -85,12 +85,33 @@ public final class SealedLetterItem extends Item implements GeoItem {
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         RawAnimation sealed = RawAnimation.begin().thenLoop("animation.sealed_letter.sealed");
         RawAnimation open = RawAnimation.begin().thenPlayAndHold("animation.sealed_letter.open");
-        controllers.add(new AnimationController<>(this, "letter", 0, state -> {
+        controllers.add(new Seeking(this, state -> {
             var stack = state.getData(DataTickets.ITEMSTACK);
             var view = state.getData(DataTickets.ITEM_RENDER_PERSPECTIVE);
             boolean icon = view == ItemDisplayContext.GUI || view == ItemDisplayContext.FIXED;
-            return state.setAndContinue(!icon && stack != null && isOpening(stack) ? open : sealed);
+            boolean opening = !icon && stack != null && isOpening(stack);
+            // a viewer who first sees it mid-sequence starts the clip where the sequence is
+            ((Seeking) state.getController()).skip = opening ? Math.max(0, com.bluelotuscoding.eidolonunchained.client.SealedLetterRenderer.age(stack, view)) : 0;
+            return state.setAndContinue(opening ? open : sealed);
         }));
+    }
+
+    /** The letter's controller: a newly started clip begins {@code skip} ticks in. */
+    private static final class Seeking extends AnimationController<SealedLetterItem> {
+        double skip;
+
+        Seeking(SealedLetterItem item, AnimationStateHandler<SealedLetterItem> handler) {
+            super(item, "letter", 0, handler);
+        }
+
+        @Override
+        protected double adjustTick(double tick) {
+            // only the reset that starts a clip running (the transition's reset must return 0, or the clip is never polled)
+            if (!shouldResetTick || getAnimationState() != State.RUNNING || skip <= 0) return super.adjustTick(tick);
+            super.adjustTick(tick);
+            tickOffset -= skip;
+            return skip;
+        }
     }
 
     @Override
@@ -271,8 +292,9 @@ public final class SealedLetterItem extends Item implements GeoItem {
         var level = sp.serverLevel();
         var at = sp.getEyePosition().add(sp.getLookAngle().scale(0.7)).add(0, -0.3, 0);
         if (left == BURN) level.playSound(null, sp.blockPosition(), net.minecraft.sounds.SoundEvents.FIRECHARGE_USE, net.minecraft.sounds.SoundSource.PLAYERS, 0.6F, 1.3F);
-        level.sendParticles(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME, at.x, at.y, at.z, 2, 0.22, 0.25, 0.05, 0.01);
-        level.sendParticles(net.minecraft.core.particles.ParticleTypes.ASH, at.x, at.y + 0.1, at.z, 4, 0.25, 0.25, 0.05, 0.0);
+        // few and small: this close to the eyes every flame reads big (seen in the client capture)
+        if (left % 2 == 0) level.sendParticles(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME, at.x, at.y, at.z, 1, 0.15, 0.15, 0.03, 0.005);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.ASH, at.x, at.y + 0.1, at.z, 2, 0.2, 0.2, 0.04, 0.0);
         if (left % 4 == 0) level.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE, at.x, at.y + 0.2, at.z, 1, 0.15, 0.1, 0.05, 0.01);
     }
 
@@ -312,7 +334,7 @@ public final class SealedLetterItem extends Item implements GeoItem {
         var ownerId = owner(stack);
         if (id == null || ownerId == null || entity.level().getServer() == null) return;
         var owner = entity.level().getServer().getPlayerList().getPlayer(ownerId);
-        if (owner == null) return;                                     // ponytail: offline owner keeps it; add a pending-loss list if it matters
+        if (owner == null || !owner.isAlive()) return;                 // ponytail: an offline or dead owner keeps it; add a pending-loss list if it matters
         if (isOpening(stack)) {
             var notes = read(owner, stack);
             if (!notes.isEmpty() && !owner.getInventory().add(notes)) owner.drop(notes, false);
