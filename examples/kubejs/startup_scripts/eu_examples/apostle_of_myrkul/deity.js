@@ -6,6 +6,7 @@ var C = EidolonUnchained.conditions   // Phase 4 condition library (var: KubeJS 
 // his followers hold while they have that stage (a floor under Eidolon's prayer value; reaching it fills the gap once).
 EidolonUnchained.deity('eu_examples:apostle_of_myrkul')
     .followers('#minecraft:skeletons', 'minecraft:wither')   // Phase 5: these mobs follow the Apostle of Myrkul and may use his power
+    .enthrallAt(30)   // Wave C: his followers above can be enthralled (Eidolon's chant, Blood Bond, summons, rites) only by someone with 30+ reputation with him
     // Phase 5: how the Apostle of Myrkul calls a player (a discovery's .offersPatronage starts it); lines are lang keys or plain text
     .calling({
         greeting: 'eu_examples.calling.apostle_of_myrkul.greeting', question: 'eu_examples.calling.apostle_of_myrkul.question',

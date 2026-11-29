@@ -7,7 +7,8 @@
   "mixins": [
     "AltarEntriesAccessor",
     "BrazierTileEntityMixin",
-    "CenserTileEntityMixin"
+    "CenserTileEntityMixin",
+    "SummonRitualMixin"
   ],
   "client": [
     "CodexGuiAccessor",

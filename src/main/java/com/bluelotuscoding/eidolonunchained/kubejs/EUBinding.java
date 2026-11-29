@@ -153,6 +153,14 @@ public final class EUBinding {
         return com.bluelotuscoding.eidolonunchained.thrall.Thralls.enthrall(owner, target);
     }
 
+    @Info("Summon a mob (any entity type id, bosses too) at a block position: finalized as a summoned mob and enthralled to the owner, as a chant's cast hook would. Returns the entity, or null (nothing spawned) for an unknown type or when the owner is below the .enthrallAt reputation of the god the mob follows")
+    public net.minecraft.world.entity.Entity summon(LivingEntity owner, String entityType, net.minecraft.core.BlockPos pos) {
+        var id = com.bluelotuscoding.eidolonunchained.api.Ids.of(entityType, "entity type");
+        if (!net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.containsKey(id)) throw new IllegalArgumentException("Eidolon Unchained: summon: unknown entity type '" + entityType + "'");
+        var type = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getValue(id);
+        return com.bluelotuscoding.eidolonunchained.thrall.Thralls.summon(owner, type, pos);
+    }
+
     @Info("Eidolon's soul of any living entity: mana, maxMana, takeMana, giveMana, setMaxMana, ethereal health")
     public SoulHelper soul(LivingEntity entity) {
         return EUApi.soul(entity);

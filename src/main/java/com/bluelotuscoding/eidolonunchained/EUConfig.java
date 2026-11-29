@@ -22,6 +22,7 @@ public final class EUConfig {
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends Integer>> PROTECTION_COOLDOWN_TICKS;
     public static final ForgeConfigSpec.BooleanValue PATRON_REQUIRED_FOR_EIDOLON_DEITIES;
     public static final ForgeConfigSpec.DoubleValue DIVINE_WEAKNESS_FLOOR;
+    public static final ForgeConfigSpec.BooleanValue SUMMON_RITUALS_ENTHRALL;
 
     static {
         var b = new ForgeConfigSpec.Builder();
@@ -75,6 +76,11 @@ public final class EUConfig {
         b.push("divine_damage");
         DIVINE_WEAKNESS_FLOOR = b.comment("Lowest effective percent resistance to divine damage after penetration: -1.0 means a weakness can at most double a hit.")
                 .defineInRange("weaknessFloor", -1.0, -10.0, 0.0);
+        b.pop();
+        b.push("thralls");
+        SUMMON_RITUALS_ENTHRALL = b.comment("What Eidolon's own summoning rituals (ritual_brazier_summoning recipes) conjure is enthralled to the player at the brazier.",
+                        "A follower of a god that sets .enthrallAt(n) stays free when that player has less reputation. Turn off to keep Eidolon's behaviour (free mobs).")
+                .define("summonRitualsEnthrall", true);
         b.pop();
         SPEC = b.build();
     }
