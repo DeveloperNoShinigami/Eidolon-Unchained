@@ -2,7 +2,7 @@
 // The platform runs south of where you stand: the goblet altar and a pen of mobs on the left (Blood Bond), a Grave Mender
 // thrall mending a wounded cow in the middle, and a brazier with the Storm Rite's copper already on its stone hands on the right
 // (put the lightning rod in, then light it with the flint and steel).
-// You become the Apostle of Myrkul's follower (reputation 40, his book), know soul/storm/death/blood/wicked with
+// You become the Apostle of the Soul Deity's follower (reputation 40, his book), know soul/storm/death/blood/wicked with
 // G = soul, H = storm, J = death, K = blood, and get 200 mana. It rains, so Call of the Storm answers. Run it again to rebuild.
 const EU_SANDBOX_HELP = [
     '§b[EU sandbox] §7G soul, H storm, J death, K blood. Press X to stop a chant.',
@@ -54,9 +54,9 @@ function euBuildSandbox(player) {
 
     // the player
     const eu = player.data.eidolon
-    run(`eu patron set ${player.username} eu_examples:apostle_of_myrkul`)   // gives his book (codex_books.js)
+    run(`eu patron set ${player.username} eu_examples:apostle_of_the_soul_deity`)   // gives his book (codex_books.js)
     eu.grantResearch('eu_examples:necromantic_rites')
-    eu.setReputation('eu_examples:apostle_of_myrkul', 40)
+    eu.setReputation('eu_examples:apostle_of_the_soul_deity', 40)
     for (const s of ['eidolon:soul', 'eu_examples:storm', 'eidolon:death', 'eidolon:blood', 'eidolon:wicked']) eu.grantSign(s)
     ;['eidolon:soul', 'eu_examples:storm', 'eidolon:death', 'eidolon:blood'].forEach((s, i) => eu.chant.assign(i, s))
     eu.soul().setMaxMana(200); eu.soul().setMana(200)

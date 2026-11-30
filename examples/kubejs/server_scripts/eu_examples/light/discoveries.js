@@ -16,7 +16,7 @@ EidolonUnchainedEvents.discoveries(event => {
     // the Light, ten times at most.
     event.discover('eu_examples:bane_of_the_grave')
         .on('kill')
-        .when(C.entity().patron('eu_examples:apostle_of_myrkul'))
+        .when(C.entity().patron('eu_examples:apostle_of_the_soul_deity'))
         .reputation('eidolon:light', 1)
         .repeatable(10)
 
@@ -25,7 +25,7 @@ EidolonUnchainedEvents.discoveries(event => {
     event.discover('eu_examples:light_remembers_undead').on('kill').when(C.entity().undead()).repeatable()
         .deed('eidolon:light', 'undead_slain')
     event.discover('eu_examples:light_remembers_apostle_followers').on('kill')
-        .when(C.entity().patron('eu_examples:apostle_of_myrkul')).repeatable()
+        .when(C.entity().patron('eu_examples:apostle_of_the_soul_deity')).repeatable()
         .deed('eidolon:light', 'apostle_followers_slain')
 
     // Wave C: speech triggers. The Light speaks when you gain one of its stages (at most once per its speech limit).

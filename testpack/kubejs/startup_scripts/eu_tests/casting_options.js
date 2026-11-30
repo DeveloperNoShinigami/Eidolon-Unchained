@@ -16,7 +16,7 @@ EidolonUnchained.rune('eu_examples:opt_rune_len').sprite('eu_examples:rune/tempe
 // Player gates: deity + minReputation, a canCast and a .requires that a test flips through the player's NBT, clamped shard costs.
 EidolonUnchained.chant('eu_examples:opt_gate')
     .cost(7).delay(3)
-    .deity('eu_examples:apostle_of_myrkul').minReputation(3)
+    .deity('eu_examples:apostle_of_the_soul_deity').minReputation(3)
     .imbueCost(9)          // clamped to 4
     .protectionCost(0)     // clamped to 1
     .canCast((level, pos, player) => !player.persistentData.contains('eu_opt_deny'))
@@ -80,7 +80,7 @@ EidolonUnchained.chant('eu_examples:opt_long').cost(2).delay(2)
 // no melee suppression, the nearest-player policy (any case), a deity (its mobs follow that god).
 EidolonUnchained.caster('eu_examples:opt_caster')
     .chants('eu_examples:opt_mob', 'eu_examples:opt_mob2', 'eu_examples:opt_nomob')
-    .deity('eu_examples:apostle_of_myrkul')
+    .deity('eu_examples:apostle_of_the_soul_deity')
     .mana(80, 0)
     .castInterval(5)
     .signDelay(1)

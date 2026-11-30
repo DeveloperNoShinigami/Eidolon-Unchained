@@ -9,11 +9,11 @@ StartupEvents.registry('block', event => {
         .model('eidolon:item/straw_effigy')
         .tagBlock('minecraft:mineable/pickaxe')
 
-    // Only prayers to the Apostle of Myrkul count here: another god's prayer, sacrifice or incense is refused with an
+    // Only prayers to the Apostle of the Soul Deity count here: another god's prayer, sacrifice or incense is refused with an
     // action-bar line. Eidolon's unholy effigy model, a faint glow (KubeJS lightLevel, 0..1) and a custom shape.
     event.create('eu_examples:apostle_effigy', 'eidolonunchained:effigy')
         .displayName('Effigy of the Apostle')
-        .deity('eu_examples:apostle_of_myrkul')
+        .deity('eu_examples:apostle_of_the_soul_deity')
         .model('eidolon:item/unholy_effigy')
         .lightLevel(0.4)
         .box(2, 0, 4, 10, 16, 12)                  // boxes are authored facing north and turn with the block

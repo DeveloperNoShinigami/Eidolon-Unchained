@@ -1,11 +1,11 @@
 // Phase 3 showcase: the Dark's avatar as an EntityJS GeckoLib entity (user, 2026-09-30: "since we have EntityJS we can use
 // it instead of our own entity model builder, at least for now"). The deity avatar comes from the studio's Blockbench file
 // (geo/animation converted by knowledge/deity-models/tools/bb2gecko.py).
-// Assets live in kubejs/assets/eu_examples/{geo,animations,textures/entity}. The other avatars: apostle_of_myrkul/avatar.js, light/avatar.js.
+// Assets live in kubejs/assets/eu_examples/{geo,animations,textures/entity}. The other avatars: apostle_of_the_soul_deity/avatar.js, light/avatar.js.
 
 StartupEvents.registry('entity_type', event => {
     // ---- deity avatar: idle loop, plus triggerable clips (manifest, speak, bless, depart, walk) ----
-    // Sizes (user, 2026-09-30): the gods stand twice a player (3.6 blocks), the Apostle of Myrkul ten times (18 blocks). The `modelSize`
+    // Sizes (user, 2026-09-30): the gods stand twice a player (3.6 blocks), the Apostle of the Soul Deity ten times (18 blocks). The `modelSize`
     // value is GeckoLib's render scale; the vanilla entity scale does not reach GeckoLib's renderer. `sized` is the hitbox
     // (width, height).
     // figure height at scale 1 (gate excluded): Dark 6.2 blocks

@@ -1,9 +1,9 @@
-// Wave C example: the Apostle of Myrkul's dialogue (server scripts). A lesser god: easy to talk to, quick to speak.
+// Wave C example: the Apostle of the Soul Deity's dialogue (server scripts). A lesser god: easy to talk to, quick to speak.
 // Pray his prayer (soul, wicked, soul) at an effigy, then type a kind.
 var C = EidolonUnchained.conditions
 
 EidolonUnchainedEvents.dialogue(event => {
-    const apostle = event.god('eu_examples:apostle_of_myrkul')
+    const apostle = event.god('eu_examples:apostle_of_the_soul_deity')
         .listen('Ah, %s. Ask, and be quick about it.')
         .fallback('I have nothing to say about that.')
         .speechCooldown(300)                  // he may seek you out every 5 minutes at most
@@ -30,15 +30,15 @@ EidolonUnchainedEvents.dialogue(event => {
 EidolonUnchainedEvents.discoveries(event => {
     // Deed memory: the Apostle counts every villager you kill...
     event.discover('eu_examples:apostle_counts_villagers').on('kill').when(C.entity('minecraft:villager')).repeatable()
-        .deed('eu_examples:apostle_of_myrkul', 'villagers_slain')
+        .deed('eu_examples:apostle_of_the_soul_deity', 'villagers_slain')
 
     // ...and when the time is right he seeks you out, once: five or more, at night, and not mid-fight. If he can't speak
     // yet (his speech limit, or you are talking to another god) it waits for the next check, every 5 seconds.
     event.discover('eu_examples:apostle_seeks_the_killer').on('time')
-        .when(C.player().deed('eu_examples:apostle_of_myrkul', 'villagers_slain', 5))
+        .when(C.player().deed('eu_examples:apostle_of_the_soul_deity', 'villagers_slain', 5))
         .when(C.night())
         .when(C.player().inCombat().not())
-        .speaks('eu_examples:apostle_of_myrkul', '%deed:villagers_slain% living souls, %s. You harvest well.',
+        .speaks('eu_examples:apostle_of_the_soul_deity', '%deed:villagers_slain% living souls, %s. You harvest well.',
             'Come to my effigy. I have work for such hands.')
         .run(ctx => {
             // Wave D: offer a fate here, e.g. EidolonUnchained.fate('eu_examples:the_harvest').offer(ctx.player)

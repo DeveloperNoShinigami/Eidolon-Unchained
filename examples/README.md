@@ -5,12 +5,12 @@ Copy `kubejs/` over your instance's `kubejs/` folder. Everything is declared in 
 ## Layout
 
 The scripts sit in an `eu_examples/` folder under each script type (KubeJS loads subfolders recursively), split by god:
-`common/` holds what is shared or not tied to one god, and `apostle_of_myrkul/`, `light/` and `dark/` hold everything about that god.
+`common/` holds what is shared or not tied to one god, and `apostle_of_the_soul_deity/`, `light/` and `dark/` hold everything about that god.
 
 | Folder | startup_scripts | server_scripts |
 |---|---|---|
 | `common/` | `smoke.js`, `signs_runes.js` (Storm sign, Tempest rune), `research.js` (Necromantic Rites), `chants.js` (call_storm), `rites.js` (Storm Rite, Renunciation), `codex.js` (Storm and pantheon chapters) | `smoke.js`, `chants.js` (call_storm and command chant recipes, chant events, golden sword imbue), `rituals.js` (Storm Rite, crafting ritual, Renunciation), `discoveries.js` (sea_memory, deep_dark_whispers, storm_rite_favor, discovery events), `followers.js`, `player_helpers.js` |
-| `apostle_of_myrkul/` | `deity.js`, `chants.js` (bone_shield, grave_curse, apostle_of_myrkul_prayer, bone_volley), `rites.js` (Pact of the Grave), `avatar.js` (avatar and bone spear), `hexblade.js` (bone blade), `codex.js` (Necromancy category and chapter) | `recipes.js` (chant, imbue, protect and Pact recipes), `discoveries.js` (forgotten_lore, thrall_master, fortress_omen, apostle_of_myrkul_calls) |
+| `apostle_of_the_soul_deity/` | `deity.js`, `chants.js` (bone_shield, grave_curse, apostle_of_the_soul_deity_prayer, bone_volley), `rites.js` (Pact of the Grave), `avatar.js` (avatar and bone spear), `hexblade.js` (bone blade), `codex.js` (Necromancy category and chapter) | `recipes.js` (chant, imbue, protect and Pact recipes), `discoveries.js` (forgotten_lore, thrall_master, fortress_omen, apostle_of_the_soul_deity_calls) |
 | `light/` | `deity.js`, `avatar.js`, `rites.js` (Vow of Light) | `recipes.js` (Vow of Light), `discoveries.js` (light_calls, bane_of_the_grave) |
 | `dark/` | `deity.js`, `avatar.js`, `rites.js` (Vow of Night), `chants.js` (dark_rebuke, shadow_bolt, the dark_caster profile) | `recipes.js` (chant and Vow of Night recipes), `discoveries.js` (dark_calls) |
 
@@ -79,12 +79,12 @@ one soul shard (its `.protectionCost`). Wear it and get hit: the chant's targete
 pays the level's mana share, and the signs flash over the wearer. Test shortcut:
 
 ```
-/give @p minecraft:iron_chestplate{Enchantments:[{id:"eidolonunchained:deitys_protection",lvl:2}],eidolonunchained:{v:1,protection:{chant:"eu_examples:grave_curse",deity:"eu_examples:apostle_of_myrkul"}}}
+/give @p minecraft:iron_chestplate{Enchantments:[{id:"eidolonunchained:deitys_protection",lvl:2}],eidolonunchained:{v:1,protection:{chant:"eu_examples:grave_curse",deity:"eu_examples:apostle_of_the_soul_deity"}}}
 ```
 
 ## Trying a scripted hexblade (Phase 3, Hexblades Renewed's system with any deity)
 
-`eu_examples:bone_blade` is bound to the Apostle of Myrkul. Right-click awakens it (only when fully charged); awakened it drains energy each tick, hits restore some, and the extra damage scales with your devotion to the Apostle of Myrkul. Hold Shift on the tooltip for the numbers. It can also be imbued like any weapon (then right-click casts; sneak + right-click awakens).
+`eu_examples:bone_blade` is bound to the Apostle of the Soul Deity. Right-click awakens it (only when fully charged); awakened it drains energy each tick, hits restore some, and the extra damage scales with your devotion to the Apostle of the Soul Deity. Hold Shift on the tooltip for the numbers. It can also be imbued like any weapon (then right-click casts; sneak + right-click awakens).
 
 ```
 /give @p eu_examples:bone_blade
@@ -92,12 +92,12 @@ pays the level's mana share, and the signs flash over the wearer. Test shortcut:
 
 ## Deity avatars and a GeckoLib projectile (EntityJS)
 
-The three studio models are registered through EntityJS (`startup_scripts/eu_examples/{apostle_of_myrkul,light,dark}/avatar.js`); the geo/animation files were
+The three studio models are registered through EntityJS (`startup_scripts/eu_examples/{apostle_of_the_soul_deity,light,dark}/avatar.js`); the geo/animation files were
 converted from the Blockbench projects with `knowledge/deity-models/tools/bb2gecko.py`. Idle loops; the other clips are
 triggerable controllers named after the clip.
 
 ```
-/summon eu_examples:apostle_of_myrkul_avatar
+/summon eu_examples:apostle_of_the_soul_deity_avatar
 ```
 
 ```
@@ -109,16 +109,16 @@ triggerable controllers named after the clip.
 ```
 
 Play a clip from a server script: `entity.triggerAnim('manifest', 'manifest')` (controller name, trigger name), e.g.
-`EntityEvents.spawned('eu_examples:apostle_of_myrkul_avatar', e => e.entity.triggerAnim('manifest', 'manifest'))`.
+`EntityEvents.spawned('eu_examples:apostle_of_the_soul_deity_avatar', e => e.entity.triggerAnim('manifest', 'manifest'))`.
 
-The bone spear is a GeckoLib projectile (`eu_examples:bone_spear`) thrown by the Apostle of Myrkul's chant `bone_volley`
+The bone spear is a GeckoLib projectile (`eu_examples:bone_spear`) thrown by the Apostle of the Soul Deity's chant `bone_volley`
 (soul, wicked, soul): `EidolonUnchained.projectile(caster).entity('eu_examples:bone_spear').speed(1.8).shoot()`.
 
 ## Conditions, events and discoveries (Phase 4)
 
 `server_scripts/eu_examples/*/discoveries.js`: walk into any ocean for the first test (a fact and an action-bar line); the others
 need the Deep Dark, a zombie named "The Forgotten" (`/summon minecraft:zombie ~ ~ ~ {CustomName:'"The Forgotten"'}`),
-the Storm Rite, Eidolon's enthrall chant on an undead, or a Nether fortress with 10 reputation with the Apostle of Myrkul (Eidolon caps the Dark at 3 until "Sacrifice Mob" is known).
+the Storm Rite, Eidolon's enthrall chant on an undead, or a Nether fortress with 10 reputation with the Apostle of the Soul Deity (Eidolon caps the Dark at 3 until "Sacrifice Mob" is known).
 
 ```
 /eu discoveries list

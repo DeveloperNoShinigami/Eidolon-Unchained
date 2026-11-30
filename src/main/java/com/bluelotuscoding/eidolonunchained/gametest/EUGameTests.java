@@ -42,7 +42,7 @@ import java.util.function.Consumer;
 
 /**
  * In-game proofs of the example pack ({@code gradlew runGameTestServer}): research found by triggers and its task sets,
- * the Eldritch Deity's calling, stages and followers, and the Apostle of Myrkul's ids. Each test uses its own fresh
+ * the Eldritch Deity's calling, stages and followers, and the Apostle of the Soul Deity's ids. Each test uses its own fresh
  * player (a real ServerPlayer in the player list, so kills fire EU's real events) and removes it when done. The example
  * scripts must be loaded (the dev run folders link {@code examples/kubejs}).
  */
@@ -51,7 +51,7 @@ public final class EUGameTests {
     private static final String STRUCTURE = EidolonUnchained.MOD_ID + ":empty";
     private static final ResourceLocation RITES = rl("eu_examples:necromantic_rites");
     private static final ResourceLocation ELDRITCH = rl("eu_examples:eldritch_deity");
-    private static final ResourceLocation APOSTLE = rl("eu_examples:apostle_of_myrkul");
+    private static final ResourceLocation APOSTLE = rl("eu_examples:apostle_of_the_soul_deity");
     private static final Map<UUID, EmbeddedChannel> CHANNELS = new ConcurrentHashMap<>();
 
     @GameTestGenerator
@@ -211,14 +211,12 @@ public final class EUGameTests {
         h.succeed();
     }
 
-    // ---- the Apostle of Myrkul ----
+    // ---- the Apostle of the Soul Deity ----
 
     private static void apostleIds(GameTestHelper h) {
         var level = h.getLevel();
-        check(h, Deities.find(APOSTLE) != null, "the Apostle of Myrkul is registered");
-        check(h, Deities.find(rl("eu_examples:myrkul")) == null, "the old id eu_examples:myrkul is gone");
-        check(h, ForgeRegistries.ENTITY_TYPES.containsKey(rl("eu_examples:apostle_of_myrkul_avatar")), "his avatar entity is registered");
-        check(h, !ForgeRegistries.ENTITY_TYPES.containsKey(rl("eu_examples:myrkul_avatar")), "the old avatar id is gone");
+        check(h, Deities.find(APOSTLE) != null, "the Apostle of the Soul Deity is registered");
+        check(h, ForgeRegistries.ENTITY_TYPES.containsKey(rl("eu_examples:apostle_of_the_soul_deity_avatar")), "his avatar entity is registered");
         check(h, ForgeRegistries.ITEMS.containsKey(rl("eu_examples:bone_blade")), "the Bone Blade is registered");
         for (var chant : List.of("bone_shield", "grave_curse", "bone_volley"))
             check(h, Spells.find(rl("eu_examples:" + chant)) != null, "chant " + chant + " is registered");

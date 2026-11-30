@@ -1,6 +1,6 @@
 // Phase 3 example: a scripted hexblade. Hexblades Renewed's weapon system (awaken on right-click, devotion-scaled
 // power, durability as the energy pool, no invulnerability frames, on-hit effects, dialogue) bound to ANY deity:
-// here the Apostle of Myrkul. It is a KubeJS item of type 'eidolonunchained:hexblade', so texture, name and tier come from KubeJS.
+// here the Apostle of the Soul Deity. It is a KubeJS item of type 'eidolonunchained:hexblade', so texture, name and tier come from KubeJS.
 StartupEvents.registry('item', event => {
     event.create('eu_examples:bone_blade', 'eidolonunchained:hexblade')
         .displayName('Bone Blade of the Apostle')
@@ -16,7 +16,7 @@ StartupEvents.registry('item', event => {
         .attackDamageBaseline(4)                 // dormant damage = baseline + tier bonus
         .speedBaseline(-2.4)
         .maxDamage(1250)                         // the energy pool (drains while awakened, recharges while dormant)
-        .deity('eu_examples:apostle_of_myrkul')             // required: devotion with the Apostle of Myrkul scales the awakened powers
+        .deity('eu_examples:apostle_of_the_soul_deity')             // required: devotion with the Apostle of the Soul Deity scales the awakened powers
         .rechargePerTick(5).drainPerTick(2).hitEnergy(10)
         .elementalRatio(10)                      // elemental power = devotion / 10
         .divineDamage('eu_examples:necrotic')   // which of the god's divine damages (default: the first it owns): awakened, the whole hit (damage + elemental power) is necrotic
@@ -31,7 +31,7 @@ StartupEvents.registry('item', event => {
             if (awakened && player.age % 40 == 0) player.potionEffects.add('minecraft:speed', 45, 0)
         })
         .dialogue('The grave is patient. I am not.', 'Feed me, and I will remember you.', 'Bones know the way home.')
-        .flavor('A blade that hums with the Apostle of Myrkul\'s hunger.')
+        .flavor('A blade that hums with the Apostle of the Soul Deity\'s hunger.')
         .awakenedTooltip('Awakened hits wither the target')
         .textColor(0x9AC7A0)
 })
@@ -50,7 +50,7 @@ StartupEvents.registry('item', event => {
         .displayName('Hollow Blade')
         .texture('eu_examples:item/bone_blade')
         .tier('iron')
-        .deity('eu_examples:apostle_of_myrkul')
+        .deity('eu_examples:apostle_of_the_soul_deity')
         .elementalRatio(0)
         .noInvulnerabilityFrames(false)
         .talkOnAwaken(false)

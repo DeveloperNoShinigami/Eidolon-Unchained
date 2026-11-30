@@ -24,10 +24,10 @@ EidolonUnchainedEvents.discoveries(event => {
         .on('structure', 'minecraft:ancient_city')
         .summonSeer(0.25)
 
-    // Every Storm Rite you finish pleases the Apostle of Myrkul a little.
+    // Every Storm Rite you finish pleases the Apostle of the Soul Deity a little.
     event.discover('eu_examples:storm_rite_favor')
         .on('ritual', 'eu_examples:storm_rite')
-        .reputation('eu_examples:apostle_of_myrkul', 5)
+        .reputation('eu_examples:apostle_of_the_soul_deity', 5)
         .message('eu_examples.discovery.storm_rite')
         .repeatable()
 })

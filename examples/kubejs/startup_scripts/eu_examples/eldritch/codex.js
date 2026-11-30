@@ -1,4 +1,4 @@
-// Phase 6 example: the Eldritch Deity's lore, in his own codex book (see apostle_of_myrkul/codex.js for how books work).
+// Phase 6 example: the Eldritch Deity's lore, in his own codex book (see apostle_of_the_soul_deity/codex.js for how books work).
 StartupEvents.registry('item', event => {
     event.create('eu_examples:scripture_of_the_deep', 'eidolonunchained:codex_book').geoModel('eu_examples:scripture_of_the_deep')
 })

@@ -67,7 +67,7 @@ import java.util.function.Consumer;
 
 /**
  * In-game proofs of imbued weapons, Deity's Protection, divine damage and scripted hexblades (D42-D45, D48, D50-D56),
- * against the example pack (the dev run folders link {@code examples/kubejs}): the Apostle of Myrkul, his necrotic
+ * against the example pack (the dev run folders link {@code examples/kubejs}): the Apostle of the Soul Deity, his necrotic
  * damage and devotion curve {@code [[0,1.0],[25,1.15],[100,2.0]]}, his chants and the Bone Blade. Each test uses its own
  * player and mobs (NoAI) and removes the player when done. Damage is measured as health lost on an iron golem with
  * 1000 max health (no armour, no reductions), with Eidolon's magic power multiplier (normally 1) folded in.
@@ -75,7 +75,7 @@ import java.util.function.Consumer;
 @GameTestHolder(EidolonUnchained.MOD_ID)
 public final class WeaponsGameTests {
     private static final String STRUCTURE = EidolonUnchained.MOD_ID + ":empty";
-    private static final ResourceLocation APOSTLE = EUGameTests.rl("eu_examples:apostle_of_myrkul");
+    private static final ResourceLocation APOSTLE = EUGameTests.rl("eu_examples:apostle_of_the_soul_deity");
     private static final ResourceLocation NECROTIC = EUGameTests.rl("eu_examples:necrotic");
     private static final ResourceLocation UMBRAL = EUGameTests.rl("eu_examples:umbral");
     private static final ResourceLocation CALL_STORM = EUGameTests.rl("eu_examples:call_storm");
@@ -241,7 +241,7 @@ public final class WeaponsGameTests {
         h.succeed();
     }
 
-    /** apostle_of_myrkul/recipes.js: protect('eu_examples:grave_curse', '#forge:armors/chestplates', 1) pins chest armour to grave_curse. */
+    /** apostle_of_the_soul_deity/recipes.js: protect('eu_examples:grave_curse', '#forge:armors/chestplates', 1) pins chest armour to grave_curse. */
     private static void protectChestplatePinned(GameTestHelper h) {
         var chest = protectionPiece(Items.DIAMOND_CHESTPLATE, 1);
         var curse = worktable(h, chest, scroll(h, GRAVE_CURSE), 1);

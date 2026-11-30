@@ -4,4 +4,4 @@
 //   target.attack(EidolonUnchained.damageSource('eu_examples:necrotic', caster), 6)
 // Only the Apostle's followers deal it at full power; their reputation with him scales it (his .devotion curve in deity.js).
 EidolonUnchained.divineDamage('eu_examples:necrotic')
-    .deity('eu_examples:apostle_of_myrkul')
+    .deity('eu_examples:apostle_of_the_soul_deity')

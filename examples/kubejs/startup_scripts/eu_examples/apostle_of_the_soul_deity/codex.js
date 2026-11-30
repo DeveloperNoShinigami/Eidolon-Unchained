@@ -12,15 +12,15 @@ EidolonUnchained.codex.category('eu_examples:necromancy')
     .book('eu_examples:scripture_of_the_apostle')            // the book id; here the same as its item's id
     .icon('minecraft:wither_skeleton_skull')
     .color(111, 245, 216)
-    .entry('eu_examples:apostle_of_myrkul_lore')
+    .entry('eu_examples:apostle_of_the_soul_deity_lore')
 
-EidolonUnchained.codex.chapter('eu_examples:apostle_of_myrkul_lore')
+EidolonUnchained.codex.chapter('eu_examples:apostle_of_the_soul_deity_lore')
     .icon('minecraft:wither_skeleton_skull')
-    .titlePage('eu_examples.codex.apostle_of_myrkul.intro', 'minecraft:wither_skeleton_skull')
-    .textPage('eu_examples.codex.apostle_of_myrkul.body')
-    .entityPage('eu_examples:apostle_of_myrkul_avatar', { text: 'eu_examples.codex.apostle_of_myrkul.avatar', rotate: -20,
+    .titlePage('eu_examples.codex.apostle_of_the_soul_deity.intro', 'minecraft:wither_skeleton_skull')
+    .textPage('eu_examples.codex.apostle_of_the_soul_deity.body')
+    .entityPage('eu_examples:apostle_of_the_soul_deity_avatar', { text: 'eu_examples.codex.apostle_of_the_soul_deity.avatar', rotate: -20,
         animation: 'manifest', then: 'idle', arrivalScale: 0.9, hideBelowGround: true })   // rises out of his rift, then idles at full size
-    .ritualPage('eu_examples:pact_of_the_grave')     // Phase 5: pledges the performer to the Apostle of Myrkul
+    .ritualPage('eu_examples:pact_of_the_grave')     // Phase 5: pledges the performer to the Apostle of the Soul Deity
 
 // The Storm sign is his (his first stage requires it), so its chapter lives in his book: the sign, its chant and its rite together
 EidolonUnchained.codex.chapter('eu_examples:storm_lore')

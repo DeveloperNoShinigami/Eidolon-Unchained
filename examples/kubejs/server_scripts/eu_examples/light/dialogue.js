@@ -47,5 +47,5 @@ EidolonUnchainedEvents.dialogue(event => {
 
     // typed talk: any of these words in what you type
     light.topic('undead', 'zombie', 'skeleton', 'the dead').answer('They are souls that forgot the way. Put them to rest.')
-    light.topic('apostle', 'myrkul').answer('He keeps what should be let go. You have stopped %deed:apostle_followers_slain% of his.')
+    light.topic('apostle', 'soul deity').answer('He keeps what should be let go. You have stopped %deed:apostle_followers_slain% of his.')
 })

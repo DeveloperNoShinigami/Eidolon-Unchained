@@ -4,7 +4,7 @@ StartupEvents.registry('item', event => {
     event.create('eu_examples:counting_blade', 'eidolonunchained:hexblade')
         .texture('eu_examples:item/bone_blade')
         .tier('iron')
-        .deity('eu_examples:apostle_of_myrkul')
+        .deity('eu_examples:apostle_of_the_soul_deity')
         .onHit((stack, target, attacker, awakened) => {
             target.persistentData.putInt('eu_hexblade_hits', target.persistentData.getInt('eu_hexblade_hits') + 1)
             target.persistentData.putBoolean('eu_hexblade_awakened', awakened)

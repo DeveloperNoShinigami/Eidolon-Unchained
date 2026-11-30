@@ -177,7 +177,7 @@ public class AnimatedEntityPage extends EntityPage {
         return clips.getAnimation(main).length();
     }
 
-    /** {@code 'manifest'} finds {@code 'animation.apostle_of_myrkul.manifest'}; a full clip name is used as is. */
+    /** {@code 'manifest'} finds {@code 'animation.apostle_of_the_soul_deity.manifest'}; a full clip name is used as is. */
     private static String clip(BakedAnimations clips, String name) {
         if (clips == null) return null;
         if (clips.animations().containsKey(name)) return name;

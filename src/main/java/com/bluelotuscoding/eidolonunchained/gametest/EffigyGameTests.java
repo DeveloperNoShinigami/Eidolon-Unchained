@@ -57,7 +57,7 @@ public final class EffigyGameTests {
     private static final ResourceLocation PLAIN = rl("eu_examples:plain_effigy");
     private static final ResourceLocation APOSTLE_EFFIGY = rl("eu_examples:apostle_effigy");
     private static final ResourceLocation GEO_EFFIGY = rl("eu_examples:placeholder_effigy");
-    private static final ResourceLocation APOSTLE = rl("eu_examples:apostle_of_myrkul");
+    private static final ResourceLocation APOSTLE = rl("eu_examples:apostle_of_the_soul_deity");
     private static final ResourceLocation DARK = Deities.DARK_DEITY.getId();
     private static final ResourceLocation LIGHT = Deities.LIGHT_DEITY.getId();
     private static final BlockPos ALTAR = new BlockPos(4, 1, 4);

@@ -4,7 +4,7 @@ import com.bluelotuscoding.eidolonunchained.damage.DivineDamages;
 import dev.latvian.mods.kubejs.typings.Info;
 
 /**
- * {@code EidolonUnchained.divineDamage('eu_examples:necrotic').deity('eu_examples:apostle_of_myrkul')} (startup scripts): a named
+ * {@code EidolonUnchained.divineDamage('eu_examples:necrotic').deity('eu_examples:apostle_of_the_soul_deity')} (startup scripts): a named
  * divine damage owned by a god. EU generates its damage type and the attributes {@code <id>_damage} and
  * {@code <id>_resistance}; dealing it is plain KubeJS: {@code target.hurt(EidolonUnchained.damageSource(id, caster), n)}.
  */

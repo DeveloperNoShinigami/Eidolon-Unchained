@@ -58,7 +58,7 @@ import static com.bluelotuscoding.eidolonunchained.gametest.EUGameTests.rl;
 @GameTestHolder(EidolonUnchained.MOD_ID)
 public final class ThrallGameTests {
     private static final String STRUCTURE = EidolonUnchained.MOD_ID + ":empty";
-    private static final ResourceLocation APOSTLE = rl("eu_examples:apostle_of_myrkul");
+    private static final ResourceLocation APOSTLE = rl("eu_examples:apostle_of_the_soul_deity");
     /** A free (no pledge needed) probe god whose followers are rabbits; enthrallAt(10). Declared through the builder on first use. */
     static final ResourceLocation GOD = rl("eu_probe:thrall_god");
     /** A probe god declared plain, then extended with {@code .enthrallAt(7)} (the extendDeity path); its followers are cod. */
@@ -191,7 +191,7 @@ public final class ThrallGameTests {
         }
     }
 
-    /** The example Apostle of Myrkul sets .enthrallAt(30) for his skeleton followers; Blood Bond's husks are not his followers. */
+    /** The example Apostle of the Soul Deity sets .enthrallAt(30) for his skeleton followers; Blood Bond's husks are not his followers. */
     private static void enthrallAtApostle(GameTestHelper h) {
         var p = player(h);
         var skeleton = still(h, EntityType.SKELETON, 2, 1, 2);

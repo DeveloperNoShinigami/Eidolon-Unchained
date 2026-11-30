@@ -1,5 +1,5 @@
 // Phase 6 example: the Eldritch Deity, Sovereign of the Deep Dark (decision D62), a higher god. Higher gods carry more
-// restrictions and conditions than lesser ones (the Apostle of Myrkul is easily called): he answers only players he has
+// restrictions and conditions than lesser ones (the Apostle of the Soul Deity is easily called): he answers only players he has
 // called himself, one patron at a time, and each stage asks for proof of the deep dark. The Warden answers to him.
 var C = EidolonUnchained.conditions   // var: KubeJS files share one scope, so each file may repeat it
 

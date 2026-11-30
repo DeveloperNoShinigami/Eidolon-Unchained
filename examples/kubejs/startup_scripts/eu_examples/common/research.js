@@ -1,4 +1,4 @@
-// Research (startup scripts). Necromantic Rites gates the Apostle's stages (apostle_of_myrkul/deity.js).
+// Research (startup scripts). Necromantic Rites gates the Apostle's stages (apostle_of_the_soul_deity/deity.js).
 var C = EidolonUnchained.conditions   // var: KubeJS files share one scope, so each file may repeat it
 var T = EidolonUnchained.tasks
 
@@ -26,5 +26,5 @@ EidolonUnchained.research('eu_examples:necromantic_rites')
 
     .onResearchComplete(ctx => {
         ctx.player.give('eidolon:soul_shard')
-        ctx.player.runCommandSilent('title @s actionbar {"text":" The Apostle of Myrkul marks your name","color":"dark_aqua"}')
+        ctx.player.runCommandSilent('title @s actionbar {"text":" The Apostle of the Soul Deity marks your name","color":"dark_aqua"}')
     })

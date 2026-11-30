@@ -73,7 +73,7 @@ public final class DialogueGameTests {
     private static final ResourceLocation ORACLE = new ResourceLocation(EidolonUnchained.MOD_ID, "gametest_oracle");
     private static final ResourceLocation LIGHT = Deities.LIGHT_DEITY_ID;
     private static final ResourceLocation DARK = Deities.DARK_DEITY_ID;
-    private static final ResourceLocation APOSTLE = rl("eu_examples:apostle_of_myrkul");
+    private static final ResourceLocation APOSTLE = rl("eu_examples:apostle_of_the_soul_deity");
     private static final ResourceLocation ELDRITCH = rl("eu_examples:eldritch_deity");
     private static final ResourceLocation EU_CHANNEL = new ResourceLocation(EidolonUnchained.MOD_ID, "main");
     private static final Conditions C = Conditions.INSTANCE;
@@ -557,7 +557,7 @@ public final class DialogueGameTests {
 
     /**
      * The coordinator's case: the Apostle counts villager kills; with five or more, at night and out of combat, he seeks
-     * the player out once (examples/kubejs apostle_of_myrkul/dialogue.js). A speech that can't be said yet waits.
+     * the player out once (examples/kubejs apostle_of_the_soul_deity/dialogue.js). A speech that can't be said yet waits.
      */
     private static void apostleSeeksVillagerKiller(GameTestHelper h) {
         ensureOracle();

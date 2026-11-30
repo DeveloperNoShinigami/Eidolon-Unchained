@@ -1,7 +1,7 @@
 // Phase 6 example: the Eldritch Deity's avatar as an EntityJS GeckoLib entity, with his wisps (scripted, no EU Java of his
 // own: delete this folder and nothing of him loads). The model comes from the studio's kit build
 // (knowledge/deity-models/eldritch-deity/); its locators name where the effects come from.
-// Assets live in kubejs/assets/eu_examples/{geo,animations,textures/entity}. The other avatars: light/, dark/, apostle_of_myrkul/.
+// Assets live in kubejs/assets/eu_examples/{geo,animations,textures/entity}. The other avatars: light/, dark/, apostle_of_the_soul_deity/.
 
 StartupEvents.registry('entity_type', event => {
     // The gods stand twice a player (3.6 blocks): his head top is 7.3 blocks at scale 1, so the render scale is 0.5.

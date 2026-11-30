@@ -120,7 +120,7 @@ public final class CastingGameTests {
     private static final ResourceLocation OPT_THROWS = rl("eu_examples:opt_throws"), OPT_NETHER = rl("eu_examples:opt_nether");
     private static final ResourceLocation OPT_SHORT = rl("eu_examples:opt_short"), OPT_LONG = rl("eu_examples:opt_long");
     private static final ResourceLocation OPT_CASTER = rl("eu_examples:opt_caster"), OPT_CLAMPED = rl("eu_examples:opt_caster_clamped"), OPT_ALLIES = rl("eu_examples:opt_caster_allies");
-    private static final ResourceLocation APOSTLE = rl("eu_examples:apostle_of_myrkul"), GRAVE_CURSE = rl("eu_examples:grave_curse"), DARK = rl("eidolon:dark");
+    private static final ResourceLocation APOSTLE = rl("eu_examples:apostle_of_the_soul_deity"), GRAVE_CURSE = rl("eu_examples:grave_curse"), DARK = rl("eidolon:dark");
 
     public CastingGameTests() {
     }

@@ -1,5 +1,5 @@
 // The Apostle's recipes (server scripts): his chants' sign sequences, the bone blade's imbue recipes, Deity's Protection with
-// grave_curse and the Pact of the Grave brazier recipe. The chants and the rite are in startup_scripts/eu_examples/apostle_of_myrkul/.
+// grave_curse and the Pact of the Grave brazier recipe. The chants and the rite are in startup_scripts/eu_examples/apostle_of_the_soul_deity/.
 ServerEvents.recipes(event => {
     // Phase 2: chant recipes. The first argument is the chant id; the recipe gets the same id, which is how Eidolon links them.
     event.recipes.eidolon.chant('eu_examples:bone_shield', ['eidolon:soul', 'eidolon:wicked', 'eidolon:wicked'])   // wicked, soul, wicked is Hexblades' hex_pray
@@ -16,12 +16,12 @@ ServerEvents.recipes(event => {
     event.recipes.eidolonunchained.imbue('eu_examples:bone_shield', 'eu_examples:bone_blade', 3)
     event.recipes.eidolonunchained.protect('eu_examples:grave_curse', '#forge:armors/chestplates', 1)
 
-    // Phase 5: patron rites (startup_scripts/eu_examples/apostle_of_myrkul/rites.js)
+    // Phase 5: patron rites (startup_scripts/eu_examples/apostle_of_the_soul_deity/rites.js)
     // ritual id, reagent (burned in the brazier), pedestal items, focus items, health requirement (optional)
     event.recipes.eidolon.ritual_brazier('eu_examples:pact_of_the_grave', 'minecraft:bone_block',
         ['minecraft:bone', 'minecraft:bone', 'eidolon:soul_shard', 'eidolon:soul_shard'], [], 2)
 
-    // Wave C: the summoning rite (startup_scripts/eu_examples/apostle_of_myrkul/rites.js) conjures two skeleton thralls
+    // Wave C: the summoning rite (startup_scripts/eu_examples/apostle_of_the_soul_deity/rites.js) conjures two skeleton thralls
     event.recipes.eidolon.ritual_brazier('eu_examples:bone_guard', 'minecraft:skeleton_skull',
         ['minecraft:bone', 'minecraft:bone', 'minecraft:bone', 'minecraft:bone'], [], 2)
 })

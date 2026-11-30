@@ -104,7 +104,7 @@ import static com.bluelotuscoding.eidolonunchained.gametest.EUGameTests.told;
 public final class ContentGameTests {
     private static final String STRUCTURE = EidolonUnchained.MOD_ID + ":empty";
     private static final ResourceLocation RITES = rl("eu_examples:necromantic_rites");
-    private static final ResourceLocation APOSTLE = rl("eu_examples:apostle_of_myrkul");
+    private static final ResourceLocation APOSTLE = rl("eu_examples:apostle_of_the_soul_deity");
     private static final ResourceLocation STORM = rl("eu_examples:storm_rite");
     private static final ResourceLocation PACT = rl("eu_examples:pact_of_the_grave");
     private static final ResourceLocation RENUNCIATION = rl("eu_examples:renunciation");
@@ -308,7 +308,7 @@ public final class ContentGameTests {
         check(h, sigil.ring() == 0 && sigil.life() == 16 && sigil.velocity()[1] == 0.004, "halo_sigil: no ring, life 16, rising");
         var dark = AvatarParticles.BY_ENTITY.get(rl("eu_examples:dark_avatar"));
         check(h, dark != null && dark.size() == 3, "the Dark's avatar has 3 emitters");
-        check(h, !AvatarParticles.BY_ENTITY.containsKey(rl("eu_examples:apostle_of_myrkul_avatar")), "no emitters for an avatar no script names");
+        check(h, !AvatarParticles.BY_ENTITY.containsKey(rl("eu_examples:apostle_of_the_soul_deity_avatar")), "no emitters for an avatar no script names");
         h.succeed();
     }
 
@@ -413,7 +413,7 @@ public final class ContentGameTests {
         var level = h.getLevel();
         try {
             aside(h, p);
-            var apostle = rl("eu_examples:apostle_of_myrkul");
+            var apostle = rl("eu_examples:apostle_of_the_soul_deity");
             Patrons.pledge(p, apostle);   // storm_rite_favor's reward: +5 with the Apostle (locked unless pledged)
             double repBefore = EUGameTests.reputation(p, apostle);
             var b = brazier(h, new ItemStack(Items.LIGHTNING_ROD));

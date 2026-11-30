@@ -105,7 +105,7 @@ import static com.bluelotuscoding.eidolonunchained.gametest.EUGameTests.rl;
 @GameTestHolder(EidolonUnchained.MOD_ID)
 public final class GodsGameTests {
     private static final String STRUCTURE = EidolonUnchained.MOD_ID + ":empty";
-    private static final ResourceLocation APOSTLE = rl("eu_examples:apostle_of_myrkul");
+    private static final ResourceLocation APOSTLE = rl("eu_examples:apostle_of_the_soul_deity");
     private static final ResourceLocation ELDRITCH = rl("eu_examples:eldritch_deity");
     private static final ResourceLocation LIGHT = Deities.LIGHT_DEITY_ID;
     private static final ResourceLocation DARK = Deities.DARK_DEITY_ID;
@@ -286,7 +286,7 @@ public final class GodsGameTests {
             Callings.offer(p, APOSTLE);
             var said = heard(p);
             check(h, said.callings.size() == 1 && said.callings.get(0).awaitAnswer(), "the Apostle speaks and waits, got " + said.callings.size());
-            check(h, keys(said.callings.get(0)).equals(List.of("eu_examples.calling.apostle_of_myrkul.greeting", "eu_examples.calling.apostle_of_myrkul.question")),
+            check(h, keys(said.callings.get(0)).equals(List.of("eu_examples.calling.apostle_of_the_soul_deity.greeting", "eu_examples.calling.apostle_of_the_soul_deity.question")),
                     "greeting then question, got " + keys(said.callings.get(0)));
             check(h, Callings.wasCalled(p, APOSTLE), "remembered as called");
             check(h, chat(p, "maybe later"), "an unclear answer is kept private (chat cancelled)");
@@ -295,7 +295,7 @@ public final class GodsGameTests {
             check(h, !Patrons.pledged(p, APOSTLE), "unclear is not yes");
             check(h, chat(p, "I serve, my lord."), "the answer is private");
             check(h, APOSTLE.equals(Patrons.majorPatron(p)), "yes ('i serve' + more words) pledges on the spot");
-            check(h, heard(p).saidKey("eu_examples.calling.apostle_of_myrkul.accept"), "the Apostle accepts");
+            check(h, heard(p).saidKey("eu_examples.calling.apostle_of_the_soul_deity.accept"), "the Apostle accepts");
             check(h, !chat(p, "hello everyone"), "the conversation is over: chat is public again");
             Callings.offer(p, APOSTLE);
             check(h, heard(p).callings.isEmpty(), "a god never calls its own follower");
@@ -333,7 +333,7 @@ public final class GodsGameTests {
             Callings.offer(p, APOSTLE);
             check(h, chat(p, "Begone!"), "the answer is private");
             check(h, callings(p).getCompound("next").getLong(APOSTLE.toString()) == -1, "callAgainAfter 'never' is stored as -1");
-            check(h, heard(p).saidKey("eu_examples.calling.apostle_of_myrkul.decline"), "the Apostle answers the refusal");
+            check(h, heard(p).saidKey("eu_examples.calling.apostle_of_the_soul_deity.decline"), "the Apostle answers the refusal");
             Callings.offer(p, APOSTLE);
             check(h, heard(p).callings.isEmpty() && !chat(p, "yes"), "after no, the Apostle never calls again");
             check(h, cmd(p, "eu discoveries reset") == 1, "/eu discoveries reset");
@@ -398,7 +398,7 @@ public final class GodsGameTests {
             heard(p);
             killForgotten(h, p);
             check(h, KnowledgeUtil.knowsResearch(p, RITES), "forgotten_lore granted Necromantic Rites");
-            check(h, Discovery.hasDiscovered(p, rl("eu_examples:forgotten_lore")) && Discovery.hasDiscovered(p, rl("eu_examples:apostle_of_myrkul_calls")), "both discoveries remembered");
+            check(h, Discovery.hasDiscovered(p, rl("eu_examples:forgotten_lore")) && Discovery.hasDiscovered(p, rl("eu_examples:apostle_of_the_soul_deity_calls")), "both discoveries remembered");
             var said = heard(p);
             check(h, said.chatHasKey("eu_examples.discovery.forgotten"), "the discovery's message line");
             check(h, said.callings.size() == 1 && said.callings.get(0).awaitAnswer(), "the Apostle calls");
@@ -715,10 +715,10 @@ public final class GodsGameTests {
     private static void patronCommands(GameTestHelper h) {
         var p = player(h);
         try {
-            check(h, cmd(p, "eu patron set @s eu_examples:apostle_of_myrkul") == 1 && Patrons.pledged(p, APOSTLE), "/eu patron set");
+            check(h, cmd(p, "eu patron set @s eu_examples:apostle_of_the_soul_deity") == 1 && Patrons.pledged(p, APOSTLE), "/eu patron set");
             check(h, cmd(p, "eu patron set @s eu_examples:eldritch_deity") == 0 && !Patrons.pledged(p, ELDRITCH), "a second major god is refused");
             check(h, cmd(p, "eu patron get @s") == 1, "/eu patron get: has a patron");
-            check(h, cmd(p, "eu patron revoke @s eu_examples:apostle_of_myrkul -5") == 1 && !Patrons.pledged(p, APOSTLE), "/eu patron revoke <god> <rep>");
+            check(h, cmd(p, "eu patron revoke @s eu_examples:apostle_of_the_soul_deity -5") == 1 && !Patrons.pledged(p, APOSTLE), "/eu patron revoke <god> <rep>");
             check(h, reputation(p, APOSTLE) == -5 && rep(p).hasLock(p.getUUID(), APOSTLE, Patrons.LOCK_KEY), "a grudge of -5, locked again, got " + reputation(p, APOSTLE));
             check(h, cmd(p, "eu patron revoke @s") == 0, "nothing to revoke");
             check(h, cmd(p, "eu patron get @s") == 0, "/eu patron get: none");
@@ -1116,11 +1116,11 @@ public final class GodsGameTests {
     }
 
     private static void exampleModels(GameTestHelper h) {
-        check(h, rl("eu_examples:apostle_of_myrkul").equals(DeityHooks.model(APOSTLE)), "the Apostle's .model");
+        check(h, rl("eu_examples:apostle_of_the_soul_deity").equals(DeityHooks.model(APOSTLE)), "the Apostle's .model");
         check(h, rl("eu_examples:eldritch_avatar").equals(DeityHooks.model(ELDRITCH)), "the Eldritch Deity's .model");
         check(h, rl("eu_examples:light_avatar").equals(DeityHooks.model(LIGHT)) && "eu_examples:light_avatar".equals(EUApi.deityModel("eidolon:light")), "an extension's .model on the Light");
         check(h, DeityHooks.model(DARK) == null && EUApi.deityModel("eidolon:dark") == null, "the Dark has no .model");
-        for (var avatar : List.of("light_avatar", "dark_avatar", "apostle_of_myrkul_avatar", "eldritch_avatar"))
+        for (var avatar : List.of("light_avatar", "dark_avatar", "apostle_of_the_soul_deity_avatar", "eldritch_avatar"))
             check(h, ForgeRegistries.ENTITY_TYPES.containsKey(rl("eu_examples:" + avatar)), "avatar entity " + avatar + " is registered");
         check(h, EUApi.deities().containsAll(List.of(APOSTLE.toString(), ELDRITCH.toString(), LIGHT.toString(), DARK.toString())), "EidolonUnchained.deities()");
         check(h, EUApi.stages("eidolon:light").contains("eu_examples:sun_champion"), "the Light's extension stage");
@@ -1882,14 +1882,14 @@ public final class GodsGameTests {
             var soul = soul(p);
             float mana = soul.getMagic();
             var whispers = rl("eu_examples:deep_dark_whispers");
-            check(h, cmdAt(p, 0, "eu patron set @s eu_examples:apostle_of_myrkul") == 0 && !Patrons.pledged(p, APOSTLE), "/eu patron needs level 2");
+            check(h, cmdAt(p, 0, "eu patron set @s eu_examples:apostle_of_the_soul_deity") == 0 && !Patrons.pledged(p, APOSTLE), "/eu patron needs level 2");
             check(h, cmdAt(p, 0, "eu patron get @s") == 0 && cmdAt(p, 0, "eu patron revoke @s") == 0, "/eu patron get / revoke need level 2");
             check(h, cmdAt(p, 0, "eu mana set @s 3") == 0 && cmdAt(p, 0, "eu mana get @s") == 0 && soul.getMagic() == mana, "/eu mana needs level 2");
             check(h, cmdAt(p, 0, "eu discoveries grant eu_examples:deep_dark_whispers") == 0 && !Discovery.hasDiscovered(p, whispers), "/eu discoveries grant needs level 2");
             Discovery.markDiscovered(p, whispers);
             check(h, cmdAt(p, 0, "eu discoveries reset") == 0 && cmdAt(p, 0, "eu discoveries reset eu_examples:deep_dark_whispers") == 0 && Discovery.hasDiscovered(p, whispers), "/eu discoveries reset needs level 2");
             check(h, cmdAt(p, 0, "eu discoveries list") == Discoveries.all().size(), "/eu discoveries list needs no permission");
-            check(h, cmdAt(p, 2, "eu patron set @s eu_examples:apostle_of_myrkul") == 1 && Patrons.pledged(p, APOSTLE), "level 2 may");
+            check(h, cmdAt(p, 2, "eu patron set @s eu_examples:apostle_of_the_soul_deity") == 1 && Patrons.pledged(p, APOSTLE), "level 2 may");
             h.succeed();
         } finally {
             leave(p);
