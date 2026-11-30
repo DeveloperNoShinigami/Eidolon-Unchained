@@ -5,6 +5,7 @@ StartupEvents.registry('item', event => {
         .displayName('Sun Blade')
         .texture('eu_examples:item/sun_blade')      // only the break particle: with geoModel the 3D model shows everywhere
         .geoModel('eu_examples:sun_blade')
+        .wispBlade(true)                            // awakened, the blade is Eidolon's wisps (the modelled energy bone is hidden); without it the bone is drawn with a wreath of flames
         .tier('netherite')
         .attackDamageBaseline(4)
         .speedBaseline(-2.4)

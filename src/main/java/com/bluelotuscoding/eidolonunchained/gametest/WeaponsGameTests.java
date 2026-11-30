@@ -138,6 +138,7 @@ public final class WeaponsGameTests {
         t.add(test("", "hexblade.hollow_blade_options", 100, WeaponsGameTests::hexbladeHollowOptions));
         t.add(test("", "hexblade.builder_base_stats", 100, WeaponsGameTests::hexbladeBaseStats));
         t.add(test("", "hexblade.energy_colour_per_god", 20, WeaponsGameTests::hexbladeEnergyColour));
+        t.add(test("", "hexblade.awakened_light_block_cleanup", 40, WeaponsGameTests::hexbladeLight));
         t.add(test("", "hexblade.helper_api_and_hexblades_renewed", 100, WeaponsGameTests::hexbladeHelperApi));
         t.add(test("_timed", "hexblade.mob_wielder_hit_is_divine", 200, WeaponsGameTests::hexbladeMobWielder));
         // mobs awaken hexblades (Wave C step 10)
@@ -1248,6 +1249,59 @@ public final class WeaponsGameTests {
     }
 
     /** eu_examples:hollow_blade (hexblade.js): the options bone_blade leaves alone. */
+    /**
+     * An awakened blade lights its holder (a minecraft:light block in air at head/feet/above): never over another block, moves with
+     * the holder, and is gone once nothing keeps the blade awake in hand: unheld, dropped item discarded, logout.
+     */
+    private static void hexbladeLight(GameTestHelper h) {
+        var hb = blade(h);
+        var p = EUGameTests.player(h);
+        var stack = new ItemStack(hb);
+        p.setGameMode(GameType.SURVIVAL);
+        follow(h, p, 10);
+        check(h, hb.setAwakened(stack, p, true), "awakened");
+        var home = h.absolutePos(new BlockPos(4, 1, 4)).above();       // the player's head block
+        var away = h.absolutePos(new BlockPos(1, 1, 1));
+        var dropAt = h.absolutePos(new BlockPos(7, 1, 7));
+        var uuid = p.getUUID();
+        Runnable hold = () -> hb.wielderTick(stack, p, true);
+        h.runAtTickTime(1, () -> {
+            h.getLevel().setBlock(home, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+            hold.run();
+            check(h, h.getLevel().getBlockState(home).is(net.minecraft.world.level.block.Blocks.STONE), "a block at the head is never replaced");
+            var lit = com.bluelotuscoding.eidolonunchained.hexblade.HexbladeLight.lightOf(uuid);
+            check(h, lit != null && lit.equals(home.below()) && h.getLevel().getBlockState(lit).is(net.minecraft.world.level.block.Blocks.LIGHT), "the light goes to the free feet block instead, got " + lit);
+            var drop = new net.minecraft.world.entity.item.ItemEntity(h.getLevel(), dropAt.getX() + 0.5, dropAt.getY(), dropAt.getZ() + 0.5, stack.copy());
+            h.getLevel().addFreshEntity(drop);
+            h.runAtTickTime(4, drop::discard);                           // the dropped awakened blade lights its spot until it is gone
+            h.runAtTickTime(2, () -> check(h, com.bluelotuscoding.eidolonunchained.hexblade.HexbladeLight.lightOf(drop.getUUID()) != null, "a dropped awakened blade lights its spot"));
+        });
+        h.runAtTickTime(2, () -> {
+            hold.run();
+            check(h, com.bluelotuscoding.eidolonunchained.hexblade.HexbladeLight.lightOf(uuid) != null, "still lit");
+        });
+        h.runAtTickTime(3, () -> {
+            h.getLevel().setBlock(home, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            p.teleportTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5);
+            hold.run();
+            var lit = com.bluelotuscoding.eidolonunchained.hexblade.HexbladeLight.lightOf(uuid);
+            check(h, lit != null && h.getLevel().getBlockState(lit).is(net.minecraft.world.level.block.Blocks.LIGHT) && lit.distSqr(home) > 4, "the light moved with the holder, got " + lit);
+            check(h, h.getLevel().getBlockState(home.below()).isAir(), "the old light block is gone");
+        });
+        h.runAtTickTime(4, hold);
+        h.runAtTickTime(7, () -> {                                      // two ticks without the blade held awake
+            check(h, com.bluelotuscoding.eidolonunchained.hexblade.HexbladeLight.lightOf(uuid) == null, "the light is gone once the blade is not kept awake in hand");
+            check(h, h.getLevel().getBlockState(away).isAir() && h.getLevel().getBlockState(away.above()).isAir(), "no light block is left where the holder stood");
+            check(h, h.getLevel().getBlockState(dropAt).isAir() && h.getLevel().getBlockState(dropAt.above()).isAir(), "no light block is left where the dropped blade was");
+            hold.run();
+            var lit = com.bluelotuscoding.eidolonunchained.hexblade.HexbladeLight.lightOf(uuid);
+            check(h, lit != null, "lit again when held awake again");
+            EUGameTests.leave(p);                                       // logout
+            check(h, com.bluelotuscoding.eidolonunchained.hexblade.HexbladeLight.lightOf(uuid) == null && h.getLevel().getBlockState(lit).isAir(), "logging out removes the light at once");
+            h.succeed();
+        });
+    }
+
     /** A blade's energy colour: its own, else its god's declared pair, else the god's signature colour, else the teal default. */
     private static void hexbladeEnergyColour(GameTestHelper h) {
         var teal = new com.bluelotuscoding.eidolonunchained.hexblade.EnergyColors.Pair(0x6FF5D8, 0x1A7366);
@@ -1311,6 +1365,8 @@ public final class WeaponsGameTests {
         check(h, Math.abs(speed(hb, stack) - -2.4) < 0.001, "dormant speed = speedBaseline(-2.4), got " + speed(hb, stack));
         check(h, hb.getMaxDamage(stack) == 1250 && !hb.isRepairable(stack), "maxDamage 1250 (the energy pool), not repairable");
         check(h, hb.settings().geoModel != null && "eu_examples:bone_blade".equals(hb.settings().geoModel.toString()), "geoModel eu_examples:bone_blade");
+        check(h, !hb.wispBlade(), "the Bone Blade keeps its modelled energy bone and flame wreath (.wispBlade is opt-in)");
+        check(h, item(h, EUGameTests.rl("eu_examples:sun_blade")) instanceof HexbladeItem sun && sun.wispBlade(), "the Sun Blade sets .wispBlade(true)");
         check(h, hb.getAttributeModifiers(EquipmentSlot.OFFHAND, stack).isEmpty() && hb.getAttributeModifiers(EquipmentSlot.HEAD, stack).isEmpty(), "only the main hand carries the weapon's attributes");
         var p = EUGameTests.player(h);
         try {

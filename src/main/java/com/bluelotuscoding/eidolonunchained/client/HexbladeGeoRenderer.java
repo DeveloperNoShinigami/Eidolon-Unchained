@@ -48,14 +48,18 @@ import java.util.Map;
  * {@code soul_puff}; spine keys also fire out to that segment's edge locators and its back-face locator. All of them are
  * in the colour of the blade's god ({@link HexbladeItem#energyColor()}: a bright core fading to a darker edge).
  * <p>
- * While the blade is awakened, in the world (never in GUI slots), the blade <em>is</em> Eidolon's wisp particles: every tick
- * they fill the shape between the {@code edge_l<k>}/{@code edge_r<k>} locators of each spine segment and the leaf tip, so
- * the modelled {@code energy} bone (and its children) is never drawn; only its locators are read.
+ * While the blade is awakened, in the world (never in GUI slots), a wreath of flames and wisps in the god's colour covers it
+ * (random points between the {@code edge_l<k>}/{@code edge_r<k>} locators and along the tip, plus the {@code back<k>} locators on
+ * the back face), drifting toward the tip, and the modelled {@code energy} bone is drawn as the model has it.
+ * <p>
+ * A blade built with {@code .wispBlade(true)} instead <em>is</em> Eidolon's wisp particles: every tick they fill the shape between
+ * the {@code edge_l<k>}/{@code edge_r<k>} locators of each spine segment and the leaf tip, so its modelled {@code energy} bone
+ * (and its children) is never drawn, in the GUI too; only its locators are read.
  * In first person the hand is drawn in view space with its own projection, so the particles appear at the matching
  * point in the world: close to the drawn blade, not exactly on it.
  */
 public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
-    /** The modelled energy blade: never drawn (wisps replace it); its child bones still carry the locators. */
+    /** The modelled energy blade: not drawn on a wisp blade (wisps replace it); its child bones still carry the locators. */
     private static final String ENERGY_BONE = "energy";
     // ponytail: cost ceiling = WISP_BUDGET new particles per blade per tick x ~4 ticks of life = about 350 live wisps per
     // awakened blade in view. Raise the budget or lifetime only if the shape stops reading as solid.
@@ -135,7 +139,7 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
             poseStack.popPose();
         }
         boolean before = hideCubes;
-        if (ENERGY_BONE.equals(bone.getName())) hideCubes = true;      // the locators above are captured; the subtree just draws nothing
+        if (animatable.wispBlade() && ENERGY_BONE.equals(bone.getName())) hideCubes = true;      // the locators above are captured; the subtree just draws nothing
         try {
             super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, red, green, blue, alpha);
         } finally {
@@ -175,7 +179,10 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
                 long id = GeoItem.getId(currentItemStack);
                 long tick = level.getGameTime();
                 Long last = lastAmbientTick.put(id, tick);
-                if (last == null || last != tick) fillBlade(level, up);
+                if (last == null || last != tick) {
+                    if (animatable.wispBlade()) fillBlade(level, up);
+                    else wreathe(level, up);
+                }
                 if (lastAmbientTick.size() > 64) lastAmbientTick.clear();
             }
         }
@@ -191,7 +198,38 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
     }
 
     /**
-     * The awakened blade, made of Eidolon's wisps: each tick, new wisps fill the shape between the {@code edge_l<k>} and
+     * The awakened soul-fire wreath (blades without {@code .wispBlade}): a few short-lived flames and wisps per tick at random
+     * points across the blade, between its left and right edge locators ({@code edge_l<k>}, {@code edge_r<k>}, slightly past
+     * the edges) and along the leaf tip, drifting toward the tip; one in five at a {@code back<k>} locator. In the god's colour.
+     */
+    private void wreathe(ClientLevel level, Vec3 up) {
+        var rnd = level.random;
+        for (int n = 0; n < 5; n++) {
+            Vec3 at;
+            int k = rnd.nextInt(spine.size());
+            Vec3 l = located.get("edge_l" + k), r = located.get("edge_r" + k);
+            Vec3 back = located.get("back" + k);
+            if (n == 3 && back != null) {
+                at = back;                                   // the back face: fire pours out where the processes were
+            } else if (n == 4 && located.containsKey("blade_tip") && located.containsKey("spine" + (spine.size() - 1))) {
+                at = located.get("spine" + (spine.size() - 1)).lerp(located.get("blade_tip"), rnd.nextDouble());
+            } else if (l != null && r != null) {
+                at = l.lerp(r, -0.1 + 1.2 * rnd.nextDouble());
+            } else {
+                at = located.get(spine.get(k));
+            }
+            if (at == null) continue;
+            double v = 0.015 + 0.025 * rnd.nextDouble();
+            float size = 0.08f + 0.14f * rnd.nextFloat();
+            float a = 0.25f + 0.35f * rnd.nextFloat();
+            var type = rnd.nextInt(3) == 0 ? EidolonParticles.WISP_PARTICLE : EidolonParticles.FLAME_PARTICLE;
+            energy(type, a, size, 8 + rnd.nextInt(9)).randomOffset(0.04).randomVelocity(0.006)
+                    .addVelocity(up.x * v, up.y * v, up.z * v).spawn(level, at.x, at.y, at.z);
+        }
+    }
+
+    /**
+     * The awakened blade of a {@code .wispBlade(true)} hexblade, made of Eidolon's wisps: each tick, new wisps fill the shape between the {@code edge_l<k>} and
      * {@code edge_r<k>} locators of every spine segment ({@code k} to {@code k+1}) and the leaf from the last pair to
      * {@code blade_tip}. Short-lived, sized to the blade's width, drifting a little toward the tip, flickering in
      * alpha and size; brighter core in the middle, the god's edge colour toward the edges. Plus one now and then at a

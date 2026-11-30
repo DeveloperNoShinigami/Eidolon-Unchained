@@ -144,6 +144,12 @@ public class HexbladeItemBuilder extends HandheldItemBuilder {
         return this;
     }
 
+    @Info("The awakened blade is drawn from Eidolon's wisp particles filling the model's edge_l<k>/edge_r<k>/blade_tip locators, and the modelled 'energy' bone is hidden. Default false: the modelled energy bone is drawn, with a wreath of the god's coloured flames")
+    public HexbladeItemBuilder wispBlade(boolean value) {
+        settings.wispBlade = value;
+        return this;
+    }
+
     @Info("Hits ignore invulnerability frames (Hexblades' behaviour; default true)")
     public HexbladeItemBuilder noInvulnerabilityFrames(boolean value) {
         settings.noInvulnerabilityFrames = value;

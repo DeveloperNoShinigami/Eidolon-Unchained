@@ -81,6 +81,7 @@ public class HexbladeItem extends SwordItem implements GeoItem {
         public List<Component> flavor = List.of();
         public List<Component> awakenedTooltip = List.of();
         public @Nullable EnergyColors.Pair energyColor;   // null = the god's (EnergyColors.of)
+        public boolean wispBlade;                          // the awakened blade is drawn from wisps instead of the modelled energy bone
         public int textColor = 0xFFAA00;
         public boolean noInvulnerabilityFrames = true;
         public boolean talkOnAwaken = true;
@@ -137,6 +138,18 @@ public class HexbladeItem extends SwordItem implements GeoItem {
     /** The colour of this blade's energy: its own, else its god's. */
     public EnergyColors.Pair energyColor() {
         return EnergyColors.of(s.deity, s.energyColor);
+    }
+
+    /** True: awakened, the blade is Eidolon's wisps filling the model's edge locators and the modelled {@code energy} bone is hidden. */
+    public boolean wispBlade() {
+        return s.wispBlade;
+    }
+
+    /** A dropped awakened blade lights its surroundings too. */
+    @Override
+    public boolean onEntityItemUpdate(ItemStack stack, net.minecraft.world.entity.item.ItemEntity entity) {
+        if (isAwakened(stack) && !entity.level().isClientSide()) HexbladeLight.keep(entity);
+        return false;
     }
 
     // ---- state ----
@@ -277,6 +290,7 @@ public class HexbladeItem extends SwordItem implements GeoItem {
         } else if (stack.getDamageValue() > 0) {
             stack.setDamageValue(Math.max(stack.getDamageValue() - s.rechargePerTick, 0));
         }
+        if (held && isAwakened(stack)) HexbladeLight.keep(wielder);      // the blade and its surroundings are lit while it burns in hand
     }
 
     /** A mob's blade, each tick: awakens when the mob has a target and the blade is fully charged, sleeps without one. */
