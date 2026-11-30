@@ -9,6 +9,7 @@ EidolonUnchained.extendDeity('eidolon:light')
         voice: 'minecraft:block.note_block.chime'   // any sound id; default eidolon:chant_word
     })
     .model('eu_examples:light_avatar')
+    .energyColor(0xFFE675, 0xD7A33A)   // the Light's energy: gold core, amber edge (every hexblade bound to the Light)
     .stage('eu_examples:sun_champion', 60, true)
     .onStageUnlocked((player, stage) => player.tell(`§eThe Light exalts you: ${stage}`))
     // fires when a stage's requirement holds the reputation back

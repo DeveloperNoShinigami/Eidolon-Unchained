@@ -80,6 +80,7 @@ public class HexbladeItem extends SwordItem implements GeoItem {
         public List<String> dialogue = List.of();
         public List<Component> flavor = List.of();
         public List<Component> awakenedTooltip = List.of();
+        public @Nullable EnergyColors.Pair energyColor;   // null = the god's (EnergyColors.of)
         public int textColor = 0xFFAA00;
         public boolean noInvulnerabilityFrames = true;
         public boolean talkOnAwaken = true;
@@ -131,6 +132,11 @@ public class HexbladeItem extends SwordItem implements GeoItem {
 
     public @Nullable ResourceLocation deity() {
         return s.deity;
+    }
+
+    /** The colour of this blade's energy: its own, else its god's. */
+    public EnergyColors.Pair energyColor() {
+        return EnergyColors.of(s.deity, s.energyColor);
     }
 
     // ---- state ----

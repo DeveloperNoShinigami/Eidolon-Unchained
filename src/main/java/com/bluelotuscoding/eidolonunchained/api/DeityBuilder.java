@@ -25,6 +25,7 @@ public final class DeityBuilder {
     final ResourceLocation id;
     final boolean extend;
     Integer color;
+    Integer energyCore, energyEdge;
     ResourceLocation model;
     Integer maxReputation;
     final List<String> followers = new ArrayList<>();
@@ -73,6 +74,13 @@ public final class DeityBuilder {
     public DeityBuilder color(int packedRgb) {
         if (extend) throw new IllegalStateException("Eidolon Unchained: cannot recolour existing deity '" + id + "'");
         this.color = Ids.rgb(packedRgb);
+        return this;
+    }
+
+    @Info("The colour of this god's energy (every hexblade bound to it, unless the blade sets its own): core and edge as 0xRRGGBB. Works on extended deities too. Default: the signature colour and a darker shade")
+    public DeityBuilder energyColor(int core, int edge) {
+        this.energyCore = core & 0xFFFFFF;
+        this.energyEdge = edge & 0xFFFFFF;
         return this;
     }
 
@@ -260,6 +268,7 @@ public final class DeityBuilder {
             deity.getProgression().add(stage);
         }
         if (maxReputation != null) deity.getProgression().setMax(maxReputation);
+        if (energyCore != null) com.bluelotuscoding.eidolonunchained.hexblade.EnergyColors.declare(deity.getId(), energyCore, energyEdge);
         var stageMana = new java.util.HashMap<ResourceLocation, Integer>();
         for (var s : stages) if (s.maxMana != null) stageMana.put(s.id, s.maxMana);
         // D47: required unless the script says otherwise; an extension of Eidolon's own deities leaves it to the config.

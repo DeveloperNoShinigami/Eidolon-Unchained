@@ -138,6 +138,12 @@ public class HexbladeItemBuilder extends HandheldItemBuilder {
         return this;
     }
 
+    @Info("The colour of the blade's energy (the wisps the awakened blade is made of): core and edge as 0xRRGGBB. Default: the god's own .energyColor, else its signature colour")
+    public HexbladeItemBuilder energyColor(int core, int edge) {
+        settings.energyColor = new EnergyColors.Pair(core & 0xFFFFFF, edge & 0xFFFFFF);
+        return this;
+    }
+
     @Info("Hits ignore invulnerability frames (Hexblades' behaviour; default true)")
     public HexbladeItemBuilder noInvulnerabilityFrames(boolean value) {
         settings.noInvulnerabilityFrames = value;

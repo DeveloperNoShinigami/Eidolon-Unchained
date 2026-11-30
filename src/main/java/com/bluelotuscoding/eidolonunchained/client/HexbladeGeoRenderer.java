@@ -1,6 +1,7 @@
 package com.bluelotuscoding.eidolonunchained.client;
 
 import com.bluelotuscoding.eidolonunchained.EidolonUnchained;
+import com.bluelotuscoding.eidolonunchained.hexblade.EnergyColors;
 import com.bluelotuscoding.eidolonunchained.hexblade.HexbladeGeo;
 import com.bluelotuscoding.eidolonunchained.hexblade.HexbladeItem;
 import com.google.gson.JsonObject;
@@ -44,16 +45,25 @@ import java.util.Map;
  * <p>
  * Soul-fire: the model's locators (bone {@code "locators"} in the geo file) are placed in the world every render, and
  * the clip's particle keyframes spawn Eidolon's glowing particles there: {@code soul_burst}, {@code soul_flare},
- * {@code soul_puff}; spine keys also fire out to that segment's edge locators and its back-face locator. While the blade is awakened a wreath of
- * teal flames and wisps covers the whole blade (random points between the {@code edge_l<k>}/{@code edge_r<k>} locators
- * and along the tip, plus the {@code back<k>} locators on the blade's back face), drifting toward the tip.
+ * {@code soul_puff}; spine keys also fire out to that segment's edge locators and its back-face locator. All of them are
+ * in the colour of the blade's god ({@link HexbladeItem#energyColor()}: a bright core fading to a darker edge).
+ * <p>
+ * While the blade is awakened, in the world (never in GUI slots), the blade <em>is</em> Eidolon's wisp particles: every tick
+ * they fill the shape between the {@code edge_l<k>}/{@code edge_r<k>} locators of each spine segment and the leaf tip, so
+ * the modelled {@code energy} bone (and its children) is never drawn; only its locators are read.
  * In first person the hand is drawn in view space with its own projection, so the particles appear at the matching
  * point in the world: close to the drawn blade, not exactly on it.
  */
 public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
-    private static final float R = 0x6f / 255f, G = 0xf5 / 255f, B = 0xd8 / 255f;          // Apostle of Myrkul teal #6ff5d8
-    private static final float R2 = 0.10f, G2 = 0.45f, B2 = 0.40f;
+    /** The modelled energy blade: never drawn (wisps replace it); its child bones still carry the locators. */
+    private static final String ENERGY_BONE = "energy";
+    // ponytail: cost ceiling = WISP_BUDGET new particles per blade per tick x ~5 ticks of life = about 200 live wisps per
+    // awakened blade in view. Raise the budget or lifetime only if the shape stops reading as solid.
+    private static final int WISP_BUDGET = 40;
     private static final List<ParticleKeyframeData> PENDING = new ArrayList<>();
+
+    private EnergyColors.Pair colour = EnergyColors.DEFAULT;   // the god's energy colour of the blade being rendered
+    private boolean hideCubes;
 
     static {
         HexbladeGeo.particleSink = PENDING::add;
@@ -124,7 +134,18 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
             }
             poseStack.popPose();
         }
-        super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, red, green, blue, alpha);
+        boolean before = hideCubes;
+        if (ENERGY_BONE.equals(bone.getName())) hideCubes = true;      // the locators above are captured; the subtree just draws nothing
+        try {
+            super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, red, green, blue, alpha);
+        } finally {
+            hideCubes = before;
+        }
+    }
+
+    @Override
+    public void renderCubesOfBone(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+        if (!hideCubes) super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, red, green, blue, alpha);
     }
 
     /**
@@ -142,6 +163,7 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
     @Override
     public void renderFinal(PoseStack poseStack, HexbladeItem animatable, BakedGeoModel model, MultiBufferSource bufferSource, VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
         super.renderFinal(poseStack, animatable, model, bufferSource, buffer, partialTick, packedLight, packedOverlay, red, green, blue, alpha);
+        colour = animatable.energyColor();
         ClientLevel level = Minecraft.getInstance().level;
         if (level != null && !Minecraft.getInstance().isPaused() && renderPerspective != ItemDisplayContext.GUI) {   // slots: no world particles
             Vec3 up = tipward();
@@ -153,7 +175,7 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
                 long id = GeoItem.getId(currentItemStack);
                 long tick = level.getGameTime();
                 Long last = lastAmbientTick.put(id, tick);
-                if (last == null || last != tick) wreathe(level, up);
+                if (last == null || last != tick) fillBlade(level, up);
                 if (lastAmbientTick.size() > 64) lastAmbientTick.clear();
             }
         }
@@ -169,38 +191,65 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
     }
 
     /**
-     * The awakened soul-fire wreath: a few short-lived flames and wisps per tick at random points across the blade,
-     * between its left and right edge locators ({@code edge_l<k>}, {@code edge_r<k>}, slightly past the edges) and
-     * along the leaf tip, drifting toward the tip.
+     * The awakened blade, made of Eidolon's wisps: each tick, new wisps fill the shape between the {@code edge_l<k>} and
+     * {@code edge_r<k>} locators of every spine segment ({@code k} to {@code k+1}) and the leaf from the last pair to
+     * {@code blade_tip}. Short-lived, sized to the blade's width, drifting a little toward the tip, flickering in
+     * alpha and size; brighter core in the middle, the god's edge colour toward the edges. Plus one now and then at a
+     * {@code back<k>} locator.
      */
-    private void wreathe(ClientLevel level, Vec3 up) {
+    private void fillBlade(ClientLevel level, Vec3 up) {
+        int n = spine.size();
+        Vec3[] l = new Vec3[n + 1], r = new Vec3[n + 1];
+        for (int k = 0; k < n; k++) {
+            l[k] = located.get("edge_l" + k);
+            r[k] = located.get("edge_r" + k);
+            if (l[k] == null || r[k] == null) return;                  // a locator is missing: not the layout we know
+        }
+        Vec3 tip = located.get("blade_tip");
+        int segs = n - 1;                                              // 0..n-2: spine k to k+1
+        if (tip != null) {
+            l[n] = r[n] = tip;                                         // the leaf closes to a point
+            segs = n;
+        }
+        if (segs < 1) return;
+        double[] len = new double[segs];
+        double total = 0, width = 0;
+        for (int k = 0; k < segs; k++) {
+            len[k] = l[k].add(r[k]).scale(0.5).distanceTo(l[k + 1].add(r[k + 1]).scale(0.5)) + 1e-4;
+            total += len[k];
+            width += l[k].distanceTo(r[k]) / segs;
+        }
         var rnd = level.random;
-        for (int n = 0; n < 5; n++) {
-            Vec3 at;
-            int k = rnd.nextInt(spine.size());
-            Vec3 l = located.get("edge_l" + k), r = located.get("edge_r" + k);
-            Vec3 back = located.get("back" + k);
-            if (n == 3 && back != null) {
-                at = back;                                   // the back face: fire pours out where the processes were
-            } else if (n == 4 && located.containsKey("blade_tip") && located.containsKey("spine" + (spine.size() - 1))) {
-                at = located.get("spine" + (spine.size() - 1)).lerp(located.get("blade_tip"), rnd.nextDouble());
-            } else if (l != null && r != null) {
-                at = l.lerp(r, -0.1 + 1.2 * rnd.nextDouble());
-            } else {
-                at = located.get(spine.get(k));
+        float size = (float) Math.max(0.05, Math.min(0.35, width * 0.7));          // a wisp about as wide as the blade
+        for (int k = 0; k < segs; k++) {
+            int count = Math.max(1, (int) Math.round(WISP_BUDGET * len[k] / total));
+            for (int i = 0; i < count; i++) {
+                double t = rnd.nextDouble(), u = rnd.nextDouble();
+                Vec3 at = l[k].lerp(l[k + 1], t).lerp(r[k].lerp(r[k + 1], t), u);
+                float edge = (float) Math.abs(2 * u - 1);              // 0 in the middle, 1 on the edges
+                double v = 0.01 + 0.02 * rnd.nextDouble();
+                float flicker = 0.75f + 0.5f * rnd.nextFloat();
+                energy(EidolonParticles.WISP_PARTICLE, 0.5f + 0.4f * rnd.nextFloat(), size * flicker, 3 + rnd.nextInt(3), 0.8f * edge)
+                        .randomOffset(0.01).randomVelocity(0.003)
+                        .addVelocity(up.x * v, up.y * v, up.z * v).spawn(level, at.x, at.y, at.z);
             }
-            if (at == null) continue;
-            double v = 0.015 + 0.025 * rnd.nextDouble();
-            float size = 0.08f + 0.14f * rnd.nextFloat();
-            float a = 0.25f + 0.35f * rnd.nextFloat();
-            var type = rnd.nextInt(3) == 0 ? EidolonParticles.WISP_PARTICLE : EidolonParticles.FLAME_PARTICLE;
-            teal(type, a, size, 8 + rnd.nextInt(9)).randomOffset(0.04).randomVelocity(0.006)
-                    .addVelocity(up.x * v, up.y * v, up.z * v).spawn(level, at.x, at.y, at.z);
+        }
+        Vec3 back = located.get("back" + rnd.nextInt(n));
+        if (back != null) {
+            energy(EidolonParticles.WISP_PARTICLE, 0.6f, size, 5, 0.5f).randomOffset(0.02).randomVelocity(0.006)
+                    .addVelocity(up.x * 0.015, up.y * 0.015, up.z * 0.015).spawn(level, back.x, back.y, back.z);
         }
     }
 
-    private static Particles.ParticleBuilder teal(RegistryObject<?> type, float alpha, float scale, int life) {
-        return Particles.create(type).setColor(R, G, B, R2, G2, B2).setAlpha(alpha, 0f).setScale(scale, 0f).setLifetime(life).disableGravity();
+    /** A particle in the god's energy colour: {@code mix} 0 starts at the core, 1 at the edge colour; it always ends at the edge. */
+    private Particles.ParticleBuilder energy(RegistryObject<?> type, float alpha, float scale, int life, float mix) {
+        var c = colour;
+        float r = c.coreR() + (c.edgeR() - c.coreR()) * mix, g = c.coreG() + (c.edgeG() - c.coreG()) * mix, b = c.coreB() + (c.edgeB() - c.coreB()) * mix;
+        return Particles.create(type).setColor(r, g, b, c.edgeR(), c.edgeG(), c.edgeB()).setAlpha(alpha, 0f).setScale(scale, scale * 0.5f).setLifetime(life).disableGravity();
+    }
+
+    private Particles.ParticleBuilder energy(RegistryObject<?> type, float alpha, float scale, int life) {
+        return energy(type, alpha, scale, life, 0f).setScale(scale, 0f);
     }
 
     /**
@@ -225,14 +274,14 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
         for (Vec3 p : points) {
             switch (name) {
                 case "soul_burst" -> {
-                    teal(EidolonParticles.WISP_PARTICLE, 0.6f, 0.28f, 18).randomOffset(0.05).randomVelocity(0.03).addVelocity(up.x * 0.02, up.y * 0.02, up.z * 0.02).repeat(level, p.x, p.y, p.z, 3);
-                    teal(EidolonParticles.SPARKLE_PARTICLE, 0.8f, 0.14f, 12).randomOffset(0.06).randomVelocity(0.045).repeat(level, p.x, p.y, p.z, 2);
+                    energy(EidolonParticles.WISP_PARTICLE, 0.6f, 0.28f, 18).randomOffset(0.05).randomVelocity(0.03).addVelocity(up.x * 0.02, up.y * 0.02, up.z * 0.02).repeat(level, p.x, p.y, p.z, 3);
+                    energy(EidolonParticles.SPARKLE_PARTICLE, 0.8f, 0.14f, 12).randomOffset(0.06).randomVelocity(0.045).repeat(level, p.x, p.y, p.z, 2);
                 }
                 case "soul_flare" -> {
-                    teal(EidolonParticles.FLAME_PARTICLE, 0.7f, 0.25f, 16).randomOffset(0.05).randomVelocity(0.015).addVelocity(0, 0.02, 0).repeat(level, p.x, p.y, p.z, 4);
-                    teal(EidolonParticles.SPARKLE_PARTICLE, 1f, 0.2f, 10).randomOffset(0.08).repeat(level, p.x, p.y, p.z, 3);
+                    energy(EidolonParticles.FLAME_PARTICLE, 0.7f, 0.25f, 16).randomOffset(0.05).randomVelocity(0.015).addVelocity(0, 0.02, 0).repeat(level, p.x, p.y, p.z, 4);
+                    energy(EidolonParticles.SPARKLE_PARTICLE, 1f, 0.2f, 10).randomOffset(0.08).repeat(level, p.x, p.y, p.z, 3);
                 }
-                case "soul_puff" -> teal(EidolonParticles.WISP_PARTICLE, 0.45f, 0.18f, 22).randomOffset(0.04).randomVelocity(0.01).addVelocity(up.x * 0.015, up.y * 0.015, up.z * 0.015).spawn(level, p.x, p.y, p.z);
+                case "soul_puff" -> energy(EidolonParticles.WISP_PARTICLE, 0.45f, 0.18f, 22).randomOffset(0.04).randomVelocity(0.01).addVelocity(up.x * 0.015, up.y * 0.015, up.z * 0.015).spawn(level, p.x, p.y, p.z);
                 default -> {
                 }
             }

@@ -15,6 +15,7 @@ EidolonUnchained.deity('eu_examples:apostle_of_myrkul')
         yes: ['yes', 'i will', 'i accept', 'i serve'], no: ['no', 'never', 'begone'], wait: 60, callAgainAfter: 'never'
     })
     .color(111, 245, 216)
+    .energyColor(0x6ff5d8, 0x1a7366)   // the colour of his hexblades' energy (the wisps the awakened blade is made of): bright core, darker edge
     .model('eu_examples:apostle_of_myrkul')
     .stage('eu_examples:acolyte', 10, true).maxMana(60)
         .requireResearch('eu_examples:necromantic_rites')

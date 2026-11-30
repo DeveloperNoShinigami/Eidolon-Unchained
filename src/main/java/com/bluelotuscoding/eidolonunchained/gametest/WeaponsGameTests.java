@@ -137,6 +137,7 @@ public final class WeaponsGameTests {
         t.add(test("", "hexblade.patron_revoked_sleeps", 100, WeaponsGameTests::hexbladePatronRevoked));
         t.add(test("", "hexblade.hollow_blade_options", 100, WeaponsGameTests::hexbladeHollowOptions));
         t.add(test("", "hexblade.builder_base_stats", 100, WeaponsGameTests::hexbladeBaseStats));
+        t.add(test("", "hexblade.energy_colour_per_god", 20, WeaponsGameTests::hexbladeEnergyColour));
         t.add(test("", "hexblade.helper_api_and_hexblades_renewed", 100, WeaponsGameTests::hexbladeHelperApi));
         t.add(test("_timed", "hexblade.mob_wielder_hit_is_divine", 200, WeaponsGameTests::hexbladeMobWielder));
         // mobs awaken hexblades (Wave C step 10)
@@ -1247,6 +1248,23 @@ public final class WeaponsGameTests {
     }
 
     /** eu_examples:hollow_blade (hexblade.js): the options bone_blade leaves alone. */
+    /** A blade's energy colour: its own, else its god's declared pair, else the god's signature colour, else the teal default. */
+    private static void hexbladeEnergyColour(GameTestHelper h) {
+        var teal = new com.bluelotuscoding.eidolonunchained.hexblade.EnergyColors.Pair(0x6FF5D8, 0x1A7366);
+        var hollow = (HexbladeItem) item(h, HOLLOW_BLADE);
+        check(h, hollow.energyColor().equals(teal), "the Apostle's blade takes the Apostle's declared teal, got " + hollow.energyColor());
+        var light = com.bluelotuscoding.eidolonunchained.hexblade.EnergyColors.of(EUGameTests.rl("eidolon:light"), null);
+        check(h, light.core() == 0xFFE675 && light.edge() == 0xD7A33A, "the Light's energy is gold #FFE675 over #D7A33A, got " + light);
+        var own = new com.bluelotuscoding.eidolonunchained.hexblade.EnergyColors.Pair(0x123456, 0x654321);
+        check(h, com.bluelotuscoding.eidolonunchained.hexblade.EnergyColors.of(EUGameTests.rl("eidolon:light"), own).equals(own), "a blade's own colour beats its god's");
+        var dark = elucent.eidolon.common.deity.Deities.find(EUGameTests.rl("eidolon:dark"));
+        var derived = com.bluelotuscoding.eidolonunchained.hexblade.EnergyColors.of(EUGameTests.rl("eidolon:dark"), null);
+        check(h, dark != null && derived.core() == ((Math.round(dark.getRed() * 255) << 16) | (Math.round(dark.getGreen() * 255) << 8) | Math.round(dark.getBlue() * 255)),
+                "a god with no declared energy colour gives its signature colour as the core, got " + derived);
+        check(h, com.bluelotuscoding.eidolonunchained.hexblade.EnergyColors.of(EUGameTests.rl("nobody:nothing"), null).equals(teal), "an unknown god falls back to the default teal");
+        h.succeed();
+    }
+
     private static void hexbladeHollowOptions(GameTestHelper h) {
         var item = item(h, HOLLOW_BLADE);
         check(h, item instanceof HexbladeItem, "the Hollow Blade is a scripted hexblade");
