@@ -57,9 +57,9 @@ import java.util.Map;
 public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
     /** The modelled energy blade: never drawn (wisps replace it); its child bones still carry the locators. */
     private static final String ENERGY_BONE = "energy";
-    // ponytail: cost ceiling = WISP_BUDGET new particles per blade per tick x ~5 ticks of life = about 200 live wisps per
+    // ponytail: cost ceiling = WISP_BUDGET new particles per blade per tick x ~4 ticks of life = about 350 live wisps per
     // awakened blade in view. Raise the budget or lifetime only if the shape stops reading as solid.
-    private static final int WISP_BUDGET = 40;
+    private static final int WISP_BUDGET = 90;
     private static final List<ParticleKeyframeData> PENDING = new ArrayList<>();
 
     private EnergyColors.Pair colour = EnergyColors.DEFAULT;   // the god's energy colour of the blade being rendered
@@ -206,37 +206,37 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
             if (l[k] == null || r[k] == null) return;                  // a locator is missing: not the layout we know
         }
         Vec3 tip = located.get("blade_tip");
-        int segs = n - 1;                                              // 0..n-2: spine k to k+1
+        int segs = n - 1;                                             // 0..n-2: spine k to k+1
         if (tip != null) {
             l[n] = r[n] = tip;                                         // the leaf closes to a point
             segs = n;
         }
         if (segs < 1) return;
         double[] len = new double[segs];
-        double total = 0, width = 0;
+        double total = 0;
         for (int k = 0; k < segs; k++) {
             len[k] = l[k].add(r[k]).scale(0.5).distanceTo(l[k + 1].add(r[k + 1]).scale(0.5)) + 1e-4;
             total += len[k];
-            width += l[k].distanceTo(r[k]) / segs;
         }
         var rnd = level.random;
-        float size = (float) Math.max(0.05, Math.min(0.35, width * 0.7));          // a wisp about as wide as the blade
         for (int k = 0; k < segs; k++) {
             int count = Math.max(1, (int) Math.round(WISP_BUDGET * len[k] / total));
+            double w0 = l[k].distanceTo(r[k]), w1 = l[k + 1].distanceTo(r[k + 1]);
             for (int i = 0; i < count; i++) {
                 double t = rnd.nextDouble(), u = rnd.nextDouble();
                 Vec3 at = l[k].lerp(l[k + 1], t).lerp(r[k].lerp(r[k + 1], t), u);
                 float edge = (float) Math.abs(2 * u - 1);              // 0 in the middle, 1 on the edges
                 double v = 0.01 + 0.02 * rnd.nextDouble();
                 float flicker = 0.75f + 0.5f * rnd.nextFloat();
+                float size = (float) Math.max(0.03, Math.min(0.3, (w0 + (w1 - w0) * t) * 0.9));   // a wisp as wide as the blade is here: the taper shows
                 energy(EidolonParticles.WISP_PARTICLE, 0.5f + 0.4f * rnd.nextFloat(), size * flicker, 3 + rnd.nextInt(3), 0.8f * edge)
-                        .randomOffset(0.01).randomVelocity(0.003)
+                        .randomOffset(0.004).randomVelocity(0.002)
                         .addVelocity(up.x * v, up.y * v, up.z * v).spawn(level, at.x, at.y, at.z);
             }
         }
         Vec3 back = located.get("back" + rnd.nextInt(n));
         if (back != null) {
-            energy(EidolonParticles.WISP_PARTICLE, 0.6f, size, 5, 0.5f).randomOffset(0.02).randomVelocity(0.006)
+            energy(EidolonParticles.WISP_PARTICLE, 0.6f, 0.06f, 5, 0.5f).randomOffset(0.02).randomVelocity(0.006)
                     .addVelocity(up.x * 0.015, up.y * 0.015, up.z * 0.015).spawn(level, back.x, back.y, back.z);
         }
     }
