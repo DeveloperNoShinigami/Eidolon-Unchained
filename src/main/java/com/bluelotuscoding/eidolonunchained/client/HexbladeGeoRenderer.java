@@ -1,5 +1,6 @@
 package com.bluelotuscoding.eidolonunchained.client;
 
+import com.bluelotuscoding.eidolonunchained.EUClientConfig;
 import com.bluelotuscoding.eidolonunchained.EidolonUnchained;
 import com.bluelotuscoding.eidolonunchained.hexblade.EnergyColors;
 import com.bluelotuscoding.eidolonunchained.hexblade.HexbladeGeo;
@@ -54,7 +55,9 @@ import java.util.Map;
  * <p>
  * A blade built with {@code .wispBlade(true)} instead <em>is</em> Eidolon's wisp particles: every tick they fill the shape between
  * the {@code edge_l<k>}/{@code edge_r<k>} locators of each spine segment and the leaf tip, so its modelled {@code energy} bone
- * (and its children) is never drawn, in the GUI too; only its locators are read.
+ * and any {@code energy_fill*} bones (with their children) are never drawn, in the GUI too; only their locators are read.
+ * Other bones (a channel, vines, pulses) still draw, and {@code energy_fill*} cores stay drawn in first person and GUI slots. The client config {@code hexblades.energy} lets each player force
+ * wisps or the modelled energy on every blade.
  * In first person the hand is drawn in view space with its own projection, so the particles appear at the matching
  * point in the world: close to the drawn blade, not exactly on it.
  */
@@ -80,6 +83,30 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
     private final List<String> spine = new ArrayList<>();
     private final Map<String, Vec3> located = new HashMap<>();
     private final Map<Long, Long> lastAmbientTick = new HashMap<>();
+    private boolean hasEdges;
+
+    /** Wisp blade or modelled energy: the blade's own .wispBlade, unless the player's client config overrides it. */
+    private boolean wisps(HexbladeItem blade) {
+        return switch (EUClientConfig.HEXBLADE_ENERGY.get()) {
+            case WISPS -> hasEdges;
+            case MODEL -> false;
+            case BLADE -> blade.wispBlade();
+        };
+    }
+
+    /**
+     * Where wisps can't sit on the drawn blade (first person: the hand has its own projection; GUI: no particles), an
+     * {@code energy_fill*} core stays drawn so the channel is never empty. The whole-blade {@code energy} bone keeps its old rule.
+     */
+    private boolean wispsShowHere(String bone) {
+        if (ENERGY_BONE.equals(bone)) return true;
+        return renderPerspective != ItemDisplayContext.GUI && !renderPerspective.firstPerson();
+    }
+
+    /** Hidden on a wisp blade: the bone named {@code energy} or any {@code energy_fill*} bone, each with its subtree. */
+    private static boolean energyFill(String bone) {
+        return ENERGY_BONE.equals(bone) || bone.startsWith("energy_fill");
+    }
 
     public HexbladeGeoRenderer(ResourceLocation id) {
         super(new GeoModel<>() {
@@ -118,6 +145,7 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
                     var loc = new Locator(e.getKey(), -v.get(0).getAsFloat() / 16f, v.get(1).getAsFloat() / 16f, v.get(2).getAsFloat() / 16f);
                     locatorsByBone.computeIfAbsent(bone.get("name").getAsString(), k -> new ArrayList<>()).add(loc);
                     if (loc.name().startsWith("spine")) spine.add(loc.name());
+                    if (loc.name().startsWith("edge_l")) hasEdges = true;
                 }
             }
         } catch (Exception e) {
@@ -139,7 +167,7 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
             poseStack.popPose();
         }
         boolean before = hideCubes;
-        if (animatable.wispBlade() && ENERGY_BONE.equals(bone.getName())) hideCubes = true;      // the locators above are captured; the subtree just draws nothing
+        if (energyFill(bone.getName()) && wisps(animatable) && wispsShowHere(bone.getName())) hideCubes = true;    // the locators above are captured; the subtree just draws nothing
         try {
             super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, red, green, blue, alpha);
         } finally {
@@ -180,7 +208,7 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
                 long tick = level.getGameTime();
                 Long last = lastAmbientTick.put(id, tick);
                 if (last == null || last != tick) {
-                    if (animatable.wispBlade()) fillBlade(level, up);
+                    if (wisps(animatable)) fillBlade(level, up);
                     else wreathe(level, up);
                 }
                 if (lastAmbientTick.size() > 64) lastAmbientTick.clear();

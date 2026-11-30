@@ -1,0 +1,137 @@
+{
+  "parent": "minecraft:builtin/entity",
+  "gui_light": "front",
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        -19.71,
+        90,
+        9.71
+      ],
+      "translation": [
+        0,
+        -10.303,
+        3.018
+      ],
+      "scale": [
+        0.292,
+        0.292,
+        0.292
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        -19.71,
+        90,
+        9.71
+      ],
+      "translation": [
+        0,
+        -10.303,
+        3.018
+      ],
+      "scale": [
+        0.292,
+        0.292,
+        0.292
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        17,
+        83,
+        -23
+      ],
+      "translation": [
+        6.608,
+        -10.465,
+        -2.196
+      ],
+      "scale": [
+        0.192,
+        0.233,
+        0.22
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        24,
+        83,
+        -23
+      ],
+      "translation": [
+        4.375,
+        -8.379,
+        -1.803
+      ],
+      "scale": [
+        0.206,
+        0.206,
+        0.247
+      ]
+    },
+    "ground": {
+      "rotation": [
+        -180,
+        0,
+        -135
+      ],
+      "translation": [
+        -6.952,
+        -4.952,
+        0
+      ],
+      "scale": [
+        0.275,
+        0.275,
+        0.275
+      ]
+    },
+    "gui": {
+      "rotation": [
+        -145,
+        3,
+        -180
+      ],
+      "translation": [
+        -0.027,
+        -7.78,
+        0
+      ],
+      "scale": [
+        0.131,
+        0.131,
+        0.131
+      ]
+    },
+    "head": {
+      "rotation": [
+        0,
+        0,
+        45
+      ],
+      "translation": [
+        7.563,
+        5.437,
+        7
+      ],
+      "scale": [
+        0.144,
+        0.144,
+        0.144
+      ]
+    },
+    "fixed": {
+      "translation": [
+        0.001,
+        -10.884,
+        0
+      ],
+      "scale": [
+        0.149,
+        0.149,
+        0.149
+      ]
+    }
+  }
+}

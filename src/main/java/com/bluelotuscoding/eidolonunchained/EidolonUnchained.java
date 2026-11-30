@@ -26,6 +26,7 @@ public final class EidolonUnchained {
 
     public EidolonUnchained(FMLJavaModLoadingContext context) {
         context.registerConfig(ModConfig.Type.COMMON, EUConfig.SPEC);
+        context.registerConfig(ModConfig.Type.CLIENT, EUClientConfig.SPEC);
         context.getModEventBus().addListener(this::commonSetup);
         context.getModEventBus().addListener(this::loadComplete);
         EUNetwork.register();

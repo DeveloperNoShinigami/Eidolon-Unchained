@@ -1367,6 +1367,8 @@ public final class WeaponsGameTests {
         check(h, hb.settings().geoModel != null && "eu_examples:bone_blade".equals(hb.settings().geoModel.toString()), "geoModel eu_examples:bone_blade");
         check(h, !hb.wispBlade(), "the Bone Blade keeps its modelled energy bone and flame wreath (.wispBlade is opt-in)");
         check(h, item(h, EUGameTests.rl("eu_examples:sun_blade")) instanceof HexbladeItem sun && sun.wispBlade(), "the Sun Blade sets .wispBlade(true)");
+        check(h, item(h, EUGameTests.rl("eu_examples:sculkbrand")) instanceof HexbladeItem sk && sk.wispBlade()
+                && "eu_examples:eldritch_deity".equals(String.valueOf(sk.settings().deity)), "the Sculkbrand is the Eldritch Deity's wisp blade");
         check(h, hb.getAttributeModifiers(EquipmentSlot.OFFHAND, stack).isEmpty() && hb.getAttributeModifiers(EquipmentSlot.HEAD, stack).isEmpty(), "only the main hand carries the weapon's attributes");
         var p = EUGameTests.player(h);
         try {
