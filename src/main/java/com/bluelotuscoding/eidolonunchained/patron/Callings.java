@@ -1,6 +1,7 @@
 package com.bluelotuscoding.eidolonunchained.patron;
 
 import com.bluelotuscoding.eidolonunchained.EidolonUnchained;
+import com.bluelotuscoding.eidolonunchained.effigy.Effigies;
 import com.bluelotuscoding.eidolonunchained.network.CallingPacket;
 import com.bluelotuscoding.eidolonunchained.network.EUNetwork;
 import elucent.eidolon.common.deity.Deities;
@@ -46,6 +47,8 @@ public final class Callings {
 
     /** Typing the greeting and question takes a few seconds before the wait proper begins. */
     private static final int TYPING_GRACE_TICKS = 120;
+    /** How long the client holds a finished line before the next one. */
+    public static final int HOLD_TICKS = 50;
     private static final String ROOT = EidolonUnchained.MOD_ID, NBT = "callings";
 
     private static final Map<ResourceLocation, Settings> SETTINGS = new HashMap<>();
@@ -190,16 +193,39 @@ public final class Callings {
         return ACTIVE.containsKey(player.getUUID());
     }
 
+    /** The god asking this player now, or null. */
+    public static @org.jetbrains.annotations.Nullable ResourceLocation god(Player player) {
+        var active = ACTIVE.get(player.getUUID());
+        return active == null ? null : active.god;
+    }
+
     private static void speak(ServerPlayer player, ResourceLocation god, boolean awaitAnswer, Component... lines) {
         speak(player, god, awaitAnswer, Map.of(), List.of(lines));
     }
 
     /** The god's words in its name, colour and voice (calling settings) on the player's action bar; also the dialogue's. */
     public static void speak(ServerPlayer player, ResourceLocation god, boolean awaitAnswer, Map<String, String> vars, List<Component> lines) {
+        speak(player, god, awaitAnswer, vars, lines, null);
+    }
+
+    /** As above; with an {@code anchor} (the effigy a prayer was made at, with its dimension) only that effigy wakes, else every matching one within 8 blocks. */
+    public static void speak(ServerPlayer player, ResourceLocation god, boolean awaitAnswer, Map<String, String> vars, List<Component> lines,
+                             @org.jetbrains.annotations.Nullable net.minecraft.core.GlobalPos anchor) {
         var deity = Deities.find(god);
         int color = deity == null ? 0xFFFFFF
                 : ((int) (deity.getRed() * 255) << 16) | ((int) (deity.getGreen() * 255) << 8) | (int) (deity.getBlue() * 255);
         EUNetwork.sendTo(player, new CallingPacket(Patrons.deityName(god), color, settings(god).voice(), lines, awaitAnswer, vars));
+        if (lines.isEmpty()) return;                                    // quiet: the conversation closes
+        if (anchor != null) Effigies.attendAt(player, god, anchor, typingTicks(lines));
+        else Effigies.attend(player, god, typingTicks(lines));
+        com.bluelotuscoding.eidolonunchained.avatar.Avatars.cue(player, god, "talk");
+    }
+
+    /** About how long the client takes to type the lines (a letter a tick, each line held {@link #HOLD_TICKS}; lang lines count by their key, the server has no translations). */
+    public static int typingTicks(List<Component> lines) {
+        int ticks = 0;
+        for (var l : lines) ticks += l.getString().length() + HOLD_TICKS;
+        return ticks - HOLD_TICKS;                                      // the last line is not held while typing
     }
 
     private static Component line(String keyOrText, ServerPlayer player, Object... more) {

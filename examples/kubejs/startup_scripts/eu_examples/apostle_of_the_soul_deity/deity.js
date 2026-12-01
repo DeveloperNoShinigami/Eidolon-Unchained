@@ -16,7 +16,7 @@ EidolonUnchained.deity('eu_examples:apostle_of_the_soul_deity')
     })
     .color(111, 245, 216)
     .energyColor(0x6ff5d8, 0x1a7366)   // the colour of his hexblades' energy (the wisps the awakened blade is made of): bright core, darker edge
-    .model('eu_examples:apostle_of_the_soul_deity')
+    .model('eu_examples:apostle_of_the_soul_deity_avatar')
     .stage('eu_examples:acolyte', 10, true).maxMana(60)
         .requireResearch('eu_examples:necromantic_rites')
         .requireSign('eu_examples:storm')

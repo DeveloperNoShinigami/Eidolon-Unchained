@@ -44,6 +44,11 @@ public final class DeityHooks {
         return h == null ? null : h.model();
     }
 
+    /** True when a deity's {@code .model(id)} is this entity type (the avatar entity). */
+    public static boolean isAvatar(ResourceLocation entityType) {
+        return HOOKS.values().stream().anyMatch(h -> entityType.equals(h.model()));
+    }
+
     static void unlocked(ResourceLocation deity, Player player, ResourceLocation stage) {
         var h = HOOKS.get(deity);
         if (h != null) for (var fn : h.onUnlock()) safely(fn, player, stage, deity, "onStageUnlocked");

@@ -1116,7 +1116,7 @@ public final class GodsGameTests {
     }
 
     private static void exampleModels(GameTestHelper h) {
-        check(h, rl("eu_examples:apostle_of_the_soul_deity").equals(DeityHooks.model(APOSTLE)), "the Apostle's .model");
+        check(h, rl("eu_examples:apostle_of_the_soul_deity_avatar").equals(DeityHooks.model(APOSTLE)), "the Apostle's .model");
         check(h, rl("eu_examples:eldritch_avatar").equals(DeityHooks.model(ELDRITCH)), "the Eldritch Deity's .model");
         check(h, rl("eu_examples:light_avatar").equals(DeityHooks.model(LIGHT)) && "eu_examples:light_avatar".equals(EUApi.deityModel("eidolon:light")), "an extension's .model on the Light");
         check(h, DeityHooks.model(DARK) == null && EUApi.deityModel("eidolon:dark") == null, "the Dark has no .model");

@@ -6,7 +6,13 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import elucent.eidolon.client.particle.Particles;
 import elucent.eidolon.registries.EidolonParticles;
+import com.bluelotuscoding.eidolonunchained.effigy.EffigyGeo;
+import com.bluelotuscoding.eidolonunchained.effigy.ScriptedEffigyBlock;
+import com.bluelotuscoding.eidolonunchained.effigy.ScriptedEffigyTile;
+import elucent.eidolon.common.deity.Deities;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -45,7 +51,7 @@ public final class AvatarParticlesClient {
     }
 
     private static final Map<ResourceLocation, Map<String, Spot>> LOCATORS = new HashMap<>();
-    private static final Map<Entity, Long> LAST_TICK = new WeakHashMap<>();
+    private static final Map<Object, Long> LAST_TICK = new WeakHashMap<>();
     private static final RandomSource RND = RandomSource.create();
     private static Field scaleWidth, scaleHeight;
 
@@ -71,12 +77,51 @@ public final class AvatarParticlesClient {
         long tick = entity.level().getGameTime();
         Long last = LAST_TICK.put(entity, tick);
         if (last != null && last == tick) return; // once per game tick, however many frames are drawn
-        var spots = locators(event);
-        Matrix4f root = rootMatrix(event, entity);
+        emitAll(entity.level(), event.getModel(), locators(event), rootMatrix(event, entity), list, 1);
+    }
+
+    /** An effigy's halo wisps while its god speaks, one puff when it wakes; scripts may declare their own for the block's id. */
+    public static void effigy(ScriptedEffigyTile tile, BakedGeoModel model, Direction facing) {
+        if (tile.presence() == ScriptedEffigyTile.Presence.DORMANT || !(tile.getBlockState().getBlock() instanceof ScriptedEffigyBlock block)
+                || block.geoModel == null || Minecraft.getInstance().isPaused()) return;
+        long tick = tile.getLevel().getGameTime();
+        Long last = LAST_TICK.put(tile, tick);
+        if (last != null && last == tick) return;
+        boolean burst = tile.takeBurst();
+        if (!burst && tile.presence() != ScriptedEffigyTile.Presence.TALKING) return;
+        var pos = tile.getBlockPos();
+        float turn = switch (facing) {
+            case SOUTH -> 180f;
+            case WEST -> 90f;
+            case EAST -> 270f;
+            default -> 0f;                     // the model faces north; GeoBlockRenderer.rotateBlock turns it the same way
+        };
+        Matrix4f root = new Matrix4f().translation(pos.getX() + 0.5f, pos.getY(), pos.getZ() + 0.5f).rotateY((float) Math.toRadians(turn));
+        emitAll(tile.getLevel(), model, LOCATORS.computeIfAbsent(EffigyGeo.geo(block.geoModel), AvatarParticlesClient::read), root, halo(block), burst ? BURST : 1);
+    }
+
+    private static final double BURST = 20;
+    private static final Map<ScriptedEffigyBlock, List<AvatarParticles.Emitter>> HALOS = new HashMap<>();
+
+    /** The script's emitters for the effigy block's id, else wisps on the {@code halo} locator in the god's colour. */
+    private static List<AvatarParticles.Emitter> halo(ScriptedEffigyBlock block) {
+        var scripted = AvatarParticles.BY_ENTITY.get(ForgeRegistries.BLOCKS.getKey(block));
+        if (scripted != null) return scripted;
+        return HALOS.computeIfAbsent(block, b -> {
+            var god = b.deity == null ? null : Deities.find(b.deity);
+            float[] c = god == null ? new float[]{1f, 1f, 1f} : new float[]{god.getRed(), god.getGreen(), god.getBlue()};
+            float[] pale = {(c[0] + 1) / 2, (c[1] + 1) / 2, (c[2] + 1) / 2};
+            return List.of(new AvatarParticles.Emitter("halo", "wisp", pale, c, 0.5, 0.18f, 26, 0.7f, 0.03, new double[]{0, 0.012, 0}, 0.004, 5));
+        });
+    }
+
+    /** Each emitter's particles this tick ({@code boost} times its rate) at its locator or bone, under the model's root matrix. */
+    private static void emitAll(Level level, BakedGeoModel model, Map<String, Spot> spots, Matrix4f root, List<AvatarParticles.Emitter> list, double boost) {
         for (var em : list) {
-            var bone = bone(event.getModel(), spots, em.where());
+            var bone = bone(model, spots, em.where());
             if (bone.isEmpty()) continue;
-            int n = (int) em.rate() + (RND.nextDouble() < em.rate() % 1 ? 1 : 0);
+            double rate = em.rate() * boost;
+            int n = (int) rate + (RND.nextDouble() < rate % 1 ? 1 : 0);
             if (n == 0) continue;
             GeoBone b = bone.get();
             Matrix4f m = boneMatrix(root, b);
@@ -89,11 +134,10 @@ public final class AvatarParticlesClient {
                     y += (float) (Math.sin(a) * em.ring() / 16);
                 }
                 Vector4f w = m.transform(new Vector4f(x, y, z, 1f));
-                spawn(entity, em, w.x(), w.y(), w.z());
+                spawn(level, em, w.x(), w.y(), w.z());
             }
         }
     }
-
     /** GeoEntityRenderer's model root: position, render scale (preRender), body turn (applyRotations), the 0.01 lift. */
     private static Matrix4f rootMatrix(GeoRenderEvent.Entity.Post event, Entity entity) {
         float pt = event.getPartialTick(), sw = 1, sh = 1;
@@ -131,7 +175,7 @@ public final class AvatarParticlesClient {
         return m;
     }
 
-    private static void spawn(Entity entity, AvatarParticles.Emitter em, double x, double y, double z) {
+    private static void spawn(Level level, AvatarParticles.Emitter em, double x, double y, double z) {
         RegistryObject<?> type = switch (em.particle()) {
             case "flame" -> EidolonParticles.FLAME_PARTICLE;
             case "sparkle" -> EidolonParticles.SPARKLE_PARTICLE;
@@ -143,7 +187,7 @@ public final class AvatarParticlesClient {
         double[] v = em.velocity();
         Particles.create(type).setColor(c[0], c[1], c[2], c2[0], c2[1], c2[2]).setAlpha(em.alpha(), 0f).setScale(em.scale(), 0f)
                 .setLifetime(em.life()).disableGravity().randomOffset(em.spread()).randomVelocity(em.drift())
-                .addVelocity(v[0], v[1], v[2]).spawn(entity.level(), x, y, z);
+                .addVelocity(v[0], v[1], v[2]).spawn(level, x, y, z);
     }
 
     /** The bone that owns a locator, or the bone of that name. */

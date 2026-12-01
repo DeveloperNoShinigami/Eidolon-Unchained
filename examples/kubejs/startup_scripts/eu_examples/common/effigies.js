@@ -20,9 +20,12 @@ StartupEvents.registry('block', event => {
         .requiresTool()
         .tagBlock('minecraft:mineable/pickaxe')
 
-    // The GeckoLib look: assets/eu_examples/geo/block/placeholder_effigy.geo.json, animations/block/placeholder_effigy.animation.json
-    // (the idle clip bobs the head), textures/block/placeholder_effigy_geo.png. Add placeholder_effigy_geo_glowmask.png to make
-    // parts glow. The inventory icon is the flat item texture eu_examples:item/placeholder_effigy.
+    // The GeckoLib look, all states: stone while dormant (placeholder_effigy_geo_dormant.png, no clip, no glow); when the Light is
+    // prayed to or speaks here the eyes and the halo sign glow (placeholder_effigy_geo.png + _geo_glowmask.png), the idle clip loops,
+    // and while it speaks the talk clip plays and wisps rise from the model's 'halo' locator. A soft sound plays as it wakes
+    // (.activateSound('ns:sound') changes it). Files: assets/eu_examples/geo/block/placeholder_effigy.geo.json,
+    // animations/block/placeholder_effigy.animation.json, textures/block/placeholder_effigy_geo*.png. The inventory icon is the
+    // flat item texture eu_examples:item/placeholder_effigy. Placeholder art: the real god effigies need the user's approval.
     event.create('eu_examples:placeholder_effigy', 'eidolonunchained:effigy')
         .displayName('Placeholder Effigy')
         .deity('eidolon:light')

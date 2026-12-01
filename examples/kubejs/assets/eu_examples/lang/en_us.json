@@ -221,7 +221,7 @@
   "eu_examples.codex.ref.hexsuits.1": "// startup: items\ne.create('my:helm',\n   'eidolonunchained:hex_helmet')\n  .suit('my:bone_armor')\n// ...chestplate leggings\n// boots likewise\ne.create('my:focus',\n   'eidolonunchained:hex_focus')\n  .suit('my:bone_armor')\n  .deity('my:apostle')",
   "eu_examples.codex.ref.hexsuits.2": "  .geoModel('my:bone_armor')\n  .attribute(\n    'minecraft:generic.max_health', 4)\n  .effect('minecraft:fire_resistance', 0)\n  .awakenWhen(condition)\n  .whileWorn((p, spirit) =>\n    ...)\n// helper\nEidolonUnchained\n  .hexSuit(player)\n  .spiritForm()",
   "eu_examples.codex.ref.avatars.intro.title": "Avatars",
-  "eu_examples.codex.ref.avatars.intro": "A god's avatar is an EntityJS GeckoLib mob; EU adds particles that follow its animated bones. See light/ avatar.js.",
+  "eu_examples.codex.ref.avatars.intro": "A god's avatar is an EntityJS GeckoLib mob; EU adds particles that follow its animated bones, and plays its talk clip when its god speaks and its manifest clip when it spawns (the deity .model id is the entity type). See light/ avatar.js.",
   "eu_examples.codex.ref.avatars.1": "// startup: the entity\ne.create('my:avatar',\n    'entityjs:mob')\n  .sized(1.2, 3.6)\n  .modelResource(...)\n  .textureResource(...)\n  .animationResource(...)\n  .addAnimationController(\n    'idle', 5, ...)",
   "eu_examples.codex.ref.avatars.2": "// particles on bones\nEidolonUnchained\n  .avatarParticles(\n    'my:avatar')\n  .emit('halo', {\n    particle: 'wisp',\n    color: [255, 250,\n      220],\n    rate: 4,\n    ring: 22 })\n// on the deity\n  .model('my:avatar')",
   "eu_examples.codex.chapter.ref_damage": "Divine Damage",

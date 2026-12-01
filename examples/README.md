@@ -106,8 +106,8 @@ pays the level's mana share, and the signs flash over the wearer. Test shortcut:
 ## Deity avatars and a GeckoLib projectile (EntityJS)
 
 The three studio models are registered through EntityJS (`startup_scripts/eu_examples/{apostle_of_the_soul_deity,light,dark}/avatar.js`); the geo/animation files were
-converted from the Blockbench projects with `knowledge/deity-models/tools/bb2gecko.py`. Idle loops; the other clips are
-triggerable controllers named after the clip.
+converted from the Blockbench projects with `knowledge/deity-models/tools/bb2gecko.py`. Idle loops. A god whose deity sets `.model(entityTypeId)` to its avatar gets cues from EU itself, on its own controller: the clip `manifest` once when
+a fresh avatar first appears in the world, `talk` (or `speak`) when the god speaks to a player within 48 blocks. Scripts must not trigger them. The other clips are in the animation file only.
 
 ```
 /summon eu_examples:apostle_of_the_soul_deity_avatar
@@ -121,8 +121,7 @@ triggerable controllers named after the clip.
 /summon eu_examples:light_avatar
 ```
 
-Play a clip from a server script: `entity.triggerAnim('manifest', 'manifest')` (controller name, trigger name), e.g.
-`EntityEvents.spawned('eu_examples:apostle_of_the_soul_deity_avatar', e => e.entity.triggerAnim('manifest', 'manifest'))`.
+Do not call `triggerAnim('manifest')` or `triggerAnim('talk')` from a script: EU plays both itself (the avatar needs no controller for them), and a second trigger would restart the clip.
 
 The bone spear is a GeckoLib projectile (`eu_examples:bone_spear`) thrown by the Apostle of the Soul Deity's chant `bone_volley`
 (soul, wicked, soul): `EidolonUnchained.projectile(caster).entity('eu_examples:bone_spear').speed(1.8).shoot()`.

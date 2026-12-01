@@ -6,7 +6,7 @@
 // Assets live in kubejs/assets/eu_examples/{geo,animations,textures/entity}. The other avatars: light/avatar.js, dark/avatar.js.
 
 StartupEvents.registry('entity_type', event => {
-    // ---- deity avatar: idle loop, plus triggerable clips (manifest, speak, bless, depart) ----
+    // ---- deity avatar: idle loop; its other clips (manifest, talk or speak, bless, depart) are in the animation file ----
     // Sizes (user, 2026-09-30): the gods stand twice a player (3.6 blocks), the Apostle of the Soul Deity ten times (18 blocks). The `modelSize`
     // value is GeckoLib's render scale; the vanilla entity scale does not reach GeckoLib's renderer. `sized` is the hitbox
     // (width, height).
@@ -23,8 +23,8 @@ StartupEvents.registry('entity_type', event => {
         .setSummonable(true)
         .noEggItem()
         .addAnimationController('idle', 5, ev => { ev.thenLoop(`animation.apostle_of_the_soul_deity.idle`); return true })   // predicate: return true to keep playing
-    // The other clips (manifest, speak, bless, depart) are in the animation file but not wired yet: EntityJS's
-    // triggerable controllers played them at once, stacking onto the idle (2026-09-30). A trigger path comes with Phase 6.
+    // The deity's .model is this entity type: EU plays the clip 'manifest' when it spawns and 'talk' (or 'speak') when the god speaks
+    // near it, once, on a controller of its own. The other clips (bless, depart, walk...) are in the animation file, not wired.
 
     // ---- the bone spear: a GeckoLib projectile ----
     event.create('eu_examples:bone_spear', 'entityjs:geckolib_projectile')

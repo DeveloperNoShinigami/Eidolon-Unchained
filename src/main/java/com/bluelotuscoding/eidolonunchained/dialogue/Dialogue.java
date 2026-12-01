@@ -4,6 +4,7 @@ import com.bluelotuscoding.eidolonunchained.EidolonUnchained;
 import com.bluelotuscoding.eidolonunchained.api.DialogueBuilder;
 import com.bluelotuscoding.eidolonunchained.api.PlayerHelper;
 import com.bluelotuscoding.eidolonunchained.api.condition.EventContext;
+import com.bluelotuscoding.eidolonunchained.effigy.Effigies;
 import com.bluelotuscoding.eidolonunchained.network.CallingPacket;
 import com.bluelotuscoding.eidolonunchained.patron.Callings;
 import com.bluelotuscoding.eidolonunchained.patron.FollowerGate;
@@ -30,12 +31,14 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
 
@@ -68,6 +71,8 @@ public final class Dialogue {
     }
 
     private static final Map<UUID, Pending> PENDING = new HashMap<>();
+    /** Conversations that began with a prayer at an effigy: the god's speech wakes that effigy only ({@link EventContext#getPos} is its place), not every one nearby. */
+    private static final java.util.Set<EventContext> ANCHORED = Collections.newSetFromMap(new WeakHashMap<>());
     /** How near the effigy a demanded event must happen. */
     private static final double DEMAND_RANGE = 8;
     private static @Nullable DialogueProvider provider;
@@ -111,6 +116,12 @@ public final class Dialogue {
         return busy(player);
     }
 
+    /** The god this player is in a prayer, talk or calling with, or null (none open, or the Seer's question). */
+    public static @Nullable ResourceLocation speaker(Player player) {
+        var open = OPEN.get(player.getUUID());
+        return open != null ? open.speaker() : Callings.god(player);
+    }
+
     /** A god demanded something of the player and waits for it (no other prayer meanwhile). */
     public static boolean hasDemand(Player player) {
         return PENDING.containsKey(player.getUUID());
@@ -123,9 +134,12 @@ public final class Dialogue {
     public static void onPrayer(SpellCastEvent.Post event) {
         if (!(event.spell instanceof PrayerSpell) || event.world.isClientSide() || !(event.player instanceof ServerPlayer sp) || sp instanceof FakePlayer) return;
         var god = FollowerGate.deityOf(event.spell);
+        if (god != null) Effigies.pray(sp, god, event.pos);            // the effigy prayed at wakes, with dialogue or not
         if (god == null || SPEAKERS.get(god) == null || SPEAKERS.get(god).prayers.isEmpty()) return;
         var effigy = nearestEffigy(event.world, event.pos);
-        listen(sp, god, prayerContext(sp, god, event.world, effigy != null ? effigy : event.pos).with("chant", event.spell.getRegistryName()));
+        var ctx = prayerContext(sp, god, event.world, effigy != null ? effigy : event.pos).with("chant", event.spell.getRegistryName());
+        if (effigy != null) ANCHORED.add(ctx);
+        listen(sp, god, ctx);
     }
 
     /** The god listens: the player names a prayer kind in chat. False when it has none or the player is mid-conversation. */
@@ -191,8 +205,11 @@ public final class Dialogue {
                               EventContext ctx, Map<String, String> vars) {
         var d = SPEAKERS.get(god);
         boolean talk = answered && k.opensTalk && d != null && !busy(player);
-        if (talk) OPEN.put(player.getUUID(), new Open(god, Mode.TALK, now(player) + TYPING_GRACE_TICKS + d.talkTimeoutTicks,
-                talkContext(player, god, ctx.getLevel(), ctx.getPos())));
+        if (talk) {
+            var talkCtx = talkContext(player, god, ctx.getLevel(), ctx.getPos());
+            if (ANCHORED.contains(ctx)) ANCHORED.add(talkCtx);
+            OPEN.put(player.getUUID(), new Open(god, Mode.TALK, now(player) + TYPING_GRACE_TICKS + d.talkTimeoutTicks, talkCtx));
+        }
         var lines = given == null ? List.<String>of() : given.lines;
         if (lines.isEmpty() && !talk) {
             Callings.speak(player, god, false, Map.of(), List.of());    // clears the hint
@@ -437,12 +454,13 @@ public final class Dialogue {
                 EidolonUnchained.LOGGER.warn("dialogue provider failed on {}: {}", trigger, e.toString());
             }
         }
-        if (future == null) { Callings.speak(player, speaker, await, vars, scripted); return; }
+        var anchor = ANCHORED.contains(ctx) && ctx.getLevel() != null && ctx.getPos() != null ? net.minecraft.core.GlobalPos.of(ctx.getLevel().dimension(), ctx.getPos()) : null;
+        if (future == null) { Callings.speak(player, speaker, await, vars, scripted, anchor); return; }
         future.whenComplete((words, err) -> player.server.execute(() -> {
             if (player.hasDisconnected()) return;
             if (err != null) EidolonUnchained.LOGGER.warn("dialogue provider failed on {}: {}", trigger, err.toString());
-            if (err != null || words == null || words.isEmpty()) Callings.speak(player, speaker, await, vars, scripted);
-            else Callings.speak(player, speaker, await, Map.of(), words.stream().map(w -> (Component) Component.literal(w)).toList());
+            if (err != null || words == null || words.isEmpty()) Callings.speak(player, speaker, await, vars, scripted, anchor);
+            else Callings.speak(player, speaker, await, Map.of(), words.stream().map(w -> (Component) Component.literal(w)).toList(), anchor);
         }));
     }
 
