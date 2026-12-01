@@ -27,7 +27,7 @@ StartupEvents.registry('item', event => {
         .geoModel('eu_examples:apostle_bone_armor')                    // optional: the GeckoLib look of all four pieces (without it: vanilla armour textures)
         .attribute('minecraft:generic.max_health', 4)                  // +2 hearts ('addition' by default)
         .attribute('eu_examples:necrotic_resistance', 0.25, 'multiply_total')   // +25% necrotic resistance ('addition' | 'multiply_base' | 'multiply_total')
-        .effect('minecraft:fire_resistance', 0)                        // re-given every second, removed when the bonus stops
+        .effect('minecraft:fire_resistance', 0)                        // kept topped up, removed when the bonus stops
         .whileWorn((wearer, spirit) => {                               // every tick the bonus holds; spirit = the wearer is in spirit form
             if (spirit && wearer.age % 40 == 0) wearer.potionEffects.add('minecraft:speed', 45, 0)
         })

@@ -7,5 +7,6 @@ StartupEvents.registry('item', event => {
         .suit('eu_tests:ash')
         .deity('eu_examples:apostle_of_the_soul_deity')
         .effect('minecraft:night_vision', 0)
+        .effect('minecraft:jump_boost', 2)      // a strong one: HexSuitGameTests puts a weaker player potion of it under the suit's
         .awakenWhen(EidolonUnchained.conditions.player().patron('eu_examples:apostle_of_the_soul_deity'))   // no blade needed: being his major patron awakens the suit
 })

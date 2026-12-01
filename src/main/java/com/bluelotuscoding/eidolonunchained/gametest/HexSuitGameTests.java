@@ -16,6 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -59,7 +60,9 @@ public final class HexSuitGameTests {
         t.add(test("bonus_needs_four_pieces_and_focus", HexSuitGameTests::bonusNeedsEverything));
         t.add(test("focus_in_hand_or_charm_slot", HexSuitGameTests::focusPlaces));
         t.add(test("effects_and_attributes_applied_and_removed", HexSuitGameTests::bonusAppliedAndRemoved));
+        t.add(test("weaker_player_potion_under_suit_effect", HexSuitGameTests::weakerPlayerPotion));
         t.add(test("crest_and_spirit_flags", HexSuitGameTests::crestAndSpirit));
+        t.add(test("flag_cleared_off_body", HexSuitGameTests::flagOffBody));
         t.add(test("awaken_when_override", HexSuitGameTests::awakenWhen));
         t.add(test("bad_ids_and_incomplete_suits_rejected", HexSuitGameTests::badInput));
         return EUGameTests.only(t);
@@ -203,9 +206,11 @@ public final class HexSuitGameTests {
             EUGameTests.check(h, fire != null && fire.isAmbient() && !fire.isVisible() && fire.getDuration() > 0, "fire resistance is given, ambient and without particles");
             // another source of the same effect is left alone when the suit goes
             p.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.FIRE_RESISTANCE, 6000, 0));
+            p.setHealth(24.0f);
             p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
             HexSuits.tick(p);
             EUGameTests.check(h, p.getMaxHealth() == 20.0 && !modified(p, ForgeRegistries.ATTRIBUTES.getValue(NECROTIC_RES)), "a piece off: attributes removed");
+            EUGameTests.check(h, p.getHealth() == 20.0f, "health above the new maximum is clamped, got " + p.getHealth());
             EUGameTests.check(h, p.getEffect(MobEffects.FIRE_RESISTANCE) != null && p.getEffect(MobEffects.FIRE_RESISTANCE).getDuration() > 5000, "a player's own long fire resistance is kept");
             p.removeAllEffects();
             wear(h, p, BONE, 4);
@@ -214,6 +219,93 @@ public final class HexSuitGameTests {
             p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             HexSuits.tick(p);
             EUGameTests.check(h, noBonus(p), "focus dropped: attributes and the suit's effect removed");
+            h.succeed();
+        } finally {
+            EUGameTests.leave(p);
+        }
+    }
+
+    /** The suit's effect over a weaker potion of the player's keeps it (hidden) and gives it back; a stronger one is never touched; the suit's own goes at once. */
+    private static void weakerPlayerPotion(GameTestHelper h) {
+        var p = EUGameTests.player(h);
+        try {
+            p.setGameMode(GameType.SURVIVAL);
+            wear(h, p, ASH_, 4);
+            var focus = new ItemStack(item(h, "eu_tests:ash_focus"));       // night vision I and jump boost III
+            var jump = MobEffects.JUMP;
+            p.addEffect(new MobEffectInstance(jump, 6000, 0));
+            p.setItemInHand(InteractionHand.MAIN_HAND, focus.copy());
+            HexSuits.tick(p);
+            var on = p.getEffect(jump);
+            EUGameTests.check(h, on != null && on.getAmplifier() == 2 && on.isAmbient(), "a weaker player potion: the suit's jump boost III is given over it, got " + on);
+            var nv = p.getEffect(MobEffects.NIGHT_VISION);
+            EUGameTests.check(h, nv != null && nv.getDuration() > 200, "night vision starts above the 200 ticks where it pulses, got " + nv);
+            HexSuits.tick(p);
+            EUGameTests.check(h, p.getEffect(jump).getAmplifier() == 2 && p.getEffect(jump).isAmbient(), "still the suit's on the next tick");
+            p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            HexSuits.tick(p);
+            var back = p.getEffect(jump);
+            EUGameTests.check(h, back != null && back.getAmplifier() == 0 && !back.isAmbient() && back.getDuration() > 5000, "the suit gone: the player's own weaker potion is back with its time, got " + back);
+            EUGameTests.check(h, !p.hasEffect(MobEffects.NIGHT_VISION), "the suit's night vision is gone with it");
+            // a stronger player potion is left alone, worn and removed
+            p.removeAllEffects();
+            p.addEffect(new MobEffectInstance(jump, 1000, 3));
+            p.setItemInHand(InteractionHand.MAIN_HAND, focus.copy());
+            HexSuits.tick(p);
+            var strong = p.getEffect(jump);
+            EUGameTests.check(h, strong.getAmplifier() == 3 && !strong.isAmbient() && strong.getDuration() > 900, "a stronger player potion stays as it is under the suit, got " + strong);
+            p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            HexSuits.tick(p);
+            strong = p.getEffect(jump);
+            EUGameTests.check(h, strong != null && strong.getAmplifier() == 3 && strong.getDuration() > 900, "and stays after the suit goes, got " + strong);
+            // alone, the suit's own is removed the tick the bonus ends
+            p.removeAllEffects();
+            p.setItemInHand(InteractionHand.MAIN_HAND, focus.copy());
+            HexSuits.tick(p);
+            EUGameTests.check(h, p.hasEffect(jump) && p.hasEffect(MobEffects.NIGHT_VISION), "alone, the suit gives both effects");
+            p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            HexSuits.tick(p);
+            EUGameTests.check(h, !p.hasEffect(jump) && !p.hasEffect(MobEffects.NIGHT_VISION), "alone, both go at once when the bonus ends");
+            h.succeed();
+        } finally {
+            EUGameTests.leave(p);
+        }
+    }
+
+    private static void flagOffBody(GameTestHelper h) {
+        var p = EUGameTests.player(h);
+        try {
+            p.setGameMode(GameType.SURVIVAL);
+            follow(h, p);
+            wear(h, p, ASH_, 4);
+            HexSuits.tick(p);
+            var level = h.getLevel();
+            var head = p.getItemBySlot(EquipmentSlot.HEAD);
+            head.inventoryTick(level, p, 0, false);
+            EUGameTests.check(h, HexSuits.awakenedWorn(head, p) && HexSuits.spiritForm(p), "a worn piece keeps its flag and counts");
+            // toggling the flag is not new gear
+            var on = head.copy();
+            var off = on.copy();
+            HexSuits.stripFlag(off);
+            var old = off.copy();      // the form older versions wrote when going to sleep
+            var hex = new net.minecraft.nbt.CompoundTag();
+            hex.putBoolean("awakened", false);
+            var root = new net.minecraft.nbt.CompoundTag();
+            root.putInt("v", 1);
+            root.put("hexsuit", hex);
+            old.getOrCreateTag().put(EidolonUnchained.MOD_ID, root);
+            EUGameTests.check(h, com.bluelotuscoding.eidolonunchained.world.WorldEvents.onlyWear(on, off) && com.bluelotuscoding.eidolonunchained.world.WorldEvents.onlyWear(old, off) && com.bluelotuscoding.eidolonunchained.world.WorldEvents.onlyWear(on, old),
+                    "the spirit flag toggling is not an equip discovery");
+            var other = on.copy();
+            other.getTag().getCompound(EidolonUnchained.MOD_ID).putInt("x", 1);
+            EUGameTests.check(h, !com.bluelotuscoding.eidolonunchained.world.WorldEvents.onlyWear(other, off), "another change under the mod's tag still counts");
+            // a piece that leaves the body loses the flag, and until then it is ignored
+            var chest = p.getItemBySlot(EquipmentSlot.CHEST);
+            p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            p.getInventory().setItem(20, chest);
+            EUGameTests.check(h, HexSuits.isAwakened(chest) && !HexSuits.awakenedWorn(chest, p), "off the body the flag is ignored");
+            chest.inventoryTick(level, p, 20, false);
+            EUGameTests.check(h, !HexSuits.isAwakened(chest) && (chest.getTag() == null || !chest.getTag().contains(EidolonUnchained.MOD_ID)), "and the piece's next tick clears it, got " + chest.getTag());
             h.succeed();
         } finally {
             EUGameTests.leave(p);
@@ -318,7 +410,9 @@ public final class HexSuitGameTests {
         rejects(h, "suit in a reserved namespace", () -> new HexSuitPieceBuilder(probe, ArmorItem.Type.HELMET).suit("minecraft:bone_armor"), "hex suit", "your pack's namespace");
         rejects(h, "empty deity", () -> new HexFocusBuilder(probe).deity(""), "deity", "needs an id");
         rejects(h, "bad effect id", () -> new HexFocusBuilder(probe).effect("No Such:effect!", 0), "effect");
-        rejects(h, "bad attribute id", () -> new HexFocusBuilder(probe).attribute("not valid", 1), "attribute");
+        rejects(h, "instant effect", () -> new HexFocusBuilder(probe).effect("minecraft:instant_health", 0), "instant", "minecraft:instant_health");
+        rejects(h, "bad geo model id", () -> new HexFocusBuilder(probe).geoModel("Bad Id"), "geoModel", "not a valid resource location");
+        rejects(h, "bad attribute id",() -> new HexFocusBuilder(probe).attribute("not valid", 1), "attribute");
         rejects(h, "bad attribute operation", () -> new HexFocusBuilder(probe).attribute("minecraft:generic.max_health", 1, "bogus"), "'addition'", "'multiply_base'", "'multiply_total'");
         rejects(h, "piece without a suit", () -> new HexSuitPieceBuilder(probe, ArmorItem.Type.HELMET).createObject(), ".suit(", "eu_tests:probe");
         rejects(h, "focus without a suit", () -> new HexFocusBuilder(probe).deity("eu_examples:apostle_of_the_soul_deity").createObject(), ".suit(");

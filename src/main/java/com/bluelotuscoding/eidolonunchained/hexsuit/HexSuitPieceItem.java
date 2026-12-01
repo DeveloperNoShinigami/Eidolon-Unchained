@@ -2,6 +2,7 @@ package com.bluelotuscoding.eidolonunchained.hexsuit;
 
 import com.bluelotuscoding.eidolonunchained.patron.Patrons;
 import com.google.common.collect.ArrayListMultimap;
+import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.Multimap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.model.HumanoidModel;
@@ -13,6 +14,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
@@ -39,7 +41,7 @@ public class HexSuitPieceItem extends ArmorItem implements GeoItem {
     private final ResourceLocation suit;
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
     private final Multimap<ResourceLocation, AttributeModifier> extras;
-    private Multimap<Attribute, AttributeModifier> merged;
+    private volatile Multimap<Attribute, AttributeModifier> merged;
 
     public HexSuitPieceItem(ResourceLocation suit, ArmorMaterial material, Type type, Properties props, Multimap<ResourceLocation, AttributeModifier> extras) {
         super(material, type, props);
@@ -62,8 +64,9 @@ public class HexSuitPieceItem extends ArmorItem implements GeoItem {
         var base = super.getDefaultAttributeModifiers(slot);
         if (slot != getEquipmentSlot() || extras.isEmpty()) return base;
         if (merged == null) {
-            merged = ArrayListMultimap.create(base);
-            extras.forEach((id, m) -> merged.put(ForgeRegistries.ATTRIBUTES.getValue(id), m));
+            Multimap<Attribute, AttributeModifier> all = ArrayListMultimap.create(base);     // built on the side, published whole: other threads never see it half filled
+            extras.forEach((id, m) -> all.put(ForgeRegistries.ATTRIBUTES.getValue(id), m));
+            merged = ImmutableMultimap.copyOf(all);
         }
         return merged;
     }
@@ -75,7 +78,7 @@ public class HexSuitPieceItem extends ArmorItem implements GeoItem {
         var geo = geoModel();
         if (geo == null) return;
         controllers.add(com.bluelotuscoding.eidolonunchained.hexblade.HexbladeGeo.controller(this, HexSuitGeo.animations(geo),
-                geo.getPath().substring(geo.getPath().lastIndexOf('/') + 1), HexSuits::isAwakened).setParticleKeyframeHandler(event -> {
+                geo.getPath().substring(geo.getPath().lastIndexOf('/') + 1), HexSuits::awakenedWorn).setParticleKeyframeHandler(event -> {
         }));
     }
 
@@ -86,6 +89,8 @@ public class HexSuitPieceItem extends ArmorItem implements GeoItem {
 
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
+        if (level instanceof ServerLevel sl && HexSuits.isAwakened(stack) && !(entity instanceof Player p && p.getItemBySlot(getEquipmentSlot()) == stack))
+            HexSuits.stripFlag(stack);      // a piece that left the body does not keep the spirit flag (HexSuits.tick only rewrites worn slots)
         if (level instanceof ServerLevel sl && geoModel() != null) GeoItem.getOrAssignId(stack, sl);   // each piece animates on its own
     }
 

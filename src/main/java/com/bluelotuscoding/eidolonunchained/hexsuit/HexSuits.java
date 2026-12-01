@@ -8,6 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -25,6 +26,7 @@ import top.theillusivec4.curios.api.CuriosApi;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,8 +52,13 @@ public final class HexSuits {
     private static final Map<ResourceLocation, Suit> SUITS = new LinkedHashMap<>();
     private static final Map<Player, Suit> ACTIVE = new WeakHashMap<>();   // players whose bonus is applied (by entity: a respawn is a new one)
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-    /** A suit's effects last this long and are re-given every second; they are ambient, which is how removal tells them from the player's own. */
-    private static final int EFFECT_TICKS = 40;
+    /**
+     * A suit's effects last this long and are re-given once they drop to {@link #REFRESH_BELOW}; they are ambient, which is how removal
+     * tells them from the player's own. Night vision pulses and HUD icons blink at 200 ticks or fewer, so the refresh keeps them above that.
+     */
+    private static final int EFFECT_TICKS = 300;
+    private static final int REFRESH_BELOW = EFFECT_TICKS - 40;
+    private static final Map<String, Long> LAST_ERROR = new HashMap<>();   // script errors already logged, by suit + message (server thread)
 
     private HexSuits() {
     }
@@ -109,11 +116,20 @@ public final class HexSuits {
         if (!focuses.isEmpty()) {
             var set = focuses.get(0);
             if (Deities.find(set.deity) == null) out.add("is bound to unknown deity '" + set.deity + "'");
-            for (var e : set.effects) if (!ForgeRegistries.MOB_EFFECTS.containsKey(e.id())) out.add("has unknown effect '" + e.id() + "'");
+            for (var e : set.effects) {
+                if (!ForgeRegistries.MOB_EFFECTS.containsKey(e.id())) out.add("has unknown effect '" + e.id() + "'");
+                else if (isInstant(e.id())) out.add("has instant effect '" + e.id() + "': an effect that lasts is needed here");
+            }
             for (var a : set.attributes) if (!ForgeRegistries.ATTRIBUTES.containsKey(a.id())) out.add("has unknown attribute '" + a.id() + "'");
         }
         return out;
     }
+    /** An instant effect (instant health, harming...) has no duration to hold or refresh; false for an effect not registered (yet). */
+    public static boolean isInstant(ResourceLocation effect) {
+        var e = ForgeRegistries.MOB_EFFECTS.getValue(effect);
+        return e != null && e.isInstantenous();
+    }
+
     /** Common setup, after every declaration replayed: an incomplete or misbound suit stops the load with every problem listed. */
     public static void validate() {
         var all = new ArrayList<String>();
@@ -147,7 +163,12 @@ public final class HexSuits {
 
     /** Full set worn and the awakening trigger holds (as last written to the pieces by {@link #tick}: readable on the client). */
     public static boolean spiritForm(LivingEntity e) {
-        return worn(e) != null && isAwakened(e.getItemBySlot(EquipmentSlot.CHEST));
+        return e instanceof Player && worn(e) != null && isAwakened(e.getItemBySlot(EquipmentSlot.CHEST));
+    }
+
+    /** The flag counts only on a piece a player wears in its own armour slot (a stale flag on a piece that left the body is ignored). */
+    public static boolean awakenedWorn(ItemStack stack, @Nullable Entity wearer) {
+        return isAwakened(stack) && stack.getItem() instanceof ArmorItem a && wearer instanceof Player p && p.getItemBySlot(a.getEquipmentSlot()) == stack;
     }
 
     public static boolean focusCarried(Player p, Suit s) {
@@ -163,7 +184,14 @@ public final class HexSuits {
     public static boolean awakenTrigger(Player p, Suit s) {
         var f = s.focus();
         if (f == null) return false;
-        if (f.settings().awakenWhen != null) return f.settings().awakenWhen.test(p);
+        if (f.settings().awakenWhen != null) {
+            try {
+                return f.settings().awakenWhen.test(p);
+            } catch (RuntimeException ex) {
+                logOnce(s, "awakenWhen", ex);
+                return false;
+            }
+        }
         for (var hand : InteractionHand.values()) {
             var st = p.getItemInHand(hand);
             if (st.getItem() instanceof HexbladeItem blade && s.deity().equals(blade.deity()) && HexbladeItem.isAwakened(st)) return true;
@@ -175,7 +203,21 @@ public final class HexSuits {
         return !stack.isEmpty() && stack.hasTag() && stack.getTag().getCompound(EidolonUnchained.MOD_ID).getCompound("hexsuit").getBoolean("awakened");
     }
 
+    /** Takes the suit's flag off a stack: its sub-tag, then the mod compound if only its version is left, then an empty tag, so the stack equals a fresh one again. */
+    public static void stripFlag(ItemStack stack) {
+        var tag = stack.getTag();
+        if (tag == null || !tag.contains(EidolonUnchained.MOD_ID, 10)) return;
+        var root = tag.getCompound(EidolonUnchained.MOD_ID);
+        root.remove("hexsuit");
+        if (root.isEmpty() || root.size() == 1 && root.contains("v")) tag.remove(EidolonUnchained.MOD_ID);
+        if (tag.isEmpty()) stack.setTag(null);
+    }
+
     private static void setAwakened(ItemStack stack, boolean awakened) {
+        if (!awakened) {
+            stripFlag(stack);
+            return;
+        }
         var root = stack.getOrCreateTag().getCompound(EidolonUnchained.MOD_ID);
         var hex = new CompoundTag();
         hex.putBoolean("awakened", awakened);
@@ -233,15 +275,29 @@ public final class HexSuits {
         for (var e : set.effects) {
             var effect = ForgeRegistries.MOB_EFFECTS.getValue(e.id());
             var current = p.getEffect(effect);
-            if (current == null || current.getDuration() <= EFFECT_TICKS / 2) p.addEffect(new MobEffectInstance(effect, EFFECT_TICKS, e.amplifier(), true, false, true));
+            // give it when absent or weaker (vanilla keeps a weaker potion of the player's hidden under it), and top up the suit's own ambient instance; never touch a potion that is as strong
+            if (current == null || current.getAmplifier() < e.amplifier()
+                    || current.getAmplifier() == e.amplifier() && current.isAmbient() && current.getDuration() <= REFRESH_BELOW)
+                p.addEffect(new MobEffectInstance(effect, EFFECT_TICKS, e.amplifier(), true, false, true));
         }
         if (set.whileWorn != null) {
             try {
                 set.whileWorn.on(p, spirit);
             } catch (RuntimeException ex) {
-                EidolonUnchained.LOGGER.error("hex suit '{}' whileWorn threw: {}", s.id, ex.toString());
+                logOnce(s, "whileWorn", ex);
             }
         }
+    }
+
+    /** A script error is logged once a minute per suit, hook and message, not every tick. */
+    private static void logOnce(Suit s, String hook, RuntimeException ex) {
+        var key = s.id + "|" + hook + "|" + ex;
+        long now = System.currentTimeMillis();
+        var last = LAST_ERROR.get(key);
+        if (last != null && now - last < 60_000) return;
+        if (LAST_ERROR.size() > 100) LAST_ERROR.clear();
+        LAST_ERROR.put(key, now);
+        EidolonUnchained.LOGGER.error("hex suit '{}' {} threw: {}", s.id, hook, ex.toString());
     }
 
     private static void remove(ServerPlayer p, Suit s) {
@@ -254,7 +310,11 @@ public final class HexSuits {
         for (var e : set.effects) {
             var effect = ForgeRegistries.MOB_EFFECTS.getValue(e.id());
             var current = p.getEffect(effect);
-            if (current != null && current.isAmbient() && current.getAmplifier() == e.amplifier() && current.getDuration() <= EFFECT_TICKS) p.removeEffect(effect);
+            if (current == null || !current.isAmbient() || current.getAmplifier() != e.amplifier() || current.getDuration() > EFFECT_TICKS) continue;   // not the suit's: the player's own
+            var saved = current.save(new CompoundTag());
+            p.removeEffect(effect);
+            if (saved.contains("HiddenEffect", 10)) p.addEffect(MobEffectInstance.load(saved.getCompound("HiddenEffect")));   // the suit's effect went over a weaker potion of the player's: it comes back with the time it has left
         }
+        if (p.getHealth() > p.getMaxHealth()) p.setHealth(p.getMaxHealth());      // like Health Boost running out
     }
 }

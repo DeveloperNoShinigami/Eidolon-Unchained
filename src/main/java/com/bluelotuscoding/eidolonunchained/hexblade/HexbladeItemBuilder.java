@@ -27,7 +27,7 @@ public class HexbladeItemBuilder extends HandheldItemBuilder {
 
     @Info("""
             GeckoLib look 'ns:name': the 3D model everywhere, GUI slots included (texture() is then only the break particle).
-            Files: geo/item/name.geo.json, animations/item/name.animation.json (clips awaken, awakened, sleep, dormant),
+            Files: geo/item/name.geo.json, animations/item/name.animation.json (clips awaken, awakened, sleep and dormant: all four are required, or no awakening state plays),
             textures/item/name_geo.png (+ name_geo_glowmask.png to glow), models/item/name_geo.json (display transforms)""")
     public HexbladeItemBuilder geoModel(String id) {
         settings.geoModel = new ResourceLocation(id);

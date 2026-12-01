@@ -1,9 +1,11 @@
 package com.bluelotuscoding.eidolonunchained.client;
 
+import com.bluelotuscoding.eidolonunchained.EidolonUnchained;
 import com.bluelotuscoding.eidolonunchained.hexblade.EnergyColors;
 import com.bluelotuscoding.eidolonunchained.hexsuit.HexSuitGeo;
 import com.bluelotuscoding.eidolonunchained.hexsuit.HexSuitPieceItem;
 import com.bluelotuscoding.eidolonunchained.hexsuit.HexSuits;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -11,7 +13,10 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.LivingEntity;
+
+import java.io.IOException;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoArmorRenderer;
@@ -25,6 +30,7 @@ import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
  */
 public class HexSuitRenderer extends GeoArmorRenderer<HexSuitPieceItem> {
     private static final String CREST = "crest_gem";
+    private static final java.util.Set<ResourceLocation> WARNED = new java.util.HashSet<>();   // suits whose texture sizes were already checked (render thread)
     private final ResourceLocation texture;
     private final ResourceLocation spirit;     // null: the pack ships no spirit texture
 
@@ -48,12 +54,28 @@ public class HexSuitRenderer extends GeoArmorRenderer<HexSuitPieceItem> {
         var resources = Minecraft.getInstance().getResourceManager();
         texture = HexSuitGeo.texture(id);
         spirit = resources.getResource(HexSuitGeo.spiritTexture(id)).isPresent() ? HexSuitGeo.spiritTexture(id) : null;
+        if (spirit != null && WARNED.add(id)) {
+            var main = size(resources, texture);
+            var other = size(resources, spirit);
+            if (main != null && other != null && !java.util.Arrays.equals(main, other))
+                EidolonUnchained.LOGGER.warn("Hex suit '{}': the spirit texture {} is {}x{} but the texture {} is {}x{}; both use the same UVs, so the spirit look will be garbled until they match",
+                        id, spirit, other[0], other[1], texture, main[0], main[1]);
+        }
         if (resources.getResource(HexSuitGeo.glowmask(id)).isPresent()) addRenderLayer(new AutoGlowingGeoLayer<>(this));
+    }
+
+    /** {width, height} of a PNG resource, or null when it cannot be read. */
+    private static int[] size(ResourceManager resources, ResourceLocation png) {
+        try (var in = resources.getResourceOrThrow(png).open(); var image = NativeImage.read(in)) {
+            return new int[]{image.getWidth(), image.getHeight()};
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
     }
 
     @Override
     public ResourceLocation getTextureLocation(HexSuitPieceItem item) {
-        return spirit != null && currentStack != null && HexSuits.isAwakened(currentStack) ? spirit : texture;
+        return spirit != null && currentStack != null && HexSuits.awakenedWorn(currentStack, currentEntity) ? spirit : texture;
     }
 
     @Override

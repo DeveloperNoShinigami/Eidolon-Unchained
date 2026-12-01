@@ -38,13 +38,15 @@ public class HexFocusBuilder extends ItemBuilder {
             + "Files: geo/armor/name.geo.json, animations/armor/name.animation.json, textures/armor/name.png (+ name_glowmask.png to glow). With the clips animation.name.dormant|awaken|awakened|sleep the suit has an awakening state; "
             + "textures/armor/name_spirit.png (+ name_spirit_glowmask.png) replace the texture while awakened. Without a geoModel the pieces wear like any KubeJS armour")
     public HexFocusBuilder geoModel(String id) {
-        settings.geoModel = new ResourceLocation(id);
+        settings.geoModel = Ids.of(id, "hex suit geoModel");
         return this;
     }
 
-    @Info("A potion effect (id, amplifier) while the bonus holds; re-given every second and removed when it stops")
+    @Info("A lasting potion effect (id, amplifier) while the bonus holds; kept topped up and removed when it stops (a weaker potion of the player's is kept under it and returns). Instant effects are rejected")
     public HexFocusBuilder effect(String effectId, int amplifier) {
-        settings.effects.add(new HexFocusItem.Effect(Ids.of(effectId, "effect"), Math.max(0, amplifier)));
+        var id = Ids.of(effectId, "effect");
+        if (HexSuits.isInstant(id)) throw new IllegalArgumentException("Eidolon Unchained: hex suit effect '" + id + "' is instant; the suit holds an effect that lasts, so pick another");
+        settings.effects.add(new HexFocusItem.Effect(id, Math.max(0, amplifier)));
         return this;
     }
 
