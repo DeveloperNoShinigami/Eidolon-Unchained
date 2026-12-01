@@ -4,11 +4,11 @@
   {
    "description": {
     "identifier": "geometry.placeholder_effigy",
-    "texture_width": 32,
-    "texture_height": 32,
+    "texture_width": 64,
+    "texture_height": 64,
     "visible_bounds_width": 2,
-    "visible_bounds_height": 2,
-    "visible_bounds_offset": [0, 0.5, 0]
+    "visible_bounds_height": 3,
+    "visible_bounds_offset": [0, 0.75, 0]
    },
    "bones": [
     {
@@ -26,6 +26,15 @@
      "cubes": [
       {"origin": [-2.5, 10, -2.5], "size": [5, 5, 5], "uv": [16, 10]}
      ]
+    },
+    {
+     "name": "halo",
+     "parent": "head",
+     "pivot": [0, 14, 3.5],
+     "cubes": [
+      {"origin": [-6, 8, 3], "size": [12, 12, 1], "uv": [0, 32]}
+     ],
+     "locators": {"halo": [0, 14, 3.5]}
     }
    ]
   }

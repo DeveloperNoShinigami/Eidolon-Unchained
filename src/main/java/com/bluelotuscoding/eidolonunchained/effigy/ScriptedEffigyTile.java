@@ -1,10 +1,17 @@
 package com.bluelotuscoding.eidolonunchained.effigy;
 
+import com.bluelotuscoding.eidolonunchained.dialogue.Dialogue;
 import elucent.eidolon.common.tile.EffigyTileEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import org.jetbrains.annotations.NotNull;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
 import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
@@ -14,15 +21,43 @@ import software.bernie.geckolib.core.animation.RawAnimation;
 import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
+import java.util.Locale;
+import java.util.UUID;
+
 /**
  * Eidolon's effigy tile, so prayers, sacrifices and incense find it ({@code getTilesWithinAABB(EffigyTileEntity.class)}).
  * Eidolon's own tile type only lists its two blocks, so every scripted effigy has a type of its own (the block's id);
  * the tile reports it and a saved effigy loads back as this class. GeckoLib animates it when the block has a
  * {@code .geoModel}.
+ * <p>
+ * Presence: stone ({@link Presence#DORMANT}) until the god is prayed to or speaks here ({@link Effigies#attend}), then
+ * {@link Presence#ACTIVE} while that player's conversation is open and for a short tail after, {@link Presence#TALKING}
+ * while lines are delivered. The server decides it; viewers get it in the update tag (not saved: a loaded effigy is stone).
  */
 public class ScriptedEffigyTile extends EffigyTileEntity implements GeoBlockEntity {
+    public enum Presence {
+        DORMANT, ACTIVE, TALKING;
+
+        public String key() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        static Presence of(String key) {
+            for (var p : values()) if (p.key().equals(key)) return p;
+            return DORMANT;
+        }
+    }
+
+    /** How long an effigy stays lit after the conversation closed or the last line was typed. */
+    public static final int TAIL_TICKS = 60;
+    private static final String PRESENCE = "presence";
+
     private final BlockEntityType<?> type;
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+    private Presence presence = Presence.DORMANT;
+    private UUID listener;
+    private long talkUntil, litUntil;
+    private boolean burst;                                  // client: it just woke, the renderer puffs once
 
     public ScriptedEffigyTile(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(pos, state);
@@ -34,17 +69,78 @@ public class ScriptedEffigyTile extends EffigyTileEntity implements GeoBlockEnti
         return type != null ? type : super.getType();     // null while the super constructor runs
     }
 
+    public Presence presence() {
+        return presence;
+    }
+
+    /** Client: true once after the effigy woke from stone (the renderer's activation puff). */
+    public boolean takeBurst() {
+        boolean b = burst;
+        burst = false;
+        return b;
+    }
+
+    /**
+     * Server: this player prays to the god here ({@code talkTicks} 0) or the god speaks to them (the lines take {@code talkTicks}
+     * to type). One listener per effigy: the latest.
+     */
+    public void attend(ServerPlayer player, int talkTicks) {
+        long now = level.getGameTime();
+        listener = player.getUUID();
+        talkUntil = Math.max(talkUntil, now + talkTicks);
+        litUntil = Math.max(litUntil, now + talkTicks + TAIL_TICKS);
+        refresh(now);
+    }
+
+    /** Server, every tick (the block's ticker): talking ends, then the conversation and its tail. */
+    public void serverTick() {
+        if (presence != Presence.DORMANT) refresh(level.getGameTime());
+    }
+
+    private void refresh(long now) {
+        var talker = listener == null ? null : level.getServer().getPlayerList().getPlayer(listener);
+        if (talker != null && Dialogue.inConversation(talker))
+            litUntil = Math.max(litUntil, now + TAIL_TICKS);
+        var next = now < talkUntil ? Presence.TALKING : now < litUntil ? Presence.ACTIVE : Presence.DORMANT;
+        if (next == presence) return;
+        var was = presence;
+        presence = next;
+        if (was == Presence.DORMANT && getBlockState().getBlock() instanceof ScriptedEffigyBlock block && block.activateSound != null)
+            level.playSound(null, worldPosition, SoundEvent.createVariableRangeEvent(block.activateSound), SoundSource.BLOCKS, 0.6f, 1f);
+        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+    }
+
+    @Override
+    public @NotNull CompoundTag getUpdateTag() {
+        var tag = super.getUpdateTag();
+        tag.putString(PRESENCE, presence.key());
+        return tag;
+    }
+
+    @Override
+    public void load(@NotNull CompoundTag tag) {
+        super.load(tag);
+        if (!tag.contains(PRESENCE)) return;                // a saved tag (or Eidolon's own sync): the presence is not stored
+        var next = Presence.of(tag.getString(PRESENCE));
+        if (presence == Presence.DORMANT && next != Presence.DORMANT) burst = true;
+        presence = next;
+    }
+
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         if (!(getBlockState().getBlock() instanceof ScriptedEffigyBlock block) || block.geoModel == null) return;
         var id = block.geoModel;
-        String clip = EffigyGeo.idleClip(id);
-        var idle = RawAnimation.begin().thenLoop(clip);
-        controllers.add(new AnimationController<>(this, "idle", 0, state -> {
-            // the idle clip is optional: no animation file, or no such clip, leaves the model still
+        controllers.add(new AnimationController<>(this, "presence", 5, state -> {
+            // every clip is optional: no animation file, or no such clip, leaves the model still
             var animations = GeckoLibCache.getBakedAnimations().get(EffigyGeo.animations(id));
-            if (animations == null || animations.getAnimation(clip) == null) return PlayState.STOP;
-            return state.setAndContinue(idle);
+            if (animations == null) return PlayState.STOP;
+            String clip = EffigyGeo.clip(id, switch (presence) {
+                case DORMANT -> "dormant";
+                case ACTIVE -> "idle";
+                case TALKING -> animations.getAnimation(EffigyGeo.clip(id, "talk")) != null ? "talk" : "idle";
+            });
+            if (animations.getAnimation(clip) == null) return PlayState.STOP;
+            return state.setAndContinue(RawAnimation.begin().thenLoop(clip));
         }));
     }
 

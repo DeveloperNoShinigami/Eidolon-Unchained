@@ -4,6 +4,7 @@ import elucent.eidolon.api.ritual.Ritual;
 import elucent.eidolon.common.tile.EffigyTileEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
@@ -33,6 +34,15 @@ public final class Effigies {
     /** The only god this effigy hears, or null when it hears any god (Eidolon's own effigies, and scripted ones without {@code .deity}). */
     public static @Nullable ResourceLocation deityOf(EffigyTileEntity effigy) {
         return effigy.getBlockState().getBlock() instanceof ScriptedEffigyBlock block ? block.deity : null;
+    }
+
+    /** How far around the player a scripted effigy wakes when its god is prayed to or speaks. */
+    public static final int PRESENCE_RANGE = 8;
+
+    /** The god is prayed to ({@code talkTicks} 0) or speaks to the player (the lines take {@code talkTicks} to type): the scripted effigies near them that hear the god wake. */
+    public static void attend(ServerPlayer player, ResourceLocation god, int talkTicks) {
+        var box = new AABB(player.blockPosition()).inflate(PRESENCE_RANGE);
+        for (var tile : Ritual.getTilesWithinAABB(ScriptedEffigyTile.class, player.level(), box)) if (accepts(tile, god)) tile.attend(player, talkTicks);
     }
 
     /** Whether prayers to {@code deity} count at {@code effigy}. */

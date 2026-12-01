@@ -4,6 +4,7 @@ import com.bluelotuscoding.eidolonunchained.EidolonUnchained;
 import com.bluelotuscoding.eidolonunchained.api.DialogueBuilder;
 import com.bluelotuscoding.eidolonunchained.api.PlayerHelper;
 import com.bluelotuscoding.eidolonunchained.api.condition.EventContext;
+import com.bluelotuscoding.eidolonunchained.effigy.Effigies;
 import com.bluelotuscoding.eidolonunchained.network.CallingPacket;
 import com.bluelotuscoding.eidolonunchained.patron.Callings;
 import com.bluelotuscoding.eidolonunchained.patron.FollowerGate;
@@ -123,6 +124,7 @@ public final class Dialogue {
     public static void onPrayer(SpellCastEvent.Post event) {
         if (!(event.spell instanceof PrayerSpell) || event.world.isClientSide() || !(event.player instanceof ServerPlayer sp) || sp instanceof FakePlayer) return;
         var god = FollowerGate.deityOf(event.spell);
+        if (god != null) Effigies.attend(sp, god, 0);                  // the effigy wakes for any prayer, with dialogue or not
         if (god == null || SPEAKERS.get(god) == null || SPEAKERS.get(god).prayers.isEmpty()) return;
         var effigy = nearestEffigy(event.world, event.pos);
         listen(sp, god, prayerContext(sp, god, event.world, effigy != null ? effigy : event.pos).with("chant", event.spell.getRegistryName()));

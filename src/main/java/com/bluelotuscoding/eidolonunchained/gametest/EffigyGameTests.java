@@ -1,9 +1,11 @@
 package com.bluelotuscoding.eidolonunchained.gametest;
 
 import com.bluelotuscoding.eidolonunchained.EidolonUnchained;
+import com.bluelotuscoding.eidolonunchained.dialogue.Dialogue;
 import com.bluelotuscoding.eidolonunchained.effigy.Effigies;
 import com.bluelotuscoding.eidolonunchained.effigy.ScriptedEffigyBlock;
 import com.bluelotuscoding.eidolonunchained.effigy.ScriptedEffigyTile;
+import com.bluelotuscoding.eidolonunchained.patron.Callings;
 import com.bluelotuscoding.eidolonunchained.patron.Patrons;
 import elucent.eidolon.api.altar.AltarInfo;
 import elucent.eidolon.api.spells.SignSequence;
@@ -20,6 +22,8 @@ import elucent.eidolon.registries.Signs;
 import elucent.eidolon.registries.Spells;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
@@ -37,6 +41,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import static com.bluelotuscoding.eidolonunchained.gametest.EUGameTests.check;
@@ -76,11 +82,18 @@ public final class EffigyGameTests {
         t.add(test("e", "effigy.sacrifice_works", EffigyGameTests::sacrificeWorks));
         t.add(test("f", "effigy.altar_entry_counts", EffigyGameTests::altarCounts));
         t.add(test("g", "effigy.incense", EffigyGameTests::incense));
-        return EUGameTests.only(t);
+        t.add(test("h", "effigy.presence_cycle", 500, EffigyGameTests::presenceCycle));
+        t.add(test("i", "effigy.presence_sync_and_save", EffigyGameTests::presenceSync));
+        t.add(test("j", "effigy.presence_per_god_and_without_model", EffigyGameTests::presencePerGod));
+        t.add(test("k", "effigy.prayer_wakes", EffigyGameTests::prayerWakes));        return EUGameTests.only(t);
     }
 
     private static TestFunction test(String batch, String name, Consumer<GameTestHelper> fn) {
-        return new TestFunction(EidolonUnchained.MOD_ID + "_effigy_" + batch, EidolonUnchained.MOD_ID + "." + name, STRUCTURE, 100, 0, true, fn);
+        return test(batch, name, 100, fn);
+    }
+
+    private static TestFunction test(String batch, String name, int ticks, Consumer<GameTestHelper> fn) {
+        return new TestFunction(EidolonUnchained.MOD_ID + "_effigy_" + batch, EidolonUnchained.MOD_ID + "." + name, STRUCTURE, ticks, 0, true, fn);
     }
 
     // ---- helpers ----
@@ -360,4 +373,93 @@ public final class EffigyGameTests {
         censer.onActivated(censer.getBlockState(), censerAbs, p, InteractionHand.MAIN_HAND);
         return h.getLevel().getBlockState(censerAbs).getValue(BlockStateProperties.LIT);
     }
-}
+
+    // ---- presence: dormant, active, talking ----
+
+    private static ScriptedEffigyTile tile(GameTestHelper h, BlockPos abs) {
+        return (ScriptedEffigyTile) h.getLevel().getBlockEntity(abs);
+    }
+
+    private static String synced(ScriptedEffigyTile tile) {
+        return tile.getUpdateTag().getString("presence");
+    }
+
+    private static void presenceCycle(GameTestHelper h) {
+        var p = player(h);
+        var abs = effigy(h, block(GEO_EFFIGY), AT);
+        var tile = tile(h, abs);
+        check(h, tile.presence() == ScriptedEffigyTile.Presence.DORMANT && synced(tile).equals("dormant"), "an effigy is stone until its god is prayed to or speaks");
+        check(h, Dialogue.talk(p, LIGHT), "the Light's talk opens at the player's place");
+        check(h, tile.presence() == ScriptedEffigyTile.Presence.TALKING && synced(tile).equals("talking"), "talking while the line is delivered, got " + tile.presence());
+        h.runAfterDelay(250, () -> {                                      // the line is typed (about a letter a tick), the talk is still open
+            check(h, tile.presence() == ScriptedEffigyTile.Presence.ACTIVE && synced(tile).equals("active"), "active while the conversation is open, got " + tile.presence());
+            Dialogue.forget(p);                                           // closes it
+            check(h, tile.presence() == ScriptedEffigyTile.Presence.ACTIVE, "and a short tail after it closes");
+            h.runAfterDelay(ScriptedEffigyTile.TAIL_TICKS + 20, () -> {
+                check(h, tile.presence() == ScriptedEffigyTile.Presence.DORMANT && synced(tile).equals("dormant"), "back to stone after the tail, got " + tile.presence());
+                leave(p);
+                h.succeed();
+            });
+        });
+    }
+
+    private static void presenceSync(GameTestHelper h) {
+        var p = player(h);
+        try {
+            var abs = effigy(h, block(GEO_EFFIGY), AT);
+            var tile = tile(h, abs);
+            Callings.speak(p, LIGHT, true, Map.of(), List.of(Component.literal("I am here.")));
+            var state = h.getLevel().getBlockState(abs);
+            // what a viewer who walks up receives (chunk data, block update): the presence, so every viewer sees the same effigy
+            var viewer = (ScriptedEffigyTile) ((ScriptedEffigyBlock) block(GEO_EFFIGY)).newBlockEntity(abs, state);
+            check(h, viewer.presence() == ScriptedEffigyTile.Presence.DORMANT, "a fresh tile is stone");
+            viewer.handleUpdateTag(tile.getUpdateTag());
+            check(h, viewer.presence() == ScriptedEffigyTile.Presence.TALKING, "the update tag carries the presence, got " + viewer.presence());
+            check(h, viewer.takeBurst() && !viewer.takeBurst(), "the viewer's renderer puffs once when it wakes");
+            check(h, tile.getUpdatePacket().getTag().getString("presence").equals("talking"), "the block update packet carries it");
+            viewer.handleUpdateTag(new CompoundTag());
+            check(h, viewer.presence() == ScriptedEffigyTile.Presence.TALKING, "a sync without a presence (Eidolon's own) leaves it");
+            // the presence is not saved: a loaded effigy is stone
+            var saved = tile.saveWithId();
+            check(h, !saved.contains("presence"), "not in the saved tag");
+            var loaded = (ScriptedEffigyTile) BlockEntity.loadStatic(abs, state, saved);
+            check(h, loaded.presence() == ScriptedEffigyTile.Presence.DORMANT, "a loaded effigy is stone");
+            h.succeed();
+        } finally {
+            leave(p);
+        }
+    }
+
+    private static void presencePerGod(GameTestHelper h) {
+        var p = player(h);
+        try {
+            var apostle = effigy(h, block(APOSTLE_EFFIGY), AT);                          // no .geoModel: no clips at all
+            var light = effigy(h, block(GEO_EFFIGY), new BlockPos(6, 2, 4));
+            Callings.speak(p, APOSTLE, false, Map.of(), List.of());
+            check(h, tile(h, apostle).presence() == ScriptedEffigyTile.Presence.DORMANT, "an empty (closing) speech wakes nothing");
+            Callings.speak(p, APOSTLE, false, Map.of(), List.of(Component.literal("Kneel.")));
+            check(h, tile(h, apostle).presence() == ScriptedEffigyTile.Presence.TALKING, "an effigy without a model still wakes, got " + tile(h, apostle).presence());
+            check(h, tile(h, light).presence() == ScriptedEffigyTile.Presence.DORMANT, "another god's effigy stays stone");
+            h.runAfterDelay(10, () -> {
+                check(h, tile(h, apostle).presence() == ScriptedEffigyTile.Presence.ACTIVE, "the line is over: lit for the tail, got " + tile(h, apostle).presence());
+                leave(p);
+                h.succeed();
+            });
+        } catch (RuntimeException e) {
+            leave(p);
+            throw e;
+        }
+    }
+
+    private static void prayerWakes(GameTestHelper h) {
+        var p = follower(h, DARK);
+        try {
+            var abs = effigy(h, block(PLAIN), AT);
+            check(h, tile(h, abs).presence() == ScriptedEffigyTile.Presence.DORMANT, "stone before the prayer");
+            check(h, pray(h, (PrayerSpell) Spells.DARK_PRAYER, p, abs), "the Dark prays at the effigy");
+            check(h, tile(h, abs).presence() != ScriptedEffigyTile.Presence.DORMANT, "the effigy woke for the prayer, got " + tile(h, abs).presence());
+            h.succeed();
+        } finally {
+            leave(p);
+        }
+    }}

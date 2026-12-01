@@ -37,6 +37,8 @@ public final class EUNetwork {
                 .encoder(ThrallOpenPacket::encode).decoder(ThrallOpenPacket::decode).consumerMainThread(ThrallOpenPacket::handle).add();
         CHANNEL.messageBuilder(ThrallRenamePacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ThrallRenamePacket::encode).decoder(ThrallRenamePacket::decode).consumerMainThread(ThrallRenamePacket::handle).add();
+        CHANNEL.messageBuilder(AvatarCuePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(AvatarCuePacket::encode).decoder(AvatarCuePacket::decode).consumerMainThread(AvatarCuePacket::handle).add();
     }
 
     public static void sendTo(ServerPlayer player, Object packet) {

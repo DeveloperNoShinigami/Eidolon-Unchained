@@ -5,7 +5,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -27,6 +29,8 @@ public class ScriptedEffigyBlock extends EffigyBlock {
 
     public final @Nullable ResourceLocation deity;
     public final @Nullable ResourceLocation geoModel;
+    /** Played when the effigy wakes from stone. */
+    public final @Nullable ResourceLocation activateSound;
     /** This block's own tile type (set when the type is registered, right after the blocks). */
     BlockEntityType<?> entityType;
     private final Map<Direction, VoxelShape> shapes = new EnumMap<>(Direction.class);
@@ -35,6 +39,7 @@ public class ScriptedEffigyBlock extends EffigyBlock {
         super(b.createProperties());
         deity = b.deity;
         geoModel = b.geoModel;
+        activateSound = b.activateSound;
         // Eidolon never sets a default: a BooleanProperty starts at true, so a hand-placed effigy would stand in water
         registerDefaultState(defaultBlockState().setValue(WATERLOGGED, false));
         // the unholy effigy's column, unless the script gave boxes (authored facing north, turned with the block)
@@ -56,6 +61,12 @@ public class ScriptedEffigyBlock extends EffigyBlock {
             default -> new AABB(1 - z2, y1, x1, 1 - z1, y2, x2);       // east
         }));
         return createShape(boxes);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(@NotNull Level level, @NotNull BlockState state, @NotNull BlockEntityType<T> type) {
+        return level.isClientSide || type != entityType ? null : (l, p, s, tile) -> ((ScriptedEffigyTile) tile).serverTick();
     }
 
     public BlockEntityType<?> type() {

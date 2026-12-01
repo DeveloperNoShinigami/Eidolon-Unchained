@@ -20,7 +20,7 @@ import java.util.Deque;
  */
 @Mod.EventBusSubscriber(modid = EidolonUnchained.MOD_ID, value = Dist.CLIENT)
 public final class CallingClient {
-    private static final int HOLD_TICKS = 50;
+    private static final int HOLD_TICKS = com.bluelotuscoding.eidolonunchained.patron.Callings.HOLD_TICKS;
     private static final int SOUND_EVERY = 3;
 
     private static Component speaker = Component.empty();

@@ -84,7 +84,7 @@ public final class DeityBuilder {
         return this;
     }
 
-    @Info("GeckoLib model id for the deity's avatar (plain id in Phase 2; Phase 6 gives it meaning)")
+    @Info("The deity's avatar entity type id (an EntityJS GeckoLib entity): the clips 'talk' (the god speaks to a player near it) and 'manifest' (it spawns) play on it if its model has them")
     public DeityBuilder model(String modelId) {
         this.model = Ids.of(modelId, "deity model");
         return this;

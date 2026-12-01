@@ -17,7 +17,7 @@ StartupEvents.registry('entity_type', event => {
         .setSummonable(true)
         .noEggItem()
         .addAnimationController('idle', 5, ev => { ev.thenLoop(`animation.eldritch_deity.idle`); return true })
-    // manifest, depart, walk, speak and bless are in the animation file; they play once Phase 6's trigger path exists.
+    // EU plays 'manifest' when he spawns and 'speak' when his god speaks near him (the deity's .model is this entity type); depart, walk and bless are not wired.
 })
 
 // His wisps: soul-teal flames rising inside the four lanterns, motes off the halo's eye and ring, glints at the antler and
