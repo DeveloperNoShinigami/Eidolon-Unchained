@@ -29,8 +29,10 @@ import java.util.Map;
 public final class Avatars {
     /** How far from the player an avatar hears its god speak. */
     public static final int RANGE = 48;
-    /** A new avatar's clients start tracking it a tick or two after it joins; the manifest cue waits for that. */
-    private static final int MANIFEST_DELAY = 2;
+    /** Clients start tracking a new avatar on the tick after it joins, so the manifest cue waits one tick. */
+    private static final int MANIFEST_DELAY = 1;
+    /** Entity persistent data: set at the first manifest, so a dimension change (a rejoin that is not a load from disk) does not replay it. */
+    public static final String MANIFESTED = "eu_manifested";
     private static final Map<Entity, Integer> MANIFESTING = new HashMap<>();
 
     private Avatars() {
@@ -58,7 +60,12 @@ public final class Avatars {
     public static void onJoin(EntityJoinLevelEvent event) {
         // a spawn, not a chunk load: an avatar that was already there does not manifest again
         if (event.getLevel().isClientSide() || event.loadedFromDisk()) return;
-        if (DeityHooks.isAvatar(ForgeRegistries.ENTITY_TYPES.getKey(event.getEntity().getType()))) MANIFESTING.put(event.getEntity(), MANIFEST_DELAY);
+        var avatar = event.getEntity();
+        if (avatar.getPersistentData().getBoolean(MANIFESTED)) return;
+        if (DeityHooks.isAvatar(ForgeRegistries.ENTITY_TYPES.getKey(avatar.getType()))) {
+            avatar.getPersistentData().putBoolean(MANIFESTED, true);
+            MANIFESTING.put(avatar, MANIFEST_DELAY);
+        }
     }
 
     @SubscribeEvent

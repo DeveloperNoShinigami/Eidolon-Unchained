@@ -4,6 +4,7 @@ import com.bluelotuscoding.eidolonunchained.dialogue.Dialogue;
 import elucent.eidolon.common.tile.EffigyTileEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -21,7 +22,9 @@ import software.bernie.geckolib.core.animation.RawAnimation;
 import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -55,9 +58,13 @@ public class ScriptedEffigyTile extends EffigyTileEntity implements GeoBlockEnti
     private final BlockEntityType<?> type;
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private Presence presence = Presence.DORMANT;
-    private UUID listener;
+    private final Set<UUID> listeners = new HashSet<>();     // everyone this effigy is attending now
+    private ResourceLocation god;                           // the god that last woke it: only its conversations keep it lit
     private long talkUntil, litUntil;
+    private long wokeAt;                                    // game time of the last wake (synced: a client loading an old wake does not puff)
     private boolean burst;                                  // client: it just woke, the renderer puffs once
+    private static final int FRESH_WAKE_TICKS = 10;
+    private static final String WOKE = "woke";
 
     public ScriptedEffigyTile(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(pos, state);
@@ -73,21 +80,22 @@ public class ScriptedEffigyTile extends EffigyTileEntity implements GeoBlockEnti
         return presence;
     }
 
-    /** Client: true once after the effigy woke from stone (the renderer's activation puff). */
+    /** Client: true once after the effigy woke from stone just now (the renderer's activation puff); not for a wake that happened before this client loaded it. */
     public boolean takeBurst() {
-        boolean b = burst;
+        boolean b = burst && level != null && level.getGameTime() - wokeAt <= FRESH_WAKE_TICKS;
         burst = false;
         return b;
     }
 
     /**
-     * Server: this player prays to the god here ({@code talkTicks} 0) or the god speaks to them (the lines take {@code talkTicks}
-     * to type). One listener per effigy: the latest.
+     * Server: this player prays to {@code god} here ({@code talkTicks} 0) or the god speaks to them (the lines take {@code talkTicks}
+     * to type). Every attended player counts: the effigy stays lit while any of them is in a conversation with that god.
      */
-    public void attend(ServerPlayer player, int talkTicks) {
+    public void attend(ServerPlayer player, ResourceLocation god, int talkTicks) {
         long now = level.getGameTime();
-        listener = player.getUUID();
-        talkUntil = Math.max(talkUntil, now + talkTicks);
+        listeners.add(player.getUUID());
+        this.god = god;
+        if (talkTicks > 0) talkUntil = now + talkTicks;
         litUntil = Math.max(litUntil, now + talkTicks + TAIL_TICKS);
         refresh(now);
     }
@@ -98,13 +106,17 @@ public class ScriptedEffigyTile extends EffigyTileEntity implements GeoBlockEnti
     }
 
     private void refresh(long now) {
-        var talker = listener == null ? null : level.getServer().getPlayerList().getPlayer(listener);
-        if (talker != null && Dialogue.inConversation(talker))
-            litUntil = Math.max(litUntil, now + TAIL_TICKS);
+        for (var it = listeners.iterator(); it.hasNext(); ) {
+            var talker = level.getServer().getPlayerList().getPlayer(it.next());
+            if (talker == null) it.remove();
+            else if (god != null && god.equals(Dialogue.speaker(talker))) litUntil = Math.max(litUntil, now + TAIL_TICKS);
+        }
         var next = now < talkUntil ? Presence.TALKING : now < litUntil ? Presence.ACTIVE : Presence.DORMANT;
         if (next == presence) return;
         var was = presence;
         presence = next;
+        if (was == Presence.DORMANT) wokeAt = now;
+        if (next == Presence.DORMANT) listeners.clear();
         if (was == Presence.DORMANT && getBlockState().getBlock() instanceof ScriptedEffigyBlock block && block.activateSound != null)
             level.playSound(null, worldPosition, SoundEvent.createVariableRangeEvent(block.activateSound), SoundSource.BLOCKS, 0.6f, 1f);
         level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
@@ -114,6 +126,7 @@ public class ScriptedEffigyTile extends EffigyTileEntity implements GeoBlockEnti
     public @NotNull CompoundTag getUpdateTag() {
         var tag = super.getUpdateTag();
         tag.putString(PRESENCE, presence.key());
+        tag.putLong(WOKE, wokeAt);
         return tag;
     }
 
@@ -124,6 +137,7 @@ public class ScriptedEffigyTile extends EffigyTileEntity implements GeoBlockEnti
         var next = Presence.of(tag.getString(PRESENCE));
         if (presence == Presence.DORMANT && next != Presence.DORMANT) burst = true;
         presence = next;
+        wokeAt = tag.getLong(WOKE);
     }
 
     @Override

@@ -112,6 +112,12 @@ public final class Dialogue {
         return busy(player);
     }
 
+    /** The god this player is in a prayer, talk or calling with, or null (none open, or the Seer's question). */
+    public static @Nullable ResourceLocation speaker(Player player) {
+        var open = OPEN.get(player.getUUID());
+        return open != null ? open.speaker() : Callings.god(player);
+    }
+
     /** A god demanded something of the player and waits for it (no other prayer meanwhile). */
     public static boolean hasDemand(Player player) {
         return PENDING.containsKey(player.getUUID());
@@ -124,7 +130,7 @@ public final class Dialogue {
     public static void onPrayer(SpellCastEvent.Post event) {
         if (!(event.spell instanceof PrayerSpell) || event.world.isClientSide() || !(event.player instanceof ServerPlayer sp) || sp instanceof FakePlayer) return;
         var god = FollowerGate.deityOf(event.spell);
-        if (god != null) Effigies.attend(sp, god, 0);                  // the effigy wakes for any prayer, with dialogue or not
+        if (god != null) Effigies.pray(sp, god, event.pos);            // the effigy prayed at wakes, with dialogue or not
         if (god == null || SPEAKERS.get(god) == null || SPEAKERS.get(god).prayers.isEmpty()) return;
         var effigy = nearestEffigy(event.world, event.pos);
         listen(sp, god, prayerContext(sp, god, event.world, effigy != null ? effigy : event.pos).with("chant", event.spell.getRegistryName()));

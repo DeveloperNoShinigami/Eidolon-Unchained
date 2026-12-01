@@ -193,6 +193,12 @@ public final class Callings {
         return ACTIVE.containsKey(player.getUUID());
     }
 
+    /** The god asking this player now, or null. */
+    public static @org.jetbrains.annotations.Nullable ResourceLocation god(Player player) {
+        var active = ACTIVE.get(player.getUUID());
+        return active == null ? null : active.god;
+    }
+
     private static void speak(ServerPlayer player, ResourceLocation god, boolean awaitAnswer, Component... lines) {
         speak(player, god, awaitAnswer, Map.of(), List.of(lines));
     }

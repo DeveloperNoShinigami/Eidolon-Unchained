@@ -4,7 +4,7 @@
 // Assets live in kubejs/assets/eu_examples/{geo,animations,textures/entity}. The other avatars: apostle_of_the_soul_deity/avatar.js, light/avatar.js.
 
 StartupEvents.registry('entity_type', event => {
-    // ---- deity avatar: idle loop, plus triggerable clips (manifest, speak, bless, depart, walk) ----
+    // ---- deity avatar: idle loop; its other clips (manifest, speak, bless, depart, walk) are in the animation file ----
     // Sizes (user, 2026-09-30): the gods stand twice a player (3.6 blocks), the Apostle of the Soul Deity ten times (18 blocks). The `modelSize`
     // value is GeckoLib's render scale; the vanilla entity scale does not reach GeckoLib's renderer. `sized` is the hitbox
     // (width, height).
@@ -21,8 +21,8 @@ StartupEvents.registry('entity_type', event => {
         .setSummonable(true)
         .noEggItem()
         .addAnimationController('idle', 5, ev => { ev.thenLoop(`animation.dark_deity.idle`); return true })   // predicate: return true to keep playing
-    // The deity's .model is this entity type: EU plays the clip 'manifest' when it spawns and 'talk' (or 'speak') when the god speaks
-    // near it, once, on a controller of its own. The other clips (bless, depart, walk...) are in the animation file, not wired.
+    // The Dark deity has no .model, so EU sends this avatar no clip cues. (Were its .model('eu_examples:dark_avatar') set, EU would play 'manifest'
+    // when it spawns and 'talk' or 'speak' when the god speaks near it, on a controller of its own.)
 })
 
 // The whole halo glows (user, 2026-10-08): dense short-lived wisps trace the main ring (radius 19.5 px) and the

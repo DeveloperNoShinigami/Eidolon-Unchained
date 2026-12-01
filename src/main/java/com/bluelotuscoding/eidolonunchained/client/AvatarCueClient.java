@@ -30,7 +30,7 @@ public final class AvatarCueClient {
         var manager = geo.getAnimatableInstanceCache().getManagerForId(entity.getId());
         var name = "eu_cue_" + p.clip();
         if (!manager.getAnimationControllers().containsKey(name))
-            manager.addController(new AnimationController(geo, name, 3, state -> PlayState.STOP).triggerableAnim("cue", RawAnimation.begin().thenPlay(clip)).receiveTriggeredAnimations());
+            manager.addController(new AnimationController(geo, name, 0, state -> PlayState.STOP).triggerableAnim("cue", RawAnimation.begin().thenPlay(clip)));
         manager.tryTriggerAnimation(name, "cue");
     }
 }

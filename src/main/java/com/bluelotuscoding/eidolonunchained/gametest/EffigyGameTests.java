@@ -85,7 +85,13 @@ public final class EffigyGameTests {
         t.add(test("h", "effigy.presence_cycle", 500, EffigyGameTests::presenceCycle));
         t.add(test("i", "effigy.presence_sync_and_save", EffigyGameTests::presenceSync));
         t.add(test("j", "effigy.presence_per_god_and_without_model", EffigyGameTests::presencePerGod));
-        t.add(test("k", "effigy.prayer_wakes", EffigyGameTests::prayerWakes));        return EUGameTests.only(t);
+        t.add(test("k", "effigy.prayer_wakes", EffigyGameTests::prayerWakes));
+        t.add(test("l", "effigy.two_listeners", 300, EffigyGameTests::twoListeners));
+        t.add(test("m", "effigy.other_god_conversation_does_not_keep_lit", 250, EffigyGameTests::otherGod));
+        t.add(test("n", "effigy.prayer_wakes_only_the_prayed_at_effigy", EffigyGameTests::prayerWakesOnlyThatOne));
+        t.add(test("o", "effigy.old_wake_does_not_puff", EffigyGameTests::oldWake));
+        t.add(test("p", "effigy.example_animations_parse", EffigyGameTests::animationsParse));
+        return EUGameTests.only(t);
     }
 
     private static TestFunction test(String batch, String name, Consumer<GameTestHelper> fn) {
@@ -386,21 +392,185 @@ public final class EffigyGameTests {
 
     private static void presenceCycle(GameTestHelper h) {
         var p = player(h);
-        var abs = effigy(h, block(GEO_EFFIGY), AT);
-        var tile = tile(h, abs);
-        check(h, tile.presence() == ScriptedEffigyTile.Presence.DORMANT && synced(tile).equals("dormant"), "an effigy is stone until its god is prayed to or speaks");
-        check(h, Dialogue.talk(p, LIGHT), "the Light's talk opens at the player's place");
-        check(h, tile.presence() == ScriptedEffigyTile.Presence.TALKING && synced(tile).equals("talking"), "talking while the line is delivered, got " + tile.presence());
-        h.runAfterDelay(250, () -> {                                      // the line is typed (about a letter a tick), the talk is still open
-            check(h, tile.presence() == ScriptedEffigyTile.Presence.ACTIVE && synced(tile).equals("active"), "active while the conversation is open, got " + tile.presence());
-            Dialogue.forget(p);                                           // closes it
-            check(h, tile.presence() == ScriptedEffigyTile.Presence.ACTIVE, "and a short tail after it closes");
-            h.runAfterDelay(ScriptedEffigyTile.TAIL_TICKS + 20, () -> {
-                check(h, tile.presence() == ScriptedEffigyTile.Presence.DORMANT && synced(tile).equals("dormant"), "back to stone after the tail, got " + tile.presence());
-                leave(p);
-                h.succeed();
+        try {
+            var abs = effigy(h, block(GEO_EFFIGY), AT);
+            var tile = tile(h, abs);
+            check(h, tile.presence() == ScriptedEffigyTile.Presence.DORMANT && synced(tile).equals("dormant"), "an effigy is stone until its god is prayed to or speaks");
+            check(h, Dialogue.talk(p, LIGHT), "the Light's talk opens at the player's place");
+            check(h, tile.presence() == ScriptedEffigyTile.Presence.TALKING && synced(tile).equals("talking"), "talking while the line is delivered, got " + tile.presence());
+            h.runAfterDelay(250, () -> {                                      // the line is typed (about a letter a tick), the talk is still open
+                try {
+                    check(h, tile.presence() == ScriptedEffigyTile.Presence.ACTIVE && synced(tile).equals("active"), "active while the conversation is open, got " + tile.presence());
+                    Dialogue.forget(p);                                           // closes it
+                    check(h, tile.presence() == ScriptedEffigyTile.Presence.ACTIVE, "and a short tail after it closes");
+                } catch (RuntimeException e) {
+                    leave(p);
+                    throw e;
+                }
+                h.runAfterDelay(ScriptedEffigyTile.TAIL_TICKS + 20, () -> {
+                    try {
+                        check(h, tile.presence() == ScriptedEffigyTile.Presence.DORMANT && synced(tile).equals("dormant"), "back to stone after the tail, got " + tile.presence());
+                        h.succeed();
+                    } finally {
+                        leave(p);
+                    }
+                });
             });
-        });
+        } catch (RuntimeException e) {
+            leave(p);
+            throw e;
+        }
+    }
+
+    /** Two players at one effigy: the second's short line does not end the first's open conversation (and so the effigy's lit state). */
+    private static void twoListeners(GameTestHelper h) {
+        var first = player(h);
+        var second = player(h);
+        try {
+            var tile = tile(h, effigy(h, block(GEO_EFFIGY), AT));
+            check(h, Dialogue.talk(first, LIGHT), "the Light's talk opens for the first player");
+            Callings.speak(second, LIGHT, false, Map.of(), List.of(Component.literal("Hm.")));
+            h.runAfterDelay(ScriptedEffigyTile.TAIL_TICKS + 40, () -> {
+                try {
+                    check(h, tile.presence() == ScriptedEffigyTile.Presence.ACTIVE, "still lit: the first player's conversation is open, got " + tile.presence());
+                    Dialogue.forget(first);
+                } catch (RuntimeException e) {
+                    leave(first);
+                    leave(second);
+                    throw e;
+                }
+                h.runAfterDelay(ScriptedEffigyTile.TAIL_TICKS + 20, () -> {
+                    try {
+                        check(h, tile.presence() == ScriptedEffigyTile.Presence.DORMANT, "stone once no listener's conversation is open and the tail ran out, got " + tile.presence());
+                        h.succeed();
+                    } finally {
+                        leave(first);
+                        leave(second);
+                    }
+                });
+            });
+        } catch (RuntimeException e) {
+            leave(first);
+            leave(second);
+            throw e;
+        }
+    }
+
+    /** A conversation with another god (here the Dark's talk, held far from the effigy) must not keep the Light's lit effigy lit. */
+    private static void otherGod(GameTestHelper h) {
+        var p = player(h);
+        try {
+            var tile = tile(h, effigy(h, block(PLAIN), AT));
+            Callings.speak(p, LIGHT, false, Map.of(), List.of(Component.literal("Hm.")));
+            check(h, tile.presence() != ScriptedEffigyTile.Presence.DORMANT, "the Light woke it");
+            var away = h.absolutePos(new BlockPos(40, 1, 4));
+            p.teleportTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5);
+            check(h, Dialogue.talk(p, DARK) && Dialogue.speaker(p).equals(DARK), "the Dark's talk is open, far from the effigy");
+            h.runAfterDelay(ScriptedEffigyTile.TAIL_TICKS + 20, () -> {
+                try {
+                    check(h, tile.presence() == ScriptedEffigyTile.Presence.DORMANT, "the other god's conversation did not keep it lit, got " + tile.presence());
+                    h.succeed();
+                } finally {
+                    Dialogue.forget(p);
+                    leave(p);
+                }
+            });
+        } catch (RuntimeException e) {
+            Dialogue.forget(p);
+            leave(p);
+            throw e;
+        }
+    }
+
+    private static final ResourceLocation MUTE = rl("eidolonunchained:gametest_mute_god");
+
+    /** A god with no dialogue, so a prayer to it says nothing and only the effigy wakes (speech would wake the neighbours too). */
+    private static PrayerSpell mutePrayer() {
+        var deity = Deities.find(MUTE);
+        if (deity == null) {
+            deity = new elucent.eidolon.api.deity.Deity(MUTE, 200, 200, 200) {
+                @Override
+                public void onReputationChange(net.minecraft.world.entity.player.Player player, IReputation rep, double prev, double now) {
+                }
+
+                @Override
+                public void onReputationUnlock(net.minecraft.world.entity.player.Player player, ResourceLocation lock) {
+                }
+
+                @Override
+                public void onReputationLock(net.minecraft.world.entity.player.Player player, ResourceLocation lock) {
+                }
+            };
+            Deities.register(deity);
+        }
+        return new PrayerSpell(rl("eidolonunchained:gametest_mute_prayer"), deity, Signs.WICKED_SIGN);
+    }
+
+    /** A prayer wakes the effigy prayed at, not every effigy around; speech still wakes the matching ones nearby. */
+    private static void prayerWakesOnlyThatOne(GameTestHelper h) {
+        var p = player(h);
+        try {
+            var abs = effigy(h, block(PLAIN), AT);
+            var other = effigy(h, block(PLAIN), new BlockPos(10, 2, 4));              // within 8 blocks of the player, beyond the prayer's 4
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new elucent.eidolon.api.spells.SpellCastEvent.Post(mutePrayer(), h.getLevel(), abs, p, new SignSequence()));
+            check(h, tile(h, abs).presence() != ScriptedEffigyTile.Presence.DORMANT, "the effigy prayed at woke");
+            check(h, tile(h, other).presence() == ScriptedEffigyTile.Presence.DORMANT, "the other one near the player stayed stone, got " + tile(h, other).presence());
+            Callings.speak(p, MUTE, false, Map.of(), List.of(Component.literal("Hm.")));
+            check(h, tile(h, other).presence() != ScriptedEffigyTile.Presence.DORMANT, "speech wakes the matching effigies within 8 blocks");
+            h.succeed();
+        } finally {
+            leave(p);
+        }
+    }
+    /** A client that loads an effigy which woke long ago does not puff; one that sees it wake now does. */
+    private static void oldWake(GameTestHelper h) {
+        var p = player(h);
+        try {
+            var abs = effigy(h, block(GEO_EFFIGY), AT);
+            var tile = tile(h, abs);
+            Callings.speak(p, LIGHT, false, Map.of(), List.of(Component.literal("Hm.")));
+            var state = h.getLevel().getBlockState(abs);
+            var live = (ScriptedEffigyTile) ((ScriptedEffigyBlock) block(GEO_EFFIGY)).newBlockEntity(abs, state);
+            live.setLevel(h.getLevel());
+            live.handleUpdateTag(tile.getUpdateTag());
+            check(h, live.takeBurst(), "a wake seen as it happens puffs");
+            var old = (ScriptedEffigyTile) ((ScriptedEffigyBlock) block(GEO_EFFIGY)).newBlockEntity(abs, state);
+            old.setLevel(h.getLevel());
+            var tag = tile.getUpdateTag();
+            tag.putLong("woke", h.getLevel().getGameTime() - 200);
+            old.handleUpdateTag(tag);
+            check(h, old.presence() != ScriptedEffigyTile.Presence.DORMANT && !old.takeBurst(), "an effigy that woke long before the client loaded it does not puff");
+            h.succeed();
+        } finally {
+            leave(p);
+        }
+    }
+
+    /** Every example animation file parses through GeckoLib's own loader: a bad keyframe (a bare number where [x,y,z] belongs) crashes the game's resource load. */
+    private static void animationsParse(GameTestHelper h) {
+        var root = java.nio.file.Path.of("").toAbsolutePath();
+        while (root != null && !java.nio.file.Files.isDirectory(root.resolve("examples/kubejs/assets"))) root = root.getParent();
+        check(h, root != null, "found the project's examples folder above " + java.nio.file.Path.of("").toAbsolutePath());
+        int parsed = 0;
+        for (var dir : List.of("examples/kubejs/assets", "src/main/resources/assets")) {
+            try (var files = java.nio.file.Files.walk(root.resolve(dir))) {
+                for (var file : files.filter(f -> f.getFileName().toString().endsWith(".animation.json")).toList()) {
+                    try {
+                        var json = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonObject();
+                        var animations = net.minecraft.util.GsonHelper.getAsJsonObject(json, "animations");
+                        var baked = software.bernie.geckolib.util.JsonUtil.GEO_GSON.fromJson(animations, software.bernie.geckolib.loading.object.BakedAnimations.class);
+                        check(h, baked != null, file + " baked");
+                        parsed++;
+                    } catch (Exception e) {
+                        throw new IllegalStateException(file + " does not load in GeckoLib: " + e, e);
+                    }
+                }
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        check(h, parsed >= 10, "parsed the example and mod animation files, got " + parsed);
+        h.succeed();
     }
 
     private static void presenceSync(GameTestHelper h) {
@@ -415,6 +585,7 @@ public final class EffigyGameTests {
             check(h, viewer.presence() == ScriptedEffigyTile.Presence.DORMANT, "a fresh tile is stone");
             viewer.handleUpdateTag(tile.getUpdateTag());
             check(h, viewer.presence() == ScriptedEffigyTile.Presence.TALKING, "the update tag carries the presence, got " + viewer.presence());
+            viewer.setLevel(h.getLevel());
             check(h, viewer.takeBurst() && !viewer.takeBurst(), "the viewer's renderer puffs once when it wakes");
             check(h, tile.getUpdatePacket().getTag().getString("presence").equals("talking"), "the block update packet carries it");
             viewer.handleUpdateTag(new CompoundTag());

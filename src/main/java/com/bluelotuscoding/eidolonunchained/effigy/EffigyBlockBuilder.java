@@ -41,7 +41,7 @@ public class EffigyBlockBuilder extends BlockBuilder {
             GeckoLib look 'ns:name': the model is drawn by a block entity renderer (blockstate and block model are only the break particle).
             Files: geo/block/name.geo.json, animations/block/name.animation.json (clip animation.name.idle loops, if present),
             textures/block/name_geo.png (+ name_geo_glowmask.png to glow). The model faces north and turns with the block.
-            The effigy is stone until the god is prayed to or speaks (clips dormant / idle / talk, name_geo_dormant.png, a 'halo' locator for the wisps); see SCRIPT_API.md
+            The effigy is stone until the god is prayed to or speaks (clips dormant / idle / talk, name_geo_dormant.png, a 'halo' locator for the wisps); see examples/README.md
             The inventory icon is a flat item model: the item texture (default ns:item/name)""")
     public EffigyBlockBuilder geoModel(String id) {
         geoModel = Ids.of(id, "geo model");
