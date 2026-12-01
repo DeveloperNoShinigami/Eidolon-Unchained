@@ -8,6 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -104,7 +105,9 @@ public final class HexSuits {
 
     /** What is wrong with a suit; empty when it is complete. Run once at common setup ({@link #validate()}). */
     public static List<String> problems(Suit s) {
-        return problems(s.id, s.pieces.keySet(), s.focuses.stream().map(HexFocusItem::settings).toList());
+        var out = problems(s.id, s.pieces.keySet(), s.focuses.stream().map(HexFocusItem::settings).toList());
+        s.pieces.forEach((type, piece) -> out.addAll(attributeProblems(type.getName(), piece.extraAttributes())));
+        return out;
     }
 
     /** The checks themselves, on plain data (a test cannot build items once the registries are frozen). */
@@ -118,16 +121,29 @@ public final class HexSuits {
             if (Deities.find(set.deity) == null) out.add("is bound to unknown deity '" + set.deity + "'");
             for (var e : set.effects) {
                 if (!ForgeRegistries.MOB_EFFECTS.containsKey(e.id())) out.add("has unknown effect '" + e.id() + "'");
-                else if (isInstant(e.id())) out.add("has instant effect '" + e.id() + "': an effect that lasts is needed here");
+                else if (effectProblem(e.id()) != null) out.add("has effect '" + e.id() + "' that " + effectProblem(e.id()));
             }
             for (var a : set.attributes) if (!ForgeRegistries.ATTRIBUTES.containsKey(a.id())) out.add("has unknown attribute '" + a.id() + "'");
         }
         return out;
     }
-    /** An instant effect (instant health, harming...) has no duration to hold or refresh; false for an effect not registered (yet). */
-    public static boolean isInstant(ResourceLocation effect) {
+    /**
+     * Why a suit cannot hold this effect, or null: an instant one (instant health, harming...) has no duration to keep up, and Health Boost
+     * and Absorption redo their attribute change on every top-up (hearts lost, absorption refilled). Null too for an effect not registered (yet).
+     */
+    public static @Nullable String effectProblem(ResourceLocation effect) {
         var e = ForgeRegistries.MOB_EFFECTS.getValue(effect);
-        return e != null && e.isInstantenous();
+        if (e == null) return null;
+        if (e.isInstantenous()) return "is instant: it has no duration to hold, pick one that lasts";
+        if (e == MobEffects.HEALTH_BOOST || e == MobEffects.ABSORPTION) return "is topped up every few seconds, which resets its hearts: use .attribute('minecraft:generic.max_health' or 'minecraft:generic.max_absorption', ...) instead";
+        return null;
+    }
+
+    /** Attribute ids of a piece's {@code .modifyAttribute} (or any list) that are not registered, as problems of {@code what}. */
+    public static List<String> attributeProblems(String what, Collection<ResourceLocation> ids) {
+        var out = new ArrayList<String>();
+        for (var id : ids) if (!ForgeRegistries.ATTRIBUTES.containsKey(id)) out.add("has unknown attribute '" + id + "' on its " + what);
+        return out;
     }
 
     /** Common setup, after every declaration replayed: an incomplete or misbound suit stops the load with every problem listed. */
@@ -275,9 +291,11 @@ public final class HexSuits {
         for (var e : set.effects) {
             var effect = ForgeRegistries.MOB_EFFECTS.getValue(e.id());
             var current = p.getEffect(effect);
-            // give it when absent or weaker (vanilla keeps a weaker potion of the player's hidden under it), and top up the suit's own ambient instance; never touch a potion that is as strong
+            // give it when absent or weaker (vanilla keeps a weaker potion of the player's hidden under it), and top up the suit's own instance. That is the one that is as strong and short:
+            // vanilla's update() makes it non-ambient when a player's potion is added over it, so a non-ambient one at 300 ticks or fewer is topped up too (the re-add makes it ambient again)
             if (current == null || current.getAmplifier() < e.amplifier()
-                    || current.getAmplifier() == e.amplifier() && current.isAmbient() && current.getDuration() <= REFRESH_BELOW)
+                    || current.getAmplifier() == e.amplifier() && !current.isInfiniteDuration() && current.getDuration() <= EFFECT_TICKS
+                    && (!current.isAmbient() || current.getDuration() <= REFRESH_BELOW))
                 p.addEffect(new MobEffectInstance(effect, EFFECT_TICKS, e.amplifier(), true, false, true));
         }
         if (set.whileWorn != null) {
@@ -291,7 +309,7 @@ public final class HexSuits {
 
     /** A script error is logged once a minute per suit, hook and message, not every tick. */
     private static void logOnce(Suit s, String hook, RuntimeException ex) {
-        var key = s.id + "|" + hook + "|" + ex;
+        var key = s.id + "|" + hook + "|" + ex.getClass().getName();
         long now = System.currentTimeMillis();
         var last = LAST_ERROR.get(key);
         if (last != null && now - last < 60_000) return;
@@ -310,7 +328,7 @@ public final class HexSuits {
         for (var e : set.effects) {
             var effect = ForgeRegistries.MOB_EFFECTS.getValue(e.id());
             var current = p.getEffect(effect);
-            if (current == null || !current.isAmbient() || current.getAmplifier() != e.amplifier() || current.getDuration() > EFFECT_TICKS) continue;   // not the suit's: the player's own
+            if (current == null || !current.isAmbient() || current.isInfiniteDuration() || current.getAmplifier() != e.amplifier() || current.getDuration() > EFFECT_TICKS) continue;   // not the suit's: the player's own
             var saved = current.save(new CompoundTag());
             p.removeEffect(effect);
             if (saved.contains("HiddenEffect", 10)) p.addEffect(MobEffectInstance.load(saved.getCompound("HiddenEffect")));   // the suit's effect went over a weaker potion of the player's: it comes back with the time it has left

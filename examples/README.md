@@ -92,7 +92,7 @@ pays the level's mana share, and the signs flash over the wearer. Test shortcut:
 
 ## Trying a hex suit (D61)
 
-`eu_examples:apostle_bone_helmet`, `_chestplate`, `_leggings`, `_boots` and `eu_examples:apostle_bone_focus` are the Apostle's Bone Armor, matching the Bone Blade. The four pieces are KubeJS armour (iron tier); the focus carries the god, +2 hearts, +25% necrotic resistance and fire resistance. Wear all four pieces: the crest gem glows in the Apostle's colour. Hold the focus in either hand (or put it in a charm slot) and the bonus applies. Hold an awakened Bone Blade as well and the suit enters spirit form (spirit texture, glow layer, awaken clips, a speed pulse). The item icons are placeholders.
+`eu_examples:apostle_bone_helmet`, `_chestplate`, `_leggings`, `_boots` and `eu_examples:apostle_bone_focus` are the Apostle's Bone Armor, matching the Bone Blade. The four pieces are KubeJS armour (iron tier); the focus carries the god, +2 hearts, +25% necrotic resistance and fire resistance. Wear all four pieces: the crest gem glows in the Apostle's colour. Hold the focus in either hand (or put it in a charm slot) and the bonus applies. Hold an awakened Bone Blade as well and the suit enters spirit form (spirit bones revealed by the awaken clip, glow layer, a speed pulse). The item icons are placeholders.
 
 ```
 /give @p eu_examples:apostle_bone_helmet

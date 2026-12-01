@@ -258,6 +258,21 @@ public final class HexSuitGameTests {
             HexSuits.tick(p);
             strong = p.getEffect(jump);
             EUGameTests.check(h, strong != null && strong.getAmplifier() == 3 && strong.getDuration() > 900, "and stays after the suit goes, got " + strong);
+            // the other order: the suit first, a weaker potion drunk after it (vanilla then makes the suit's instance non-ambient)
+            p.removeAllEffects();
+            p.setItemInHand(InteractionHand.MAIN_HAND, focus.copy());
+            HexSuits.tick(p);
+            p.addEffect(new MobEffectInstance(jump, 6000, 0));
+            var drunk = p.getEffect(jump);
+            EUGameTests.check(h, drunk.getAmplifier() == 2 && !drunk.isAmbient(), "a weaker potion drunk over the suit's makes vanilla's instance non-ambient (the case being fixed), got " + drunk);
+            drunk.tick(p, () -> { });      // a test player's effects do not run down by themselves: one tick, as in the game
+            HexSuits.tick(p);
+            var topped = p.getEffect(jump);
+            EUGameTests.check(h, topped.getAmplifier() == 2 && topped.isAmbient() && topped.getDuration() > 250, "the suit's instance is topped up and ambient again, got " + topped);
+            p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            HexSuits.tick(p);
+            back = p.getEffect(jump);
+            EUGameTests.check(h, back != null && back.getAmplifier() == 0 && !back.isAmbient() && back.getDuration() > 5000, "the focus dropped: the player's potion is back at once, not after 15 s, got " + back);
             // alone, the suit's own is removed the tick the bonus ends
             p.removeAllEffects();
             p.setItemInHand(InteractionHand.MAIN_HAND, focus.copy());
@@ -299,6 +314,11 @@ public final class HexSuitGameTests {
             var other = on.copy();
             other.getTag().getCompound(EidolonUnchained.MOD_ID).putInt("x", 1);
             EUGameTests.check(h, !com.bluelotuscoding.eidolonunchained.world.WorldEvents.onlyWear(other, off), "another change under the mod's tag still counts");
+            // a piece dropped as an item entity (Q, a death drop) loses it too
+            var dropped = head.copy();
+            EUGameTests.check(h, HexSuits.isAwakened(dropped), "the copy is flagged");
+            dropped.getItem().onEntityItemUpdate(dropped, new net.minecraft.world.entity.item.ItemEntity(level, 0, 0, 0, dropped));
+            EUGameTests.check(h, !HexSuits.isAwakened(dropped), "a dropped piece's flag is cleared as it lies there");
             // a piece that leaves the body loses the flag, and until then it is ignored
             var chest = p.getItemBySlot(EquipmentSlot.CHEST);
             p.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
@@ -411,7 +431,11 @@ public final class HexSuitGameTests {
         rejects(h, "empty deity", () -> new HexFocusBuilder(probe).deity(""), "deity", "needs an id");
         rejects(h, "bad effect id", () -> new HexFocusBuilder(probe).effect("No Such:effect!", 0), "effect");
         rejects(h, "instant effect", () -> new HexFocusBuilder(probe).effect("minecraft:instant_health", 0), "instant", "minecraft:instant_health");
-        rejects(h, "bad geo model id", () -> new HexFocusBuilder(probe).geoModel("Bad Id"), "geoModel", "not a valid resource location");
+        rejects(h, "health boost", () -> new HexFocusBuilder(probe).effect("minecraft:health_boost", 0), "minecraft:health_boost", "attribute");
+        rejects(h, "absorption", () -> new HexFocusBuilder(probe).effect("minecraft:absorption", 0), "minecraft:absorption", "attribute");
+        var pieceText = String.join("|", HexSuits.attributeProblems("helmet", java.util.List.of(EUGameTests.rl("nope:attr"), EUGameTests.rl("minecraft:generic.armor"))));
+        EUGameTests.check(h, pieceText.contains("unknown attribute 'nope:attr'") && pieceText.contains("helmet") && !pieceText.contains("generic.armor"), "a piece's unknown .modifyAttribute id is listed, a known one is not, got " + pieceText);
+        rejects(h, "bad geo model id",() -> new HexFocusBuilder(probe).geoModel("Bad Id"), "geoModel", "not a valid resource location");
         rejects(h, "bad attribute id",() -> new HexFocusBuilder(probe).attribute("not valid", 1), "attribute");
         rejects(h, "bad attribute operation", () -> new HexFocusBuilder(probe).attribute("minecraft:generic.max_health", 1, "bogus"), "'addition'", "'multiply_base'", "'multiply_total'");
         rejects(h, "piece without a suit", () -> new HexSuitPieceBuilder(probe, ArmorItem.Type.HELMET).createObject(), ".suit(", "eu_tests:probe");
@@ -428,8 +452,11 @@ public final class HexSuitGameTests {
         settings.deity = EUGameTests.rl("nope:god");
         settings.effects.add(new HexFocusItem.Effect(EUGameTests.rl("nope:effect"), 0));
         settings.attributes.add(new HexFocusItem.Attr(EUGameTests.rl("nope:attribute"), 1, AttributeModifier.Operation.ADDITION));
+        settings.effects.add(new HexFocusItem.Effect(EUGameTests.rl("minecraft:absorption"), 0));
+        settings.effects.add(new HexFocusItem.Effect(EUGameTests.rl("minecraft:instant_health"), 0));
         text = String.join("|", HexSuits.problems(settings.suit, java.util.EnumSet.allOf(ArmorItem.Type.class), java.util.List.of(settings, settings)));
-        EUGameTests.check(h, text.contains("unknown deity 'nope:god'") && text.contains("unknown effect 'nope:effect'") && text.contains("unknown attribute 'nope:attribute'") && text.contains("2 focus items"),
+        EUGameTests.check(h, text.contains("unknown deity 'nope:god'") && text.contains("unknown effect 'nope:effect'") && text.contains("unknown attribute 'nope:attribute'") && text.contains("2 focus items")
+                        && text.contains("'minecraft:absorption' that") && text.contains("'minecraft:instant_health' that is instant"),
                 "unknown deity, effect, attribute and a second focus are each named, got " + text);
         h.succeed();
     }

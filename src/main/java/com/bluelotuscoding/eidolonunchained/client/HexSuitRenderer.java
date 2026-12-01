@@ -57,11 +57,16 @@ public class HexSuitRenderer extends GeoArmorRenderer<HexSuitPieceItem> {
         if (spirit != null && WARNED.add(id)) {
             var main = size(resources, texture);
             var other = size(resources, spirit);
-            if (main != null && other != null && !java.util.Arrays.equals(main, other))
-                EidolonUnchained.LOGGER.warn("Hex suit '{}': the spirit texture {} is {}x{} but the texture {} is {}x{}; both use the same UVs, so the spirit look will be garbled until they match",
+            if (main != null && other != null && main[0] * other[1] != other[0] * main[1])       // GeckoLib scales UVs to the declared size: only a different aspect ratio garbles
+                EidolonUnchained.LOGGER.warn("Hex suit '{}': the spirit texture {} is {}x{} but the texture {} is {}x{}; both use the same UVs, so the spirit look will be garbled until they have the same aspect ratio",
                         id, spirit, other[0], other[1], texture, main[0], main[1]);
         }
         if (resources.getResource(HexSuitGeo.glowmask(id)).isPresent()) addRenderLayer(new AutoGlowingGeoLayer<>(this));
+    }
+
+    /** For the tooltip: the piece is worn, in its slot, by the client player, and carries the spirit flag. */
+    public static boolean wornByLocalPlayer(net.minecraft.world.item.ItemStack stack) {
+        return HexSuits.awakenedWorn(stack, Minecraft.getInstance().player);
     }
 
     /** {width, height} of a PNG resource, or null when it cannot be read. */

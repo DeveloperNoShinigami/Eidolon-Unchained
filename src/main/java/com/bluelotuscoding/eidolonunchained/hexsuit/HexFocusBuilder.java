@@ -42,10 +42,11 @@ public class HexFocusBuilder extends ItemBuilder {
         return this;
     }
 
-    @Info("A lasting potion effect (id, amplifier) while the bonus holds; kept topped up and removed when it stops (a weaker potion of the player's is kept under it and returns). Instant effects are rejected")
+    @Info("A lasting potion effect (id, amplifier) while the bonus holds; kept topped up and removed when it stops (a weaker potion of the player's is kept under it and returns). Instant effects, Health Boost and Absorption are rejected (use .attribute for hearts)")
     public HexFocusBuilder effect(String effectId, int amplifier) {
         var id = Ids.of(effectId, "effect");
-        if (HexSuits.isInstant(id)) throw new IllegalArgumentException("Eidolon Unchained: hex suit effect '" + id + "' is instant; the suit holds an effect that lasts, so pick another");
+        var problem = HexSuits.effectProblem(id);
+        if (problem != null) throw new IllegalArgumentException("Eidolon Unchained: hex suit effect '" + id + "' " + problem);
         settings.effects.add(new HexFocusItem.Effect(id, Math.max(0, amplifier)));
         return this;
     }
