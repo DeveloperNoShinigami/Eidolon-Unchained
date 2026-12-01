@@ -22,7 +22,12 @@ public final class Discoveries {
     }
 
     public static Discovery declareStartup(ResourceLocation id) {
-        var d = new Discovery(id);
+        return declareStartup(new Discovery(id));
+    }
+
+    /** Registers an already-built discovery, so a bad trigger thrown while building it leaves nothing half-declared. */
+    public static Discovery declareStartup(Discovery d) {
+        var id = d.id();
         STARTUP.put(id, d);
         rebuild();
         return d;

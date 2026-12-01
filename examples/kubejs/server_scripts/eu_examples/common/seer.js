@@ -18,7 +18,10 @@ EidolonUnchainedEvents.seer(event => {
         .objective(T.structure('#minecraft:mineshaft'))
         .objective(T.kill('minecraft:zombie', 3))
         .message('You walked among them and came back.', 'Read what I wrote for you: it is the start of a craft.')
-        .letter('The dead keep what the living bury.', 'Carry it, %s.')   // written on the page; the message is then said once it burns
+        .letter('I saw you before you came, %s: a lamp going down into the dark.',   // written on the page; the message is then said once it burns
+            'The dead keep what the living bury. Bones remember the shape of the soul that wore them.',
+            'Learn their rites and they will answer to your name.',
+            'Carry it, %s.')
         .research('eu_examples:necromantic_rites')
 
     // Getting started: a god's scripture for those who know its sign. The Light's book waits for the Sacred sign,
@@ -28,6 +31,10 @@ EidolonUnchainedEvents.seer(event => {
         .offer('You know the Sacred sign, %s. Its god has words for you.', 'Will you earn them?')
         .clue('Give rest to the restless dead under the night sky.')
         .objective(T.on('kill').when(C.entity().undead()).when(C.night()).count(5))
+        .letter('%s,',
+            'You gave the restless dead their rest beneath the stars, and the Light saw it done.',
+            'Its words are not kept in temples. They are kept in those who act on them.',
+            'Read its scripture by daylight, and keep the sign close.')
         .message('The Light keeps its promises. Take its scripture.')
         .onComplete(ctx => ctx.player.give('eu_examples:scripture_of_the_deep'))
 
@@ -37,11 +44,22 @@ EidolonUnchainedEvents.seer(event => {
         .clue('Take the lives the Dark asks for.')
         .objective(T.kill('minecraft:villager', 1))
         .objective(T.kill('#minecraft:raiders', 3))
+        .letter('%s,',
+            'Blood was asked and blood was given. The Dark does not forget a willing hand.',
+            'Its scripture will whisper the names of those you have taken. Do not answer them aloud.',
+            'I will be watching, as I always am.')
         .message('The Dark remembers who serves it. Take its scripture.')
         .onComplete(ctx => ctx.player.give('eu_examples:scripture_of_the_deep'))
 })
 
 EidolonUnchainedEvents.prophecyCompleted('eu_examples:bones_beneath', e => e.player.giveExperiencePoints(50))
 
-// a discovery made within seer.detectRadius of him reaches him
-EidolonUnchainedEvents.seerSensed(e => e.say('I felt that, %s.'))
+// a discovery made within seer.detectRadius of him reaches him; repeatable discoveries (a kill) fire often, so he
+// remarks at most once a minute per player
+const seerSensedAt = {}
+EidolonUnchainedEvents.seerSensed(e => {
+    const key = String(e.player.uuid), now = e.server.tickCount
+    if (seerSensedAt[key] !== undefined && now - seerSensedAt[key] < 1200) return
+    seerSensedAt[key] = now
+    e.say('I felt that, %s.')
+})

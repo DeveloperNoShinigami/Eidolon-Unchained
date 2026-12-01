@@ -316,7 +316,7 @@ public final class SeerGameTests {
             var used = letter.use(h.getLevel(), p, InteractionHand.MAIN_HAND);
             check(h, used.getResult().consumesAction() && used.getObject() == letter && SealedLetterItem.isOpening(letter), "use starts the open sequence, the letter stays in hand");
             long openAt = letter.getTag().getLong("open_at");
-            int len = SealedLetterItem.UNFOLD + SealedLetterItem.writeTicks("probe message".length()) + SealedLetterItem.FLASH + SealedLetterItem.BURN;
+            int len = SealedLetterItem.UNFOLD + SealedLetterItem.writeTicks("probe message".length()) + SealedLetterItem.HOLD + SealedLetterItem.FLASH + SealedLetterItem.BURN;
             check(h, letter.getTag().getInt("open_len") == len && openAt == h.getLevel().getGameTime() + len, "the notes wait for the sequence (" + len + " ticks), got " + openAt);
             var page = letter.getTag().getList("letter", net.minecraft.nbt.Tag.TAG_STRING);
             check(h, page.size() == 1 && "probe message".equals(Component.Serializer.fromJson(page.getString(0)).getString()), "the message (no .letter) is what the hand writes, got " + page);
@@ -864,7 +864,7 @@ public final class SeerGameTests {
         EUGameTests.atNight(h, x -> {
             try {
                 var bones = Seers.find(rl("eu_examples:bones_beneath"));
-                check(h, bones != null && "structure".equals(bones.near[0]) && RITES.equals(bones.research) && bones.letter.size() == 2, "bones_beneath waits for a mineshaft near him, with its own letter");
+                check(h, bones != null && "structure".equals(bones.near[0]) && RITES.equals(bones.research) && bones.letter.size() == 4, "bones_beneath waits for a mineshaft near him, with its own letter");
                 var light = rl("eu_examples:scripture_of_light");
                 var dark = rl("eu_examples:scripture_of_dark");
                 check(h, !ids(seer, p).contains(light) && !ids(seer, p).contains(dark), "no sign known: no book prophecy");

@@ -351,8 +351,8 @@ public final class RitualBuilder {
 
         @Override
         public RitualResult start(Level level, BlockPos pos) {
-            if (!level.isClientSide() && (rite != null || summons != null)) {
-                // checked again: the performer may have changed their pledges (or left) while the ritual set up
+            if (!level.isClientSide() && (requires != null || rite != null || summons != null)) {
+                // checked again: the conditions may no longer hold, or the performer changed their pledges (or left), while it set up
                 var player = performer(level, pos);
                 var why = refusal(level, pos, player);
                 if (why != null) {

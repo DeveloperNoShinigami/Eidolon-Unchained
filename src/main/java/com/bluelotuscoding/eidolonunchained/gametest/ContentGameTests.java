@@ -880,6 +880,14 @@ public final class ContentGameTests {
             fn.reagent = new ItemStack(Items.FEATHER);
             check(h, fn.setup(level, pos, 0) == Ritual.SetupResult.SUCCEED, "a holding .requires(fn) lets the ritual set up");
             check(h, level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2), e -> e.getItem().is(Items.FEATHER)).isEmpty() && !fn.reagent.isEmpty(), "nothing refunded");
+            // checked again at start: the condition stopped holding while the ritual set up
+            allow.set(false);
+            told(p);
+            check(h, fn.start(level, pos) == Ritual.RitualResult.TERMINATE && RitualBuilder.ScriptedRitual.consumeRefusal(level, pos),
+                    "a .requires that no longer holds at start refuses and marks the refusal (not reported as completed)");
+            check(h, told(p).stream().anyMatch(l -> l.contains("conditions are not met") || l.contains("eidolonunchained.ritual.refused")), "the performer was told at start too");
+            allow.set(true);
+            check(h, fn.start(level, pos) == Ritual.RitualResult.TERMINATE && !RitualBuilder.ScriptedRitual.consumeRefusal(level, pos), "holding at start: it runs, no refusal mark");
 
             // the Condition form: C.dimension(...).not()
             var inOverworld = regRitual(h, ritual("eu_probe:req_cond_ok").color(1, 2, 3).onComplete(NOOP).requires(C.dimension("minecraft:the_nether").not()), "eu_probe:req_cond_ok");
@@ -1341,6 +1349,8 @@ public final class ContentGameTests {
             check(h, thrown(() -> scratch.foundOn("")) instanceof IllegalArgumentException, "a blank foundOn is refused");
             check(h, thrown(() -> scratch.foundBy("bogus")) instanceof IllegalArgumentException && thrown(() -> scratch.discoveredBy("bogus")) instanceof IllegalArgumentException,
                     "an unknown foundBy / discoveredBy trigger is refused");
+            check(h, com.bluelotuscoding.eidolonunchained.api.condition.Discoveries.all().stream().noneMatch(d -> d.id().getPath().startsWith("research/rv_scratch/")),
+                    "a refused trigger leaves no half-declared discovery behind");
             err = register(research("eu_probe:rv_step").stars(1).task(2, T.xp(1)), EURegistry.Stage.RESEARCH, "eu_probe:rv_step");
             check(h, has(err, "step 2") && has(err, "1 star"), "a task on a step beyond the stars: " + err);
             err = register(research("eu_probe:rv_source").stars(1).foundOn("eu_probe:nothing"), EURegistry.Stage.RESEARCH, "eu_probe:rv_source");

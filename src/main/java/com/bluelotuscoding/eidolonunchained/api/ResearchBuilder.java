@@ -43,17 +43,21 @@ public final class ResearchBuilder {
 
     @Info("A discovery that grants this research outright: a trigger (kill, biome, structure, ritual, chant … as in discoveries) and conditions")
     public ResearchBuilder discoveredBy(String kind, Condition... conditions) {
-        var d = Discoveries.declareStartup(new ResourceLocation(id.getNamespace(), "research/" + id.getPath() + "/" + kind + "_" + (discoveryCount++)))
+        // built (and the trigger checked) before it is registered: a bad trigger leaves nothing half-declared
+        var d = new Discovery(new ResourceLocation(id.getNamespace(), "research/" + id.getPath() + "/" + kind + "_" + discoveryCount))
                 .on(kind).grantResearch(id.toString());
         for (var c : conditions) d.when(c);
+        discoveryCount++;
+        Discoveries.declareStartup(d);
         return this;
     }
 
     @Info("Found while carrying Notetaking Tools: any discovery trigger (kill, biome, structure, dimension, ritual, chant, craft …) and conditions uses one up and gives this research's notes. Once per player unless .maxFound(n)")
     public ResearchBuilder foundBy(String kind, Condition... conditions) {
-        var d = Discoveries.declareStartup(new ResourceLocation(id.getNamespace(), "research/" + id.getPath() + "/found_" + kind + "_" + (discoveryCount++)))
-                .on(kind);
+        var d = new Discovery(new ResourceLocation(id.getNamespace(), "research/" + id.getPath() + "/found_" + kind + "_" + discoveryCount)).on(kind);
         for (var c : conditions) d.when(c);
+        discoveryCount++;
+        Discoveries.declareStartup(d);
         d.when(ctx -> ctx.getPlayer() != null && !KnowledgeUtil.knowsResearch(ctx.getPlayer(), id)
                 && ctx.getPlayer().getInventory().contains(new ItemStack(Registry.NOTETAKING_TOOLS.get())));
         d.run(ctx -> {

@@ -53,8 +53,8 @@ import java.util.function.Consumer;
 public final class SealedLetterItem extends Item implements GeoItem {
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, EidolonUnchained.MOD_ID);
     public static final RegistryObject<SealedLetterItem> LETTER = ITEMS.register("sealed_letter", SealedLetterItem::new);
-    /** The open sequence, in ticks: the open clip (36 frames at 24 fps), the words' flash (the Seer's foresee sign, ~1.29 s), the burn. */
-    public static final int UNFOLD = 30, FLASH = 26, BURN = 24;
+    /** The open sequence, in ticks: the open clip (36 frames at 24 fps), the finished page held to be read (3 s), the words' flash (the Seer's foresee sign, ~1.29 s), the burn. */
+    public static final int UNFOLD = 30, HOLD = 60, FLASH = 26, BURN = 24;
     /** Where the opening letter is held in third person: this share of the holder's height, this far forward of the body. */
     public static final float HELD_HEIGHT = 0.58F, HELD_FORWARD = 0.6F;   // at the fists of CodexBookHands.READ
 
@@ -284,7 +284,7 @@ public final class SealedLetterItem extends Item implements GeoItem {
             lines.add(StringTag.valueOf(Component.Serializer.toJson(text)));
             chars += text.getString().length();
         }
-        int len = UNFOLD + writeTicks(chars) + FLASH + BURN;
+        int len = UNFOLD + writeTicks(chars) + HOLD + FLASH + BURN;
         var tag = stack.getTag();
         tag.put("letter", lines);
         tag.putInt("open_len", len);

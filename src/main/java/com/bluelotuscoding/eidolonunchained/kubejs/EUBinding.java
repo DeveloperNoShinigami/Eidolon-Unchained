@@ -184,6 +184,11 @@ public final class EUBinding {
         return com.bluelotuscoding.eidolonunchained.damage.DivineDamages.source(com.bluelotuscoding.eidolonunchained.api.Ids.of(typeId, "damage type"), level, null);
     }
 
+    @Info("An extra divine hit dealt after this tick's hit, past the target's hurt cooldown (e.g. inside a hexblade's .onHit, where entity.hurt would be absorbed by the melee hit). Unknown damage ids and amounts <= 0 are ignored")
+    public void divineHit(net.minecraft.world.entity.LivingEntity target, net.minecraft.world.entity.LivingEntity attacker, String damageId, float amount) {
+        com.bluelotuscoding.eidolonunchained.damage.DivineDamages.queueHit(target, attacker, com.bluelotuscoding.eidolonunchained.api.Ids.of(damageId, "damage type"), amount);
+    }
+
     @dev.latvian.mods.kubejs.typings.Info("The patron of a player or mob ('ns:id'), or null (D55)")
     public String patronOf(net.minecraft.world.entity.Entity entity) {
         var id = com.bluelotuscoding.eidolonunchained.patron.Patrons.patronOf(entity);

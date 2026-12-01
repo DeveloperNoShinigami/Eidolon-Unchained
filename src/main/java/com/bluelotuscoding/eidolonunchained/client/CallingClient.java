@@ -65,6 +65,10 @@ public final class CallingClient {
         if (event.phase != TickEvent.Phase.END || line == null) return;
         var mc = Minecraft.getInstance();
         if (mc.player == null) { line = null; queue.clear(); return; }
+        if (letterPlaying(mc.player)) {                                    // the action bar sits over the held-up letter: wait
+            mc.gui.setOverlayMessage(Component.empty(), false);
+            return;
+        }
         if (shown < line.length()) {
             shown++;
             if (shown % SOUND_EVERY == 1 && !Character.isWhitespace(line.charAt(shown - 1)))
@@ -81,6 +85,13 @@ public final class CallingClient {
         if (hold++ >= HOLD_TICKS) {
             if (last) line = null; else next();
         }
+    }
+
+    private static boolean letterPlaying(net.minecraft.world.entity.player.Player p) {
+        long now = p.level().getGameTime();
+        for (var stack : new net.minecraft.world.item.ItemStack[]{p.getMainHandItem(), p.getOffhandItem()})
+            if (com.bluelotuscoding.eidolonunchained.seer.SealedLetterItem.isOpening(stack) && stack.getTag().getLong("open_at") > now) return true;
+        return false;
     }
 
     private static void show(String text, boolean hint) {

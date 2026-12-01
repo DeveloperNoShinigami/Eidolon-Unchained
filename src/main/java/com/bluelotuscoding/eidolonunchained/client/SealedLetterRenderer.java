@@ -39,6 +39,7 @@ import static com.bluelotuscoding.eidolonunchained.seer.SealedLetterItem.BURN;
 import static com.bluelotuscoding.eidolonunchained.seer.SealedLetterItem.HELD_FORWARD;
 import static com.bluelotuscoding.eidolonunchained.seer.SealedLetterItem.HELD_HEIGHT;
 import static com.bluelotuscoding.eidolonunchained.seer.SealedLetterItem.FLASH;
+import static com.bluelotuscoding.eidolonunchained.seer.SealedLetterItem.HOLD;
 import static com.bluelotuscoding.eidolonunchained.seer.SealedLetterItem.UNFOLD;
 
 /**
@@ -172,7 +173,7 @@ public class SealedLetterRenderer extends GeoItemRenderer<SealedLetterItem> {
             var stack = r.getCurrentItemStack();
             float a = age(stack, r.renderPerspective);
             if (a < 0) return;
-            int len = stack.getTag().getInt("open_len"), written = len - FLASH - BURN, burns = len - BURN;
+            int len = stack.getTag().getInt("open_len"), flash = len - FLASH - BURN, written = flash - HOLD, burns = len - BURN;   // written, then HOLD to read it, then the flash
             int writing = Math.max(1, written - UNFOLD);
             // the page glows as it opens and brighter as the hand writes; it holds through the words' flash, out in the fire's first 6 ticks
             float glow = a < UNFOLD ? 0.35F * Mth.clamp((a - 16) / 14F, 0, 1) : a < written ? 0.35F + 0.25F * (a - UNFOLD) / writing : a < burns ? 0.6F : 0.6F * (1 - Mth.clamp((a - burns) / 6F, 0, 1));
@@ -181,7 +182,7 @@ public class SealedLetterRenderer extends GeoItemRenderer<SealedLetterItem> {
             if (stage >= 0) glow(r, model, pose, buffers, item, EMBERS[stage], partialTick, overlay, 1);
             if (a >= UNFOLD) {
                 float fade = a < burns ? 1 : 1 - Mth.clamp((a - burns) / (BURN * 0.375F), 0, 1);
-                write(pose, stack, (a - UNFOLD) / writing, writing, a < burns && wordsLit(a - written), fade, buffers);
+                write(pose, stack, Math.min(1, (a - UNFOLD) / writing), writing, a < burns && wordsLit(a - flash), fade, buffers);
             }
         }
 

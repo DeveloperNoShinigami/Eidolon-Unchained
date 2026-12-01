@@ -66,6 +66,8 @@ public final class ChantProjectileRenderer extends EntityRenderer<ChantProjectil
         @SubscribeEvent
         public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
             event.registerEntityRenderer(EUEntities.CHANT_PROJECTILE.get(), ChantProjectileRenderer::new);
+            // the Seer's own nested listener was auto-subscribed but never called, so he crashed every client
+            event.registerEntityRenderer(EUEntities.SEER.get(), SeerRenderer::new);
         }
     }
 }
