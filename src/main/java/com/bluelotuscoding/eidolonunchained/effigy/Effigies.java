@@ -45,9 +45,12 @@ public final class Effigies {
         for (var tile : Ritual.getTilesWithinAABB(ScriptedEffigyTile.class, player.level(), box)) if (accepts(tile, god)) tile.attend(player, god, talkTicks);
     }
 
-    /** As {@link #attend}, for the one effigy at {@code pos} (the one a prayer was made at), if it is a scripted one that hears the god. */
-    public static void attendAt(ServerPlayer player, ResourceLocation god, BlockPos pos, int talkTicks) {
-        if (player.level().getBlockEntity(pos) instanceof ScriptedEffigyTile tile && accepts(tile, god)) tile.attend(player, god, talkTicks);
+    /** As {@link #attend}, for the one effigy at {@code anchor} (the one a prayer was made at), if its chunk is loaded, the player is in its dimension, and it is a scripted one that hears the god. */
+    public static void attendAt(ServerPlayer player, ResourceLocation god, net.minecraft.core.GlobalPos anchor, int talkTicks) {
+        var level = player.server.getLevel(anchor.dimension());
+        // a late line (a demand timeout, an AI reply): never load a chunk for it, and not for a player who has left that dimension
+        if (level == null || level != player.level() || !level.isLoaded(anchor.pos())) return;
+        if (level.getBlockEntity(anchor.pos()) instanceof ScriptedEffigyTile tile && accepts(tile, god)) tile.attend(player, god, talkTicks);
     }
 
     /** A prayer to the god at {@code pos}: only the effigy prayed at (Eidolon's pick) wakes, and only if it is a scripted one that hears the god. */

@@ -454,7 +454,7 @@ public final class Dialogue {
                 EidolonUnchained.LOGGER.warn("dialogue provider failed on {}: {}", trigger, e.toString());
             }
         }
-        var anchor = ANCHORED.contains(ctx) ? ctx.getPos() : null;
+        var anchor = ANCHORED.contains(ctx) && ctx.getLevel() != null && ctx.getPos() != null ? net.minecraft.core.GlobalPos.of(ctx.getLevel().dimension(), ctx.getPos()) : null;
         if (future == null) { Callings.speak(player, speaker, await, vars, scripted, anchor); return; }
         future.whenComplete((words, err) -> player.server.execute(() -> {
             if (player.hasDisconnected()) return;

@@ -89,6 +89,7 @@ public final class EffigyGameTests {
         t.add(test("l", "effigy.two_listeners", 300, EffigyGameTests::twoListeners));
         t.add(test("m", "effigy.other_god_conversation_does_not_keep_lit", 250, EffigyGameTests::otherGod));
         t.add(test("n", "effigy.prayer_wakes_only_the_prayed_at_effigy", EffigyGameTests::prayerWakesOnlyThatOne));
+        t.add(test("s", "effigy.anchored_line_far_or_other_dimension", EffigyGameTests::anchorGone));
         t.add(test("q", "effigy.two_gods_lines", 150, EffigyGameTests::twoGodsLines));
         t.add(test("r", "effigy.two_gods_conversations", 400, EffigyGameTests::twoGodsConversations));
         t.add(test("o", "effigy.old_wake_does_not_puff", EffigyGameTests::oldWake));
@@ -528,6 +529,34 @@ public final class EffigyGameTests {
             h.succeed();
         } finally {
             Dialogue.forget(p);
+            leave(p);
+        }
+    }
+
+    /** An anchored line spoken after the anchor is gone (its chunk unloaded, or the player in another dimension) wakes nothing and loads no chunk. */
+    private static void anchorGone(GameTestHelper h) {
+        var p = player(h);
+        try {
+            var abs = effigy(h, block(PLAIN), AT);
+            var level = h.getLevel();
+            var far = new BlockPos(3_000_000, 64, 3_000_000);
+            var nether = h.getLevel().getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+            check(h, !level.hasChunk(far.getX() >> 4, far.getZ() >> 4), "the far chunk is not loaded to begin with");
+            Effigies.attendAt(p, LIGHT, net.minecraft.core.GlobalPos.of(level.dimension(), far), 10);
+            check(h, !level.hasChunk(far.getX() >> 4, far.getZ() >> 4), "an anchored line at an unloaded chunk loads nothing");
+            check(h, tile(h, abs).presence() == ScriptedEffigyTile.Presence.DORMANT, "and wakes nothing");
+            if (nether != null) {
+                boolean had = nether.hasChunk(abs.getX() >> 4, abs.getZ() >> 4);
+                Effigies.attendAt(p, LIGHT, net.minecraft.core.GlobalPos.of(nether.dimension(), abs), 10);
+                check(h, nether.hasChunk(abs.getX() >> 4, abs.getZ() >> 4) == had, "an anchor in another dimension loads no chunk there");
+                check(h, tile(h, abs).presence() == ScriptedEffigyTile.Presence.DORMANT, "and does not wake the effigy at the same coordinates here");
+            }
+            Callings.speak(p, LIGHT, false, Map.of(), List.of(Component.literal("Hm.")), net.minecraft.core.GlobalPos.of(level.dimension(), far));
+            check(h, tile(h, abs).presence() == ScriptedEffigyTile.Presence.DORMANT && !level.hasChunk(far.getX() >> 4, far.getZ() >> 4), "nor does the speech itself");
+            Effigies.attendAt(p, LIGHT, net.minecraft.core.GlobalPos.of(level.dimension(), abs), 10);
+            check(h, tile(h, abs).presence() != ScriptedEffigyTile.Presence.DORMANT, "control: the same call at the loaded effigy wakes it");
+            h.succeed();
+        } finally {
             leave(p);
         }
     }

@@ -208,9 +208,9 @@ public final class Callings {
         speak(player, god, awaitAnswer, vars, lines, null);
     }
 
-    /** As above; with an {@code anchor} (the effigy a prayer was made at) only that effigy wakes, else every matching one within 8 blocks. */
+    /** As above; with an {@code anchor} (the effigy a prayer was made at, with its dimension) only that effigy wakes, else every matching one within 8 blocks. */
     public static void speak(ServerPlayer player, ResourceLocation god, boolean awaitAnswer, Map<String, String> vars, List<Component> lines,
-                             @org.jetbrains.annotations.Nullable net.minecraft.core.BlockPos anchor) {
+                             @org.jetbrains.annotations.Nullable net.minecraft.core.GlobalPos anchor) {
         var deity = Deities.find(god);
         int color = deity == null ? 0xFFFFFF
                 : ((int) (deity.getRed() * 255) << 16) | ((int) (deity.getGreen() * 255) << 8) | (int) (deity.getBlue() * 255);
