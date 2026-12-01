@@ -5,10 +5,11 @@
 //    (Curios charm slot; the focus is tagged curios:charm for you). They go the moment either stops holding.
 //  - The crest gem glows in the god's colour while the full set is worn.
 //  - Spirit form: the full set + an awakened hexblade bound to the same god in either hand (here the Bone Blade). The suit's
-//    model has the clips dormant / awaken / awakened / sleep, so they play when the blade awakens or sleeps; its
-//    textures/armor/apostle_bone_armor_spirit.png (+ _spirit_glowmask.png) replace the texture while awakened.
+//    model has the clips dormant / awaken / awakened / sleep, so they play when the blade awakens or sleeps. This suit's
+//    spirit layers are bones in its own model, revealed by the awaken clip; a suit may instead ship
+//    textures/armor/<name>_spirit.png (+ _spirit_glowmask.png, same size and UVs as the main texture) to swap while awakened.
 // GeckoLib files (assets/eu_examples): geo/armor/apostle_bone_armor.geo.json, animations/armor/apostle_bone_armor.animation.json,
-// textures/armor/apostle_bone_armor.png (+ _glowmask, _spirit, _spirit_glowmask). Item icons: textures/item/apostle_bone_*.png (placeholders).
+// textures/armor/apostle_bone_armor.png (+ _glowmask). Item icons: textures/item/apostle_bone_*.png (placeholders).
 StartupEvents.registry('item', event => {
     var armour = [['helmet', 'Helm'], ['chestplate', 'Cuirass'], ['leggings', 'Greaves'], ['boots', 'Sabatons']]
     armour.forEach(piece => {
