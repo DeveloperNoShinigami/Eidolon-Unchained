@@ -86,6 +86,13 @@ EidolonUnchained.codex.chapter('eu_examples:ref_hexblades')
     .codePage('eu_examples.codex.ref.hexblades.1')
     .codePage('eu_examples.codex.ref.hexblades.2')
 
+EidolonUnchained.codex.chapter('eu_examples:ref_hexsuits')
+    .category('eu_examples:dev_tutorial')
+    .icon('eu_examples:apostle_bone_chestplate')
+    .titlePage('eu_examples.codex.ref.hexsuits.intro')
+    .codePage('eu_examples.codex.ref.hexsuits.1')
+    .codePage('eu_examples.codex.ref.hexsuits.2')
+
 EidolonUnchained.codex.chapter('eu_examples:ref_avatars')
     .category('eu_examples:dev_tutorial')
     .icon('minecraft:totem_of_undying')

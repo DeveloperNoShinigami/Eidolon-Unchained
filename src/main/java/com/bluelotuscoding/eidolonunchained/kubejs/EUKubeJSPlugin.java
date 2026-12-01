@@ -25,6 +25,12 @@ public class EUKubeJSPlugin extends KubeJSPlugin {
     public void init() {
         dev.latvian.mods.kubejs.registry.RegistryInfo.ITEM.addType("eidolonunchained:hexblade",
                 com.bluelotuscoding.eidolonunchained.hexblade.HexbladeItemBuilder.class, com.bluelotuscoding.eidolonunchained.hexblade.HexbladeItemBuilder::new);
+        for (var type : net.minecraft.world.item.ArmorItem.Type.values()) {     // eidolonunchained:hex_helmet | hex_chestplate | hex_leggings | hex_boots: one piece of a hex suit
+            dev.latvian.mods.kubejs.registry.RegistryInfo.ITEM.addType("eidolonunchained:hex_" + type.getName(),
+                    com.bluelotuscoding.eidolonunchained.hexsuit.HexSuitPieceBuilder.class, id -> new com.bluelotuscoding.eidolonunchained.hexsuit.HexSuitPieceBuilder(id, type));
+        }
+        dev.latvian.mods.kubejs.registry.RegistryInfo.ITEM.addType("eidolonunchained:hex_focus",
+                com.bluelotuscoding.eidolonunchained.hexsuit.HexFocusBuilder.class, com.bluelotuscoding.eidolonunchained.hexsuit.HexFocusBuilder::new);
         dev.latvian.mods.kubejs.registry.RegistryInfo.ITEM.addType("eidolonunchained:codex_book",
                 com.bluelotuscoding.eidolonunchained.book.CodexBookItemBuilder.class, com.bluelotuscoding.eidolonunchained.book.CodexBookItemBuilder::new);
         dev.latvian.mods.kubejs.registry.RegistryInfo.BLOCK.addType("eidolonunchained:effigy",

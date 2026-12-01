@@ -2,12 +2,16 @@ package com.bluelotuscoding.eidolonunchained.hexblade;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.constant.DataTickets;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.core.animation.AnimationController;
 import software.bernie.geckolib.core.animation.RawAnimation;
 import software.bernie.geckolib.core.keyframe.event.data.ParticleKeyframeData;
 
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * The optional GeckoLib look of a scripted hexblade ({@code .geoModel('ns:name')}). The files, all under the item's
@@ -30,6 +34,13 @@ public final class HexbladeGeo {
      */
     public static Consumer<ParticleKeyframeData> particleSink = data -> {
     };
+
+    private static boolean hasClips(ResourceLocation animations, String clip) {
+        var baked = GeckoLibCache.getBakedAnimations().get(animations);
+        if (baked == null) return false;
+        for (var state : new String[]{"dormant", "awaken", "awakened", "sleep"}) if (baked.getAnimation(clip + state) == null) return false;
+        return true;
+    }
 
     public static ResourceLocation geo(ResourceLocation id) {
         return new ResourceLocation(id.getNamespace(), "geo/item/" + id.getPath() + ".geo.json");
@@ -59,7 +70,14 @@ public final class HexbladeGeo {
      * does not replay the transformation when it comes into view.
      */
     public static AnimationController<HexbladeItem> controller(HexbladeItem item, ResourceLocation id) {
-        String name = id.getPath().substring(id.getPath().lastIndexOf('/') + 1);
+        return controller(item, animations(id), id.getPath().substring(id.getPath().lastIndexOf('/') + 1), HexbladeItem::isAwakened);
+    }
+
+    /**
+     * The same state machine for any GeckoLib item (a hex suit piece reads its own awakened flag). A model without all four
+     * clips ({@code dormant}, {@code awaken}, {@code awakened}, {@code sleep}) has no awakening state: nothing plays.
+     */
+    public static <T extends GeoAnimatable> AnimationController<T> controller(T item, ResourceLocation animations, String name, Predicate<ItemStack> isAwake) {
         String clip = "animation." + name + ".";
         RawAnimation awaken = RawAnimation.begin().thenPlay(clip + "awaken").thenLoop(clip + "awakened");
         RawAnimation sleep = RawAnimation.begin().thenPlay(clip + "sleep").thenLoop(clip + "dormant");
@@ -68,8 +86,9 @@ public final class HexbladeGeo {
         Boolean[] first = {null};
         boolean[] changed = {false};
         return new AnimationController<>(item, "awakening", 3, state -> {
+            if (!hasClips(animations, clip)) return PlayState.STOP;
             ItemStack stack = state.getData(DataTickets.ITEMSTACK);
-            boolean awake = stack != null && HexbladeItem.isAwakened(stack);
+            boolean awake = stack != null && isAwake.test(stack);
             if (first[0] == null) first[0] = awake;
             else if (awake != first[0]) changed[0] = true;
             return state.setAndContinue(changed[0] ? (awake ? awaken : sleep) : (awake ? awakened : dormant));

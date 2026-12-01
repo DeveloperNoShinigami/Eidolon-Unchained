@@ -1,0 +1,73 @@
+package com.bluelotuscoding.eidolonunchained.client;
+
+import com.bluelotuscoding.eidolonunchained.hexblade.EnergyColors;
+import com.bluelotuscoding.eidolonunchained.hexsuit.HexSuitGeo;
+import com.bluelotuscoding.eidolonunchained.hexsuit.HexSuitPieceItem;
+import com.bluelotuscoding.eidolonunchained.hexsuit.HexSuits;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
+import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.model.GeoModel;
+import software.bernie.geckolib.renderer.GeoArmorRenderer;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
+
+/**
+ * Draws one piece of a scripted hex suit with the suit's GeckoLib model ({@link HexSuitGeo}): GeckoLib shows only the bones of
+ * the worn slot. Parts in {@code <name>_glowmask.png} glow. While the piece's awakened flag is set the texture is
+ * {@code <name>_spirit.png} when the pack ships one (its glowmask follows the same naming). The bone {@code crest_gem} is drawn
+ * full-bright in the deity's colour while the full set is worn.
+ */
+public class HexSuitRenderer extends GeoArmorRenderer<HexSuitPieceItem> {
+    private static final String CREST = "crest_gem";
+    private final ResourceLocation texture;
+    private final ResourceLocation spirit;     // null: the pack ships no spirit texture
+
+    public HexSuitRenderer(ResourceLocation id) {
+        super(new GeoModel<>() {
+            @Override
+            public ResourceLocation getModelResource(HexSuitPieceItem item) {
+                return HexSuitGeo.geo(id);
+            }
+
+            @Override
+            public ResourceLocation getTextureResource(HexSuitPieceItem item) {
+                return HexSuitGeo.texture(id);
+            }
+
+            @Override
+            public ResourceLocation getAnimationResource(HexSuitPieceItem item) {
+                return HexSuitGeo.animations(id);
+            }
+        });
+        var resources = Minecraft.getInstance().getResourceManager();
+        texture = HexSuitGeo.texture(id);
+        spirit = resources.getResource(HexSuitGeo.spiritTexture(id)).isPresent() ? HexSuitGeo.spiritTexture(id) : null;
+        if (resources.getResource(HexSuitGeo.glowmask(id)).isPresent()) addRenderLayer(new AutoGlowingGeoLayer<>(this));
+    }
+
+    @Override
+    public ResourceLocation getTextureLocation(HexSuitPieceItem item) {
+        return spirit != null && currentStack != null && HexSuits.isAwakened(currentStack) ? spirit : texture;
+    }
+
+    @Override
+    public void renderRecursively(PoseStack poseStack, HexSuitPieceItem animatable, GeoBone bone, RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+        if (CREST.equals(bone.getName()) && currentEntity instanceof LivingEntity wearer) {
+            var suit = HexSuits.worn(wearer);
+            if (suit != null) {
+                var c = EnergyColors.of(suit.deity(), null);
+                float max = Math.max(0.01f, Math.max(c.coreR(), Math.max(c.coreG(), c.coreB())));   // the deity's hue at full strength
+                super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, LightTexture.FULL_BRIGHT, packedOverlay,
+                        red * c.coreR() / max, green * c.coreG() / max, blue * c.coreB() / max, alpha);
+                return;
+            }
+        }
+        super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, red, green, blue, alpha);
+    }
+}
