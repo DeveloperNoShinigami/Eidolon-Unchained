@@ -135,7 +135,7 @@ public final class HexSuits {
         var e = ForgeRegistries.MOB_EFFECTS.getValue(effect);
         if (e == null) return null;
         if (e.isInstantenous()) return "is instant: it has no duration to hold, pick one that lasts";
-        if (e == MobEffects.HEALTH_BOOST || e == MobEffects.ABSORPTION) return "is topped up every few seconds, which resets its hearts: use .attribute('minecraft:generic.max_health' or 'minecraft:generic.max_absorption', ...) instead";
+        if (e == MobEffects.HEALTH_BOOST || e == MobEffects.ABSORPTION) return "is topped up every few seconds, which resets its hearts: use .attribute('minecraft:generic.max_health', ...) for extra hearts (Absorption has no attribute in 1.20.1)";
         return null;
     }
 
