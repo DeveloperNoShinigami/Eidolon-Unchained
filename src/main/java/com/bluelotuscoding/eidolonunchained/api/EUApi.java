@@ -125,6 +125,11 @@ public final class EUApi {
         return new HexbladeHelper(stack);
     }
 
+    /** What hex suit a player wears and what it does right now. */
+    public static HexSuitHelper hexSuit(net.minecraft.world.entity.player.Player player) {
+        return new HexSuitHelper(player);
+    }
+
     // ---- look up (any time after registration) ----
 
     public static List<String> signs() {

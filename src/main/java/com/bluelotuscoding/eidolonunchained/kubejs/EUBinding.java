@@ -239,6 +239,11 @@ public final class EUBinding {
         return EUApi.hexblade(stack);
     }
 
+    @Info("What hex suit a player wears and what it does now: suit(), crestLit(), bonusActive(), spiritForm()")
+    public com.bluelotuscoding.eidolonunchained.api.HexSuitHelper hexSuit(net.minecraft.world.entity.player.Player player) {
+        return EUApi.hexSuit(player);
+    }
+
     @Info("A written chant scroll (Eidolon's item) for a chant that has a recipe; empty otherwise")
     public net.minecraft.world.item.ItemStack scroll(String chantId) {
         return EUApi.scroll(chantId);

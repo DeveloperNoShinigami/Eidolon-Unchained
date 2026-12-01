@@ -196,7 +196,7 @@ public final class WorldEvents {
 
     /**
      * The same item whose only change is its durability: a draining or recharging hexblade changes its Damage tag every
-     * tick, which Minecraft reports as an equipment change. Not a new piece of gear.
+     * tick, which Minecraft reports as an equipment change; so does a hex suit piece switching its spirit flag. Not a new piece of gear.
      */
     public static boolean onlyWear(net.minecraft.world.item.ItemStack from, net.minecraft.world.item.ItemStack to) {
         if (from.getItem() != to.getItem()) return false;
@@ -204,6 +204,8 @@ public final class WorldEvents {
         var b = to.copy();
         if (a.isDamageableItem()) a.setDamageValue(0);
         if (b.isDamageableItem()) b.setDamageValue(0);
+        com.bluelotuscoding.eidolonunchained.hexsuit.HexSuits.stripFlag(a);      // a hex suit's spirit toggle is not new gear either
+        com.bluelotuscoding.eidolonunchained.hexsuit.HexSuits.stripFlag(b);
         return net.minecraft.world.item.ItemStack.isSameItemSameTags(a, b);
     }
 

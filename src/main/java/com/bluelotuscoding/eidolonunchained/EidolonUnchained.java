@@ -46,6 +46,7 @@ public final class EidolonUnchained {
                 EidolonApiValidation.run();
             }
             EURegistry.registerAll();
+            com.bluelotuscoding.eidolonunchained.hexsuit.HexSuits.validate();           // every hex suit complete: four pieces and a focus, known god, effects and attributes
             com.bluelotuscoding.eidolonunchained.damage.DivineDamages.validate();      // T1: replay the startup scripts' declarations into Eidolon, in order
         });
     }
