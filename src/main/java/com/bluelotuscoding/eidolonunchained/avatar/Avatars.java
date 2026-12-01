@@ -9,7 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -21,17 +21,17 @@ import java.util.Map;
 
 /**
  * Clip cues for a god's avatar entities (EntityJS / GeckoLib; the entity type is the deity's {@code .model(id)}): the
- * clip {@code talk} plays when the god speaks to a player near the avatar, {@code manifest} when the avatar appears in
- * the world. The clips are optional: a model without them plays nothing ({@code client/AvatarCueClient}).
+ * clip {@code talk} plays when the god speaks to a player near the avatar, {@code manifest} the first time anyone
+ * sees the avatar. The clips are optional: a model without them plays nothing ({@code client/AvatarCueClient}).
  * Not related to effigies, which have their own presence ({@code effigy/ScriptedEffigyTile}).
  */
 @Mod.EventBusSubscriber(modid = EidolonUnchained.MOD_ID)
 public final class Avatars {
     /** How far from the player an avatar hears its god speak. */
     public static final int RANGE = 48;
-    /** Clients start tracking a new avatar on the tick after it joins, so the manifest cue waits one tick. */
+    /** The cue goes out at the end of the tick the first player starts tracking the avatar (the entity's add packet is already queued ahead of it). */
     private static final int MANIFEST_DELAY = 1;
-    /** Entity persistent data: set at the first manifest, so a dimension change (a rejoin that is not a load from disk) does not replay it. */
+    /** Entity persistent data: set when the avatar is first seen, so a later player, a reload or a dimension change does not replay it. */
     public static final String MANIFESTED = "eu_manifested";
     private static final Map<Entity, Integer> MANIFESTING = new HashMap<>();
 
@@ -56,16 +56,13 @@ public final class Avatars {
         return MANIFESTING.containsKey(avatar);
     }
 
+    /** The first time anyone sees the avatar it manifests (once, for everyone tracking it that tick); a later player, a reload or a dimension change does not replay it. */
     @SubscribeEvent
-    public static void onJoin(EntityJoinLevelEvent event) {
-        // a spawn, not a chunk load: an avatar that was already there does not manifest again
-        if (event.getLevel().isClientSide() || event.loadedFromDisk()) return;
-        var avatar = event.getEntity();
-        if (avatar.getPersistentData().getBoolean(MANIFESTED)) return;
-        if (DeityHooks.isAvatar(ForgeRegistries.ENTITY_TYPES.getKey(avatar.getType()))) {
-            avatar.getPersistentData().putBoolean(MANIFESTED, true);
-            MANIFESTING.put(avatar, MANIFEST_DELAY);
-        }
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        var avatar = event.getTarget();
+        if (!DeityHooks.isAvatar(ForgeRegistries.ENTITY_TYPES.getKey(avatar.getType())) || avatar.getPersistentData().getBoolean(MANIFESTED)) return;
+        avatar.getPersistentData().putBoolean(MANIFESTED, true);
+        MANIFESTING.put(avatar, MANIFEST_DELAY);
     }
 
     @SubscribeEvent

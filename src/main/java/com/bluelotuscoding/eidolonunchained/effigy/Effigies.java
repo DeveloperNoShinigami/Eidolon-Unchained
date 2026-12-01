@@ -45,6 +45,11 @@ public final class Effigies {
         for (var tile : Ritual.getTilesWithinAABB(ScriptedEffigyTile.class, player.level(), box)) if (accepts(tile, god)) tile.attend(player, god, talkTicks);
     }
 
+    /** As {@link #attend}, for the one effigy at {@code pos} (the one a prayer was made at), if it is a scripted one that hears the god. */
+    public static void attendAt(ServerPlayer player, ResourceLocation god, BlockPos pos, int talkTicks) {
+        if (player.level().getBlockEntity(pos) instanceof ScriptedEffigyTile tile && accepts(tile, god)) tile.attend(player, god, talkTicks);
+    }
+
     /** A prayer to the god at {@code pos}: only the effigy prayed at (Eidolon's pick) wakes, and only if it is a scripted one that hears the god. */
     public static void pray(ServerPlayer player, ResourceLocation god, BlockPos pos) {
         if (nearestEffigy(player.level(), pos) instanceof ScriptedEffigyTile tile && accepts(tile, god)) tile.attend(player, god, 0);

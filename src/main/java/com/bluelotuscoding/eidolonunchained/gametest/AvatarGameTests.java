@@ -54,6 +54,7 @@ public final class AvatarGameTests {
         t.add(test("b", "avatar.manifest_on_spawn", AvatarGameTests::manifest));
         t.add(test("c", "avatar.talk_cue_reaches_tracking_player", AvatarGameTests::talkCue));
         t.add(test("d", "avatar.no_remanifest_when_flagged", AvatarGameTests::noRemanifest));
+        t.add(test("e", "avatar.manifest_on_first_sight", AvatarGameTests::manifestOnFirstSight));
         return EUGameTests.only(t);
     }
 
@@ -101,26 +102,17 @@ public final class AvatarGameTests {
 
     private static void manifest(GameTestHelper h) {
         var p = player(h);
-        cues(p);
         var avatar = h.spawn(ForgeRegistries.ENTITY_TYPES.getValue(ELDRITCH_AVATAR), new BlockPos(5, 2, 5));
         var other = h.spawn(net.minecraft.world.entity.EntityType.COW, new BlockPos(3, 2, 3));
-        try {
-            check(h, Avatars.isManifesting(avatar), "a freshly spawned avatar waits to manifest");
-            check(h, !Avatars.isManifesting(other), "other entities do not");
-            check(h, avatar.getPersistentData().getBoolean(Avatars.MANIFESTED), "and is marked, so it never manifests twice");
-        } catch (RuntimeException e) {
-            avatar.discard();
-            other.discard();
-            leave(p);
-            throw e;
-        }
         h.runAfterDelay(6, () -> {
             try {
-                check(h, !Avatars.isManifesting(avatar), "the manifest cue went out");
+                check(h, !Avatars.isManifesting(avatar) && !Avatars.isManifesting(other), "no manifest is left waiting");
+                check(h, avatar.getPersistentData().getBoolean(Avatars.MANIFESTED), "the avatar is marked once seen, so it never manifests twice");
                 var sent = cues(p);
                 var mine = sent.stream().filter(c -> c.entityId() == avatar.getId()).toList();
                 check(h, mine.size() == 1 && mine.get(0).clip().equals("manifest"),
-                        "a tracking player got exactly one 'manifest' cue for the avatar, got " + sent);
+                        "the player who saw it got exactly one 'manifest' cue for the avatar, got " + sent);
+                check(h, sent.stream().noneMatch(c -> c.entityId() == other.getId()), "other entities get none");
                 h.succeed();
             } finally {
                 avatar.discard();
@@ -130,6 +122,51 @@ public final class AvatarGameTests {
         });
     }
 
+    /** An avatar nobody has seen yet manifests when first seen; a player who comes later gets nothing. */
+    private static void manifestOnFirstSight(GameTestHelper h) {
+        var avatar = h.spawn(ForgeRegistries.ENTITY_TYPES.getValue(ELDRITCH_AVATAR), new BlockPos(5, 2, 5));
+        var first = new ServerPlayer[1];
+        var second = new ServerPlayer[1];
+        try {
+            h.runAfterDelay(3, () -> {
+                try {
+                    check(h, !avatar.getPersistentData().getBoolean(Avatars.MANIFESTED), "nobody has seen it yet: not marked");
+                    first[0] = player(h);
+                } catch (RuntimeException e) {
+                    done(avatar, first, second);
+                    throw e;
+                }
+                h.runAfterDelay(5, () -> {
+                    try {
+                        var mine = cues(first[0]).stream().filter(c -> c.entityId() == avatar.getId()).toList();
+                        check(h, mine.size() == 1 && mine.get(0).clip().equals("manifest"), "the first to see it got the manifest, got " + mine);
+                        check(h, avatar.getPersistentData().getBoolean(Avatars.MANIFESTED), "and it is marked");
+                        second[0] = player(h);
+                    } catch (RuntimeException e) {
+                        done(avatar, first, second);
+                        throw e;
+                    }
+                    h.runAfterDelay(5, () -> {
+                        try {
+                            check(h, cues(second[0]).stream().noneMatch(c -> c.entityId() == avatar.getId() && c.clip().equals("manifest")), "a later player gets no manifest");
+                            h.succeed();
+                        } finally {
+                            done(avatar, first, second);
+                        }
+                    });
+                });
+            });
+        } catch (RuntimeException e) {
+            done(avatar, first, second);
+            throw e;
+        }
+    }
+
+    private static void done(net.minecraft.world.entity.Entity avatar, ServerPlayer[] first, ServerPlayer[] second) {
+        avatar.discard();
+        if (first[0] != null) leave(first[0]);
+        if (second[0] != null) leave(second[0]);
+    }
     private static void talkCue(GameTestHelper h) {
         var p = player(h);
         var avatar = h.spawn(ForgeRegistries.ENTITY_TYPES.getValue(ELDRITCH_AVATAR), new BlockPos(5, 2, 5));
@@ -151,20 +188,21 @@ public final class AvatarGameTests {
     }
 
     private static void noRemanifest(GameTestHelper h) {
+        var p = player(h);
         var type = ForgeRegistries.ENTITY_TYPES.getValue(ELDRITCH_AVATAR);
         var flagged = type.create(h.getLevel());
-        net.minecraft.world.entity.Entity fresh = null;
-        try {
-            flagged.getPersistentData().putBoolean(Avatars.MANIFESTED, true);      // what a dimension change carries over
-            flagged.setPos(h.absoluteVec(new Vec3(5, 2, 5)));
-            h.getLevel().addFreshEntity(flagged);
-            check(h, !Avatars.isManifesting(flagged), "a flagged avatar joining again does not manifest");
-            fresh = h.spawn(type, new BlockPos(3, 2, 3));
-            check(h, Avatars.isManifesting(fresh) && fresh.getPersistentData().getBoolean(Avatars.MANIFESTED), "an unflagged one does, and gets flagged");
-            h.succeed();
-        } finally {
-            flagged.discard();
-            if (fresh != null) fresh.discard();
-        }
+        flagged.getPersistentData().putBoolean(Avatars.MANIFESTED, true);          // what a dimension change or an earlier sighting leaves
+        flagged.setPos(h.absoluteVec(new Vec3(5, 2, 5)));
+        h.getLevel().addFreshEntity(flagged);
+        h.runAfterDelay(6, () -> {
+            try {
+                check(h, !Avatars.isManifesting(flagged), "a flagged avatar seen again does not manifest");
+                check(h, cues(p).stream().noneMatch(c -> c.entityId() == flagged.getId()), "and no cue is sent");
+                h.succeed();
+            } finally {
+                flagged.discard();
+                leave(p);
+            }
+        });
     }
 }

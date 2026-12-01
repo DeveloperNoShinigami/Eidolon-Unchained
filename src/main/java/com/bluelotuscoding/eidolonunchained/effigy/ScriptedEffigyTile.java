@@ -22,9 +22,9 @@ import software.bernie.geckolib.core.animation.RawAnimation;
 import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -58,12 +58,15 @@ public class ScriptedEffigyTile extends EffigyTileEntity implements GeoBlockEnti
     private final BlockEntityType<?> type;
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private Presence presence = Presence.DORMANT;
-    private final Set<UUID> listeners = new HashSet<>();     // everyone this effigy is attending now
-    private ResourceLocation god;                           // the god that last woke it: only its conversations keep it lit
-    private long talkUntil, litUntil;
+    /** What one attended player hears: the god, and until when its lines are being typed to them. */
+    private record Listener(ResourceLocation god, long talkUntil) {
+    }
+
+    private final Map<UUID, Listener> listeners = new HashMap<>();     // everyone this effigy is attending now
+    private long litUntil;
     private long wokeAt;                                    // game time of the last wake (synced: a client loading an old wake does not puff)
     private boolean burst;                                  // client: it just woke, the renderer puffs once
-    private static final int FRESH_WAKE_TICKS = 10;
+    private static final int FRESH_WAKE_TICKS = 40;                // a lagging server puts the client clock ahead of the wake
     private static final String WOKE = "woke";
 
     public ScriptedEffigyTile(BlockEntityType<?> type, BlockPos pos, BlockState state) {
@@ -89,13 +92,12 @@ public class ScriptedEffigyTile extends EffigyTileEntity implements GeoBlockEnti
 
     /**
      * Server: this player prays to {@code god} here ({@code talkTicks} 0) or the god speaks to them (the lines take {@code talkTicks}
-     * to type). Every attended player counts: the effigy stays lit while any of them is in a conversation with that god.
+     * to type). Every attended player counts, each with their own god and line: it talks while any line is being typed and stays lit while any is in a conversation with their god.
      */
     public void attend(ServerPlayer player, ResourceLocation god, int talkTicks) {
         long now = level.getGameTime();
-        listeners.add(player.getUUID());
-        this.god = god;
-        if (talkTicks > 0) talkUntil = now + talkTicks;
+        var before = listeners.get(player.getUUID());
+        listeners.put(player.getUUID(), new Listener(god, talkTicks > 0 ? now + talkTicks : before != null ? before.talkUntil : 0));
         litUntil = Math.max(litUntil, now + talkTicks + TAIL_TICKS);
         refresh(now);
     }
@@ -106,12 +108,15 @@ public class ScriptedEffigyTile extends EffigyTileEntity implements GeoBlockEnti
     }
 
     private void refresh(long now) {
-        for (var it = listeners.iterator(); it.hasNext(); ) {
-            var talker = level.getServer().getPlayerList().getPlayer(it.next());
-            if (talker == null) it.remove();
-            else if (god != null && god.equals(Dialogue.speaker(talker))) litUntil = Math.max(litUntil, now + TAIL_TICKS);
+        boolean talking = false;
+        for (var it = listeners.entrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            var talker = level.getServer().getPlayerList().getPlayer(e.getKey());
+            if (talker == null) { it.remove(); continue; }
+            if (e.getValue().god.equals(Dialogue.speaker(talker))) litUntil = Math.max(litUntil, now + TAIL_TICKS);   // each player counts with their own god
+            if (now < e.getValue().talkUntil) talking = true;
         }
-        var next = now < talkUntil ? Presence.TALKING : now < litUntil ? Presence.ACTIVE : Presence.DORMANT;
+        var next = talking ? Presence.TALKING : now < litUntil ? Presence.ACTIVE : Presence.DORMANT;
         if (next == presence) return;
         var was = presence;
         presence = next;

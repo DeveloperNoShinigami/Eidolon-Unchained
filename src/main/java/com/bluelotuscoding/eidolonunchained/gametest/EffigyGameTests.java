@@ -89,6 +89,8 @@ public final class EffigyGameTests {
         t.add(test("l", "effigy.two_listeners", 300, EffigyGameTests::twoListeners));
         t.add(test("m", "effigy.other_god_conversation_does_not_keep_lit", 250, EffigyGameTests::otherGod));
         t.add(test("n", "effigy.prayer_wakes_only_the_prayed_at_effigy", EffigyGameTests::prayerWakesOnlyThatOne));
+        t.add(test("q", "effigy.two_gods_lines", 150, EffigyGameTests::twoGodsLines));
+        t.add(test("r", "effigy.two_gods_conversations", 400, EffigyGameTests::twoGodsConversations));
         t.add(test("o", "effigy.old_wake_does_not_puff", EffigyGameTests::oldWake));
         t.add(test("p", "effigy.example_animations_parse", EffigyGameTests::animationsParse));
         return EUGameTests.only(t);
@@ -482,13 +484,13 @@ public final class EffigyGameTests {
         }
     }
 
-    private static final ResourceLocation MUTE = rl("eidolonunchained:gametest_mute_god");
+    private static final ResourceLocation HEARER = rl("eidolonunchained:gametest_effigy_hearer");
 
-    /** A god with no dialogue, so a prayer to it says nothing and only the effigy wakes (speech would wake the neighbours too). */
-    private static PrayerSpell mutePrayer() {
-        var deity = Deities.find(MUTE);
+    /** A god that has a listen line (a prayer kind), so a prayer to it makes it speak, as every example god does. */
+    private static PrayerSpell hearerPrayer() {
+        var deity = Deities.find(HEARER);
         if (deity == null) {
-            deity = new elucent.eidolon.api.deity.Deity(MUTE, 200, 200, 200) {
+            deity = new elucent.eidolon.api.deity.Deity(HEARER, 200, 200, 200) {
                 @Override
                 public void onReputationChange(net.minecraft.world.entity.player.Player player, IReputation rep, double prev, double now) {
                 }
@@ -503,23 +505,97 @@ public final class EffigyGameTests {
             };
             Deities.register(deity);
         }
-        return new PrayerSpell(rl("eidolonunchained:gametest_mute_prayer"), deity, Signs.WICKED_SIGN);
+        if (Dialogue.of(HEARER) == null) {
+            var d = Dialogue.god(HEARER).listen("The hearer listens").fallback("...").goodbye(List.of("bye"), "Farewell");
+            d.prayer("sign").cooldown(0).answer("Heard.");
+        }
+        return new PrayerSpell(rl("eidolonunchained:gametest_hearer_prayer"), deity, Signs.WICKED_SIGN);
     }
 
-    /** A prayer wakes the effigy prayed at, not every effigy around; speech still wakes the matching ones nearby. */
+    /** A prayer wakes the effigy prayed at, and the god's own listen line (and answer) keep to it; speech with no prayer still wakes the matching ones nearby. */
     private static void prayerWakesOnlyThatOne(GameTestHelper h) {
         var p = player(h);
         try {
             var abs = effigy(h, block(PLAIN), AT);
             var other = effigy(h, block(PLAIN), new BlockPos(10, 2, 4));              // within 8 blocks of the player, beyond the prayer's 4
-            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new elucent.eidolon.api.spells.SpellCastEvent.Post(mutePrayer(), h.getLevel(), abs, p, new SignSequence()));
-            check(h, tile(h, abs).presence() != ScriptedEffigyTile.Presence.DORMANT, "the effigy prayed at woke");
-            check(h, tile(h, other).presence() == ScriptedEffigyTile.Presence.DORMANT, "the other one near the player stayed stone, got " + tile(h, other).presence());
-            Callings.speak(p, MUTE, false, Map.of(), List.of(Component.literal("Hm.")));
-            check(h, tile(h, other).presence() != ScriptedEffigyTile.Presence.DORMANT, "speech wakes the matching effigies within 8 blocks");
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new elucent.eidolon.api.spells.SpellCastEvent.Post(hearerPrayer(), h.getLevel(), abs, p, new SignSequence()));
+            check(h, Dialogue.speaker(p) != null && Dialogue.speaker(p).equals(HEARER), "the god listens: its listen line was spoken");
+            check(h, tile(h, abs).presence() == ScriptedEffigyTile.Presence.TALKING, "the effigy prayed at is talking, got " + tile(h, abs).presence());
+            check(h, tile(h, other).presence() == ScriptedEffigyTile.Presence.DORMANT, "the other one near the player stayed stone while the god spoke, got " + tile(h, other).presence());
+            Dialogue.forget(p);
+            Callings.speak(p, HEARER, false, Map.of(), List.of(Component.literal("Hm.")));
+            check(h, tile(h, other).presence() != ScriptedEffigyTile.Presence.DORMANT, "speech without a prayer wakes the matching effigies within 8 blocks");
             h.succeed();
         } finally {
+            Dialogue.forget(p);
             leave(p);
+        }
+    }
+
+    /** Two players, two gods, one effigy for any god: it talks while either line is typed, whichever was spoken last or is shorter. */
+    private static void twoGodsLines(GameTestHelper h) {
+        var first = player(h);
+        var second = player(h);
+        try {
+            var tile = tile(h, effigy(h, block(PLAIN), AT));
+            Callings.speak(first, LIGHT, false, Map.of(), List.of(Component.literal("a line of about forty characters, more or less")));
+            Callings.speak(second, DARK, false, Map.of(), List.of(Component.literal("Hm.")));
+            h.runAfterDelay(15, () -> {
+                try {
+                    check(h, tile.presence() == ScriptedEffigyTile.Presence.TALKING, "still talking: the first player's longer line is being typed, got " + tile.presence());
+                } catch (RuntimeException e) {
+                    leave(first);
+                    leave(second);
+                    throw e;
+                }
+                h.runAfterDelay(55, () -> {
+                    try {
+                        check(h, tile.presence() == ScriptedEffigyTile.Presence.ACTIVE, "both lines done: lit for the tail, got " + tile.presence());
+                        h.succeed();
+                    } finally {
+                        leave(first);
+                        leave(second);
+                    }
+                });
+            });
+        } catch (RuntimeException e) {
+            leave(first);
+            leave(second);
+            throw e;
+        }
+    }
+
+    /** Two players in conversation with different gods: the effigy stays lit for the one still talking to their god after the other's ends. */
+    private static void twoGodsConversations(GameTestHelper h) {
+        var first = player(h);
+        var second = player(h);
+        try {
+            var tile = tile(h, effigy(h, block(PLAIN), AT));
+            check(h, Dialogue.talk(first, LIGHT), "the Light's talk opens for the first player");
+            check(h, Dialogue.talk(second, DARK), "the Dark's talk opens for the second");
+            h.runAfterDelay(20, () -> {
+                try {
+                    Dialogue.forget(second);                                  // the Dark's conversation ends; the Light's stays open
+                } catch (RuntimeException e) {
+                    leave(first);
+                    leave(second);
+                    throw e;
+                }
+                h.runAfterDelay(250, () -> {
+                    try {
+                        check(h, tile.presence() == ScriptedEffigyTile.Presence.ACTIVE, "lit: the first player is still talking to the Light, got " + tile.presence());
+                        h.succeed();
+                    } finally {
+                        Dialogue.forget(first);
+                        leave(first);
+                        leave(second);
+                    }
+                });
+            });
+        } catch (RuntimeException e) {
+            leave(first);
+            leave(second);
+            throw e;
         }
     }
     /** A client that loads an effigy which woke long ago does not puff; one that sees it wake now does. */

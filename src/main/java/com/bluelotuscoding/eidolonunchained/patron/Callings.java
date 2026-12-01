@@ -205,12 +205,19 @@ public final class Callings {
 
     /** The god's words in its name, colour and voice (calling settings) on the player's action bar; also the dialogue's. */
     public static void speak(ServerPlayer player, ResourceLocation god, boolean awaitAnswer, Map<String, String> vars, List<Component> lines) {
+        speak(player, god, awaitAnswer, vars, lines, null);
+    }
+
+    /** As above; with an {@code anchor} (the effigy a prayer was made at) only that effigy wakes, else every matching one within 8 blocks. */
+    public static void speak(ServerPlayer player, ResourceLocation god, boolean awaitAnswer, Map<String, String> vars, List<Component> lines,
+                             @org.jetbrains.annotations.Nullable net.minecraft.core.BlockPos anchor) {
         var deity = Deities.find(god);
         int color = deity == null ? 0xFFFFFF
                 : ((int) (deity.getRed() * 255) << 16) | ((int) (deity.getGreen() * 255) << 8) | (int) (deity.getBlue() * 255);
         EUNetwork.sendTo(player, new CallingPacket(Patrons.deityName(god), color, settings(god).voice(), lines, awaitAnswer, vars));
         if (lines.isEmpty()) return;                                    // quiet: the conversation closes
-        Effigies.attend(player, god, typingTicks(lines));
+        if (anchor != null) Effigies.attendAt(player, god, anchor, typingTicks(lines));
+        else Effigies.attend(player, god, typingTicks(lines));
         com.bluelotuscoding.eidolonunchained.avatar.Avatars.cue(player, god, "talk");
     }
 
