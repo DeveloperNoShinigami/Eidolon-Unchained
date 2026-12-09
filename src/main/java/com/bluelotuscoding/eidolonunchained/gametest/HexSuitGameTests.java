@@ -35,7 +35,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * In-game proofs of hex suits (D61) against the example pack's Apostle's Bone Armor ({@code apostle_of_the_soul_deity/hex_suit.js},
+ * In-game proofs of hex suits (D61) against the example pack's Soul Hex Armor ({@code apostle_of_the_soul_deity/hex_suit.js},
  * focus: +4 max health, +25% necrotic resistance, fire resistance, speed in spirit form) and the test pack's {@code eu_tests:ash}
  * suit (an {@code .awakenWhen} override). A test player never ticks, so each test drives {@link HexSuits#tick} itself. Each test uses
  * its own player and removes it when done.
@@ -44,7 +44,7 @@ import java.util.function.Supplier;
 public final class HexSuitGameTests {
     private static final String STRUCTURE = EidolonUnchained.MOD_ID + ":empty";
     private static final ResourceLocation APOSTLE = EUGameTests.rl("eu_examples:apostle_of_the_soul_deity");
-    private static final ResourceLocation SUIT = EUGameTests.rl("eu_examples:apostle_bone_armor");
+    private static final ResourceLocation SUIT = EUGameTests.rl("eu_examples:soul_hex_armor");
     private static final ResourceLocation ASH = EUGameTests.rl("eu_tests:ash");
     private static final ResourceLocation NECROTIC_RES = EUGameTests.rl("eu_examples:necrotic_resistance");
     private static final String[] SLOTS = {"helmet", "chestplate", "leggings", "boots"};
@@ -84,7 +84,7 @@ public final class HexSuitGameTests {
         for (int i = 0; i < 4; i++) p.setItemSlot(EQUIP[i], i < count ? new ItemStack(item(h, prefix + SLOTS[i])) : ItemStack.EMPTY);
     }
 
-    private static final String BONE = "eu_examples:apostle_bone_";
+    private static final String BONE = "eu_examples:soul_hex_";
     private static final String ASH_ = "eu_tests:ash_";
 
     private static boolean modified(ServerPlayer p, net.minecraft.world.entity.ai.attributes.Attribute attribute) {
@@ -123,7 +123,7 @@ public final class HexSuitGameTests {
         var set = suit.focus().settings();
         EUGameTests.check(h, set.attributes.size() == 2 && set.effects.size() == 1, "the focus carries 2 attributes and 1 effect");
         EUGameTests.check(h, set.attributes.get(1).operation() == AttributeModifier.Operation.MULTIPLY_TOTAL && set.attributes.get(1).amount() == 0.25, "the second attribute is +25% multiply_total");
-        EUGameTests.check(h, set.geoModel != null && set.geoModel.equals(EUGameTests.rl("eu_examples:apostle_bone_armor")), "geoModel is declared");
+        EUGameTests.check(h, set.geoModel != null && set.geoModel.equals(EUGameTests.rl("eu_examples:soul_hex_armor")), "geoModel is declared");
         EUGameTests.check(h, set.awakenWhen == null, "no awakenWhen override: the default blade trigger");
         for (var s : SLOTS) EUGameTests.check(h, item(h, BONE + s) instanceof HexSuitPieceItem p && p.suit().equals(SUIT), s + " is a piece of the suit");
         EUGameTests.check(h, new ItemStack(item(h, BONE + "focus")).is(TagKey.create(Registries.ITEM, EUGameTests.rl("curios:charm"))), "the focus is tagged curios:charm (it can be worn as a charm)");

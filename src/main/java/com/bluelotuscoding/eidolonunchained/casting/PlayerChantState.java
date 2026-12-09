@@ -68,6 +68,8 @@ public final class PlayerChantState {
     private long nextSignAt = -1;
     private @Nullable Runnable releaseAction;
     private boolean casting;                     // only during release()'s sync: tells clients the chant went off
+    private String castingAnim = "";             // with it: the chant's castAnimation
+    private String castingFx = "";               // and its castFx (the ball the cast carries)
 
     private PlayerChantState(ServerPlayer player) {
         this.player = player;
@@ -198,7 +200,7 @@ public final class PlayerChantState {
     private void startWindup(Spell spell, SignSequence seq) {
         winding = spell;
         windingSeq = seq;
-        castAt = now() + Math.max(0, spell.getDelay());
+        castAt = now() + com.bluelotuscoding.eidolonunchained.fx.ChantTimeline.windup(spell);   // the timeline the codex page shares
         sequence.clear();
         sync();
         if (castAt <= now()) release();
@@ -211,8 +213,12 @@ public final class PlayerChantState {
         var pos = player.blockPosition();
         boolean ok = spell != null && seq != null && (action != null || spell.canCast(level, pos, player, seq));
         casting = ok;
+        castingAnim = ok ? com.bluelotuscoding.eidolonunchained.api.ScriptedSpell.animation(spell, true) : "";
+        castingFx = ok ? com.bluelotuscoding.eidolonunchained.api.ScriptedSpell.castFx(spell) : "";
         sync();                                                             // the ring ends on release: flares if cast, else fails
         casting = false;
+        castingAnim = "";
+        castingFx = "";
         if (spell == null || seq == null) return;
         if (action != null) {
             action.run();
@@ -268,7 +274,7 @@ public final class PlayerChantState {
                     var sign = building.remove(0);
                     sequence.add(sign);
                     showSign(sign);
-                    nextSignAt = t + EUConfig.CHANT_BUILD_SIGN_DELAY_TICKS.get();
+                    nextSignAt = t + com.bluelotuscoding.eidolonunchained.fx.ChantTimeline.signDelay();
                     sync();
                 }
             }
@@ -346,7 +352,15 @@ public final class PlayerChantState {
         var shown = isWinding ? java.util.Arrays.asList(windingSeq.toArray()) : sequence;
         var spell = isWinding ? winding : resolved();
         var ids = shown.stream().map(s -> s.getRegistryName().toString()).toList();
+        // the body: the cast animation on the packet that ends the ring cast, else the chant animation while signs show
+        // (a chant being typed by hand: the one every chant it can still become agrees on)
+        String anim = casting ? castingAnim : isWinding || buildingSpell != null
+                ? com.bluelotuscoding.eidolonunchained.api.ScriptedSpell.animation(isWinding ? winding : buildingSpell, false)
+                : com.bluelotuscoding.eidolonunchained.api.ChantSync.chantAnimation(sequence);
+        String fx = casting ? castingFx : isWinding || buildingSpell != null
+                ? com.bluelotuscoding.eidolonunchained.api.ScriptedSpell.castFx(isWinding ? winding : buildingSpell)
+                : com.bluelotuscoding.eidolonunchained.api.ChantSync.castFx(sequence);
         return new ChantStatePacket(player.getId(), isWinding || casting, ids,   // winding with no signs = just cast (D41 flare)
-                spell == null ? "" : spell.getRegistryName().toString(), spell == null ? 0 : spell.getCost(), slotIds());
+                spell == null ? "" : spell.getRegistryName().toString(), spell == null ? 0 : spell.getCost(), slotIds(), anim, fx, player.level().getGameTime());
     }
 }

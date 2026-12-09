@@ -1,0 +1,18 @@
+{
+ "format": "bluelotus:fx-ball/1",
+ "units": "blocks and ticks",
+ "notes": "The charge a chant builds and its cast carries (effect-logic 3.13): it floats in front of the casting hand while the signs go in, grows one eased step per sign, takes each new sign's light, swallows the ring's signs on the cast, leaves on the cast animation's release event and arcs down into the ground 'dip' blocks ahead, where the effect's 'dip' layers (burst) and its ice row start.",
+ "glow": "halo_soft",
+ "core": "flash",
+ "color": [0.55, 0.93, 1.0],
+ "sizes": [0.3, 0.42, 0.56, 0.72],
+ "ease": 4,
+ "pulse": [0.08, 12],
+ "reach": 0.35,
+ "hold": [0.25, 1.3, 1.2],
+ "feed": 4,
+ "collapse": 3,
+ "speed": 0.5,
+ "dip": 1.0,
+ "arc": 0.3
+}

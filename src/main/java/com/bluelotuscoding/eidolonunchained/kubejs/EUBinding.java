@@ -101,6 +101,47 @@ public final class EUBinding {
         return EUApi.avatarParticles(entityType);
     }
 
+    @Info("Declare a three-layer effect made with the minecraft-art skill (startup): .geo(rl).animation(rl).clip(name).alpha(fx.json).texture(rl).glowmask(rl)"
+            + ".sequence(rl).anchors(rl).presets(rl).textures(folder).sprites(prefix).damage(rl); play it with playFx")
+    public com.bluelotuscoding.eidolonunchained.api.FxEffects.Def fx(String id) {
+        return com.bluelotuscoding.eidolonunchained.api.FxEffects.fx(id);
+    }
+
+    @Info("Play an effect declared with fx(id) at pos, its +Z (the build's aim) along yaw and pitch; opts: {scale: 1, seed: 0, anchors: {impact: [x, y, z]}, length: blocks} "
+            + "(anchors: world positions replacing point anchors; length: stop on hit, see fxRay). On the server it lights the area and shows it to every player tracking the chunk")
+    public boolean playFx(net.minecraft.world.level.Level level, String id, net.minecraft.world.phys.Vec3 pos, float yaw, float pitch, java.util.Map<String, Object> opts) {
+        return com.bluelotuscoding.eidolonunchained.api.FxEffects.play(level, id, pos, yaw, pitch, opts);
+    }
+
+    @Info("playFx with no options")
+    public boolean playFx(net.minecraft.world.level.Level level, String id, net.minecraft.world.phys.Vec3 pos, float yaw, float pitch) {
+        return com.bluelotuscoding.eidolonunchained.api.FxEffects.play(level, id, pos, yaw, pitch, null);
+    }
+
+    @Info("Ticks to hold a chant's castFx back (pass as playFx and fxHits opts.delay) so the effect and its damage start where and when the chant ball lands: "
+            + "the cast animation's release event + the ball's flight - the effect's dip frame. 0 for a chant without castFx or ball")
+    public int castDelay(String chantId) {
+        return com.bluelotuscoding.eidolonunchained.fx.FxBall.castDelay(com.bluelotuscoding.eidolonunchained.api.Ids.of(chantId, "chant id"));
+    }
+
+    @Info("Blocks from the entity's feet along its flat aim to the first solid block or living entity, up to max: pass it as playFx and fxHits opts.length so a ground effect stops on the hit")
+    public double fxRay(net.minecraft.world.entity.Entity from, double max) {
+        return com.bluelotuscoding.eidolonunchained.api.FxEffects.ray(from, max);
+    }
+
+    @Info("The point an aimed effect (fx(id).aim(blocks)) lands on: fxRay(from, max) blocks along the flat aim from the entity's feet, at its feet's height. "
+            + "With nothing in range it is the full max ahead, never the caster's own spot")
+    public net.minecraft.world.phys.Vec3 fxAim(net.minecraft.world.entity.Entity from, double max) {
+        return com.bluelotuscoding.eidolonunchained.api.FxEffects.aimPoint(from, max);
+    }
+
+    @Info("Damage timed by the effect's damage.json (fx(id).damage(rl)): onHit(entity) runs once per entity per cast, on each spawn's tick, for living entities in that spawn's radius "
+            + "(never the caster); opts: {scale: 1, length: blocks}. Use the same pos, yaw and opts as playFx. Server only")
+    public boolean fxHits(net.minecraft.world.level.Level level, String id, net.minecraft.world.entity.Entity caster, net.minecraft.world.phys.Vec3 pos, float yaw,
+                          java.util.Map<String, Object> opts, java.util.function.Consumer<net.minecraft.world.entity.Entity> onHit) {
+        return com.bluelotuscoding.eidolonunchained.api.FxEffects.hits(level, id, caster, pos, yaw, opts, onHit);
+    }
+
     @Info("Declare a mob caster profile: .chants(...).deity(id).mana(max, regen).castInterval(t).signDelay(t).range(min,max).requireLineOfSight(b).cooldown(spell,t).targetPolicy(p)")
     public CasterBuilder caster(String id) {
         return EUApi.caster(id);

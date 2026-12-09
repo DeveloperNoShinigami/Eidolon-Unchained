@@ -1,0 +1,47 @@
+{
+  "format": "bluelotus:fx-sequence/1",
+  "notes": "Times the 2D layers, particles and light of the ice cast against cast.build.cjs clip (24 fps, frames 0-24). Positions in model units (16 = 1 block); @name = a point from the build anchors(). Curves are [[frame, value], ...], linear. \"along\": \"@path_spawns\" repeats a layer per crystal spawn, shifted to its frame (\"fade\" stays in clip frames); \"parent\" names what causes the layer (effect-logic.md 3.7-3.10): \"slash\" for the impact and wind-up, \"cr\" (a crystal) for every per-spawn layer; no row layer hangs on one centroid. The runtime reads the same file: frame -> seconds = f / fps, ticks = f * 20 / fps.",
+  "fps": 24,
+  "frames": 25,
+  "build": "cast.build.cjs",
+  "presets": "particles.preset.json",
+  "painters": [
+    { "file": "halo.paint.cjs", "images": {"halo_soft": {"fn": "halo", "args": {"pixel": false}}, "halo_dither": {"fn": "halo", "args": {"pixel": true, "size": 16}}, "flash": {"fn": "flash"}} },
+    { "file": "ground.paint.cjs", "images": {"frost": {"fn": "frost", "args": {"seed": 3}}} },
+    { "file": "particles.paint.cjs", "all": "all" }
+  ],
+  "camera": {
+    "dir": [0.15, 0.35, 1],
+    "pxPerUnit": 3.125,
+    "size": [442, 300],
+    "anchor": { "world": [0, 0, -8], "screen": [157, 245] }
+  },
+  "background": "#0d1015",
+  "ground": {
+    "color": "#171b22",
+    "ambient": 0.55,
+    "lightGain": 1.6
+  },
+  "scenery": [
+    { "box": {"min": [-8, 0, -16], "max": [8, 32, 0]}, "color": "#3a3d45", "note": "stand-in target block, for scale only" }
+  ],
+  "layers": [
+    { "type": "light", "parent": "slash", "at": "@impact", "level": [[12, 0], [13, 12], [15, 10], [21, 8], [24, 0]] },
+    { "type": "light", "parent": "cr", "along": "@row_lights", "level": [[0, 0], [1.5, 9], [7, 8], [10, 0]], "fade": [[23, 1], [24, 0]], "note": "preset light.cluster: one pool per 3 blocks of row, lit by its stretch's first crystal" },
+    { "type": "light", "parent": "slash", "at": "@windup", "level": [[4, 0], [9, 4], [10, 6], [11, 0]], "note": "wind-up glint at the swing's start" },
+    { "type": "decal", "parent": "cr", "tex": "frost", "along": "@path_spawns", "size": 64, "scaleSize": true, "grow": [[0, 0.3], [2, 1]], "alpha": [[0, 0], [1, 0.95]], "fade": [[21, 1], [24, 0]], "note": "frost trail: one decal per crystal spawn, revealed with the same ripple" },
+    { "type": "billboard", "parent": "slash", "tex": "halo_soft", "at": "@impact", "size": 70, "blend": "add", "alpha": [[12, 0], [13, 0.55], [15, 0.2], [17, 0]], "zBias": -30 },
+    { "type": "billboard", "parent": "slash", "tex": "flash", "at": "@impact", "size": [[12, 10], [13, 30], [15, 16]], "blend": "add", "alpha": [[12, 0], [13, 1], [14, 0.55], [16, 0]] },
+    { "type": "billboard", "parent": "cr", "tex": "halo_soft", "along": "@path_spawns", "point": "mid", "size": 44, "scaleSize": true, "blend": "add", "alpha": [[0, 0], [1.5, 0.3], [5, 0.2], [8, 0]], "fade": [[21, 1], [24, 0]], "zBias": -40, "note": "a soft glow on each crystal, peaking with its growth" },
+    { "type": "emitter", "parent": "slash", "emitter": "impact_chips", "at": "@impact", "dir": "@impact_dir", "from": 13 },
+    { "type": "emitter", "parent": "slash", "emitter": "slash_sparks", "at": "@impact", "from": 13 },
+    { "type": "emitter", "parent": "cr", "emitter": "cluster_motes", "along": "@path_spawns", "from": 1, "to": 9 },
+    { "type": "emitter", "parent": "cr", "emitter": "shatter_chips", "along": "@path_dies", "from": 0, "note": "debris at each crystal's own dissolve frame and place" },
+    { "type": "billboard", "parent": "slash", "tex": "halo_soft", "at": "@windup", "size": [[3, 12], [10, 34]], "blend": "add", "alpha": [[2, 0], [7, 0.25], [10, 0.45], [11, 0]], "zBias": -20, "note": "wind-up: cold light gathering where the slash will start" },
+    { "type": "billboard", "parent": "slash", "tex": "flash", "at": "@windup", "size": [[4, 4], [8, 9], [10, 16], [11, 6]], "blend": "add", "alpha": [[4, 0], [7, 0.5], [10, 1], [11, 0]], "note": "wind-up glint, peaks as the slash appears" },
+    { "type": "emitter", "parent": "slash", "emitter": "windup_motes", "at": "@windup", "from": 2, "to": 10 },
+    { "type": "emitter", "parent": "cr", "emitter": "path_sparkle", "along": "@path_spawns", "point": "tip", "from": 0.5 },
+    { "type": "emitter", "parent": "cr", "emitter": "path_sparkle", "along": "@path_spawns", "point": "tip", "from": 2, "note": "second twinkle" },
+    { "type": "emitter", "parent": "cr", "emitter": "path_chips", "along": "@path_spawns", "from": 0 }
+  ]
+}

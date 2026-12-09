@@ -9,9 +9,10 @@ StartupEvents.registry('item', event => {
         // geo/item/bone_blade.geo.json, animations/item/bone_blade.animation.json, textures/item/bone_blade_geo.png
         // (+ _glowmask: the skull's eyes glow) and models/item/bone_blade_geo.json (hand/world display transforms).
         // The blade's energy takes its god's colour (deity.js .energyColor); a blade can override it with .energyColor(core, edge).
-        // Awakening plays the 'awaken' transformation (the spine spreads in bursts of soul-fire particles, barbs and horns grow, the skull's jaw drops and its
+        // Awakening plays the 'awaken' transformation (the spine spreads, barbs and horns grow, the skull's jaw drops and its
         // eyes light), loops 'awakened', and on sleep plays 'sleep' back to the 'dormant' blade.
         .geoModel('eu_examples:bone_blade')
+        .bladeFx('eu_examples:bone_blade_energy')   // awakened: soul flames pour off every bone segment in the god's colour (fx.js)
         .tier('netherite')
         .attackDamageBaseline(4)                 // dormant damage = baseline + tier bonus
         .speedBaseline(-2.4)
@@ -28,7 +29,8 @@ StartupEvents.registry('item', event => {
             }
         })
         .whileHeld((player, stack, awakened) => {
-            if (awakened && player.age % 40 == 0) player.potionEffects.add('minecraft:speed', 45, 0)
+            // no swirl particles (ambient false, showParticles false): they pop up in the first-person camera
+            if (awakened && player.age % 40 == 0) player.potionEffects.add('minecraft:speed', 45, 0, false, false)
         })
         .dialogue('The grave is patient. I am not.', 'Feed me, and I will remember you.', 'Bones know the way home.')
         .flavor('A blade that hums with the Apostle of the Soul Deity\'s hunger.')

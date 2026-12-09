@@ -65,6 +65,58 @@ public final class CodexDecls {
         }
     }
 
+    /**
+     * A chapter's pages as the codex shows them: every chant page (the sign sequence and its text) whose spell has a castFx
+     * is followed right after by its cast page ("fx", FxCodexPage). A .fxPage for a spell the chapter has a chant page for
+     * moves there too; one for a spell without a chant page stays where it was declared.
+     */
+    public static List<PageDecl> withFxPages(ChapterDecl d) {
+        var chanted = new java.util.HashSet<String>();
+        for (var p : d.pages) if (p.kind.equals("chant") && p.args.size() > 1) chanted.add(String.valueOf(ResourceLocation.tryParse(p.args.get(1))));
+        var shown = new java.util.HashSet<String>();
+        var out = new ArrayList<PageDecl>();
+        for (var p : d.pages) {
+            if (p.kind.equals("fx") && p.args.size() > 1 && chanted.contains(String.valueOf(ResourceLocation.tryParse(p.args.get(1))))) continue;
+            out.add(p);
+            var spell = p.kind.equals("chant") && p.args.size() > 1 ? ResourceLocation.tryParse(p.args.get(1)) : null;
+            if (spell != null && hasCastFx(spell) && shown.add(spell.toString())) {
+                var fx = new PageDecl("fx", List.of("chant." + spell.getNamespace() + "." + spell.getPath(), spell.toString()));
+                if (p.at != null) fx.at = p.at + 1;                 // placed pages insert in order: the chant at n, then this at n + 1
+                out.add(fx);
+            }
+        }
+        return out;
+    }
+
+    /** A cast page shows the chant's effect: a chant with no castFx (yet) gets none. */
+    private static boolean hasCastFx(ResourceLocation spell) {
+        return !com.bluelotuscoding.eidolonunchained.api.ScriptedSpell.castFx(elucent.eidolon.registries.Spells.find(spell)).isEmpty();
+    }
+
+    /** The chapter the codex adds in Eidolon's spells index for chants no chapter gives a cast page. */
+    public static final ResourceLocation CHANT_CASTS = new ResourceLocation("eidolonunchained", "chant_casts");
+
+    /**
+     * Every chapter the codex builds: the scripted ones, then {@link #CHANT_CASTS} with a cast page ("fx") for each chant
+     * players can learn ({@code ScriptedSpell.chants()}, not .testOnly()) that has a castFx and no scripted chapter pages,
+     * so no chant with an effect is without one. Nothing is written per spell: the page plays the spell's own chant, animations and effect.
+     */
+    public static List<ChapterDecl> allChapters() {
+        var out = new ArrayList<>(CHAPTERS.values());
+        var paged = new java.util.HashSet<String>();
+        for (var d : CHAPTERS.values())
+            for (var p : withFxPages(d)) if (p.kind.equals("fx") && p.args.size() > 1) paged.add(String.valueOf(ResourceLocation.tryParse(p.args.get(1))));
+        var auto = new ChapterDecl(CHANT_CASTS);
+        auto.category = new ResourceLocation("eidolon", "spells");
+        auto.icon = "eidolon:codex";
+        for (var s : com.bluelotuscoding.eidolonunchained.api.ScriptedSpell.chants()) {
+            var id = s.getRegistryName();
+            if (hasCastFx(id) && paged.add(id.toString())) auto.pages.add(new PageDecl("fx", List.of("chant." + id.getNamespace() + "." + id.getPath(), id.toString())));
+        }
+        if (!auto.pages.isEmpty()) out.add(auto);
+        return out;
+    }
+
     /** {@code requiresReputation(deity, n)}: at least n reputation with the deity. */
     public record ReputationRequirement(ResourceLocation deity, int reputation) {
     }

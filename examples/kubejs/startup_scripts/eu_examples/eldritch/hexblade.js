@@ -1,5 +1,5 @@
 // An Eldritch hexblade, the Sculkbrand: a greatsword with sculk energy in a channel between two honed steel edges, and
-// vines that wrap the edges. Awakened, the channel fills with Eidolon's wisps; the modelled glow core (energy_fill bones)
+// vines that wrap the edges. Awakened, the channel fills with Eidolon's wisps (locked to the blade: .bladeFx); the modelled glow core (energy_fill bones)
 // is the backup a player can pick with the client config hexblades.energy = MODEL. The vines and the front/back pulses always draw.
 // GeckoLib assets: geo/item/sculkbrand.geo.json (+ animations, models/item/sculkbrand_geo.json, textures/item/sculkbrand_geo[_glowmask].png).
 StartupEvents.registry('item', event => {
@@ -7,7 +7,7 @@ StartupEvents.registry('item', event => {
         .displayName('Sculkbrand')
         .texture('eu_examples:item/sculkbrand')     // only the break particle: with geoModel the 3D model shows everywhere
         .geoModel('eu_examples:sculkbrand')
-        .wispBlade(true)
+        .bladeFx('eu_examples:sculkbrand_energy')   // the channel's wisps, locked to the blade (fx.js)
         .energyColor(0x29DFEB, 0x0F6E7D)            // the sculk teal of the model's channel
         .tier('netherite')
         .attackDamageBaseline(6)

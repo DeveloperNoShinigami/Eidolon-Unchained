@@ -1,0 +1,46 @@
+{
+ "format": "bluelotus:particles/1",
+ "notes": "The Sculkbrand's awakened channel (hexblade .bladeFx, no body model: the steel and the vines are the model): Eidolon's own wisp sprite filling the channel between the edge locators, in the blade's god's energy colour, locked to the drawn blade every frame so it never trails behind the hand when turning. t = along (0 guard, 1 tip), u = across (0 left edge, 1 right), rate = per tick per block of blade. Fill: dense short-lived wisps, held in place. Outline: small bright wisps a hair inside both edge lines. Motes: a few sparks leaving the channel. Front: a flare at the tip while the channel fills.",
+ "particles": {
+  "fill": {
+   "textures": ["eidolon:wisp"],
+   "blend": "additive",
+   "tint": "core",
+   "life": [3, 5],
+   "size": [0.03, 0.06],
+   "alphaCurve": [0.5, 0.7, 0.4]
+  },
+  "outline": {
+   "textures": ["eidolon:wisp"],
+   "blend": "additive",
+   "tint": "bright",
+   "life": [3, 5],
+   "size": [0.012, 0.018],
+   "alphaCurve": [0.6, 0.9, 0.5]
+  },
+  "mote": {
+   "textures": ["fx:spark_0", "fx:spark_1"],
+   "blend": "additive",
+   "tint": "core",
+   "life": [10, 16],
+   "size": [0.003, 0.005],
+   "sizeCurve": [1, 0.3],
+   "alphaCurve": [0.15, 0.45, 0.4]
+  },
+  "front": {
+   "textures": ["fx:flare_0"],
+   "blend": "additive",
+   "tint": "core",
+   "life": [3, 5],
+   "size": [0.04, 0.06],
+   "alphaCurve": [0.1, 0.4, 0.5]
+  }
+ },
+ "emitters": {
+  "fill": {"particle": "fill", "rate": 60, "shape": {"type": "blade", "t": [0, 1], "u": [0.06, 0.94], "bias": 0.01}},
+  "outline": {"particle": "outline", "rate": 40, "shape": {"type": "blade", "t": [0, 1], "u": [0.03, 0.97], "edges": true, "bias": 0.01}},
+  "motes": {"particle": "mote", "rate": 1, "shape": {"type": "blade", "t": [0.05, 0.9], "u": [0, 1], "edges": true, "flow": 0.008, "drift": 0.02, "bias": 0.02}},
+  "spread": {"particle": "fill", "rate": 12, "shape": {"type": "blade", "t": [0, 1], "u": [0.1, 0.9], "growing": true, "drift": 0.04, "depth": 0.04, "bias": 0.02}},
+  "front": {"particle": "front", "rate": 10, "shape": {"type": "blade", "t": [0.9, 1], "u": [0.3, 0.7], "growing": true, "bias": 0.04}}
+ }
+}

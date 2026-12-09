@@ -1,0 +1,47 @@
+{
+ "format": "bluelotus:particles/1",
+ "notes": "The Sun Blade's awakened blade (hexblade .bladeFx), layers 2 and 3; layer 1 (the body) is the effect's model (geo/fx/sun_blade_energy), drawn in the blade's energy bone. White sprites tinted by the Light's energy colour (deity.js .energyColor: gold core, amber edge). Every emitter is shape 'blade': locked to the drawn blade every frame (first person too). t = along (0 guard, 1 tip), u = across (0 left edge, 1 right), flow = t per tick toward the tip, drift = u per tick outward, rate = per tick per block of blade, bias = blocks toward the camera. Streaks: thin gold lines running up both edges. Halo: a faint amber glow just past the edges. Motes: a few sparks leaving the edges. Front: a bright flare only while the blade rises from the break. Smooth style.",
+ "particles": {
+  "edge_streak": {
+   "textures": ["fx:streak_0", "fx:streak_1"],
+   "blend": "additive",
+   "tint": "core",
+   "life": [8, 12],
+   "size": [0.006, 0.009],
+   "stretch": 7,
+   "alphaCurve": [0.2, 0.45, 0.3]
+  },
+  "halo": {
+   "textures": ["fx:cord_0"],
+   "blend": "additive",
+   "tint": "edge",
+   "life": [12, 16],
+   "size": [0.05, 0.07],
+   "stretch": 2,
+   "alphaCurve": [0.08, 0.25, 0.2]
+  },
+  "mote": {
+   "textures": ["fx:spark_0", "fx:spark_1"],
+   "blend": "additive",
+   "tint": "core",
+   "life": [10, 16],
+   "size": [0.003, 0.005],
+   "sizeCurve": [1, 0.3],
+   "alphaCurve": [0.15, 0.45, 0.4]
+  },
+  "front": {
+   "textures": ["fx:flare_0"],
+   "blend": "additive",
+   "tint": "core",
+   "life": [3, 5],
+   "size": [0.04, 0.06],
+   "alphaCurve": [0.1, 0.4, 0.5]
+  }
+ },
+ "emitters": {
+  "streaks": {"particle": "edge_streak", "rate": 10, "shape": {"type": "blade", "t": [0, 0.85], "u": [-0.02, 1.02], "edges": true, "flow": 0.02, "bias": 0.02}},
+  "halo": {"particle": "halo", "rate": 2, "shape": {"type": "blade", "t": [0, 0.85], "u": [-0.1, 1.1], "edges": true, "flow": 0.012, "bias": 0.02}},
+  "motes": {"particle": "mote", "rate": 1.2, "shape": {"type": "blade", "t": [0.05, 0.9], "u": [0, 1], "edges": true, "flow": 0.008, "drift": 0.02, "bias": 0.02}},
+  "front": {"particle": "front", "rate": 10, "shape": {"type": "blade", "t": [0.9, 1], "u": [0.3, 0.7], "growing": true, "bias": 0.04}}
+ }
+}

@@ -1,0 +1,105 @@
+{
+ "format": "bluelotus:particles/1",
+ "particles": {
+  "storm_spark": {
+   "textures": [
+    "fx:spark_0",
+    "fx:spark_1",
+    "fx:spark_2"
+   ],
+   "frames": "random",
+   "blend": "additive",
+   "fullBright": true,
+   "life": [
+    6,
+    12
+   ],
+   "size": [
+    0.05,
+    0.09
+   ],
+   "speed": [
+    0.18,
+    0.34
+   ],
+   "gravity": 0.045,
+   "drag": 0.94,
+   "collide": true,
+   "alphaCurve": [
+    0.05,
+    0.5,
+    0.45
+   ]
+  },
+  "scorch_ember": {
+   "textures": [
+    "fx:ember_0",
+    "fx:ember_1"
+   ],
+   "frames": "random",
+   "blend": "additive",
+   "fullBright": true,
+   "life": [
+    16,
+    28
+   ],
+   "size": [
+    0.03,
+    0.05
+   ],
+   "speed": [
+    0.01,
+    0.03
+   ],
+   "gravity": -0.003,
+   "drag": 0.96,
+   "alphaCurve": [
+    0.15,
+    0.45,
+    0.4
+   ]
+  }
+ },
+ "emitters": {
+  "strike_sparks": {
+   "particle": "storm_spark",
+   "burst": 14,
+   "cap": 14,
+   "shape": {
+    "type": "sphere",
+    "radius": 0.25
+   },
+   "direction": "up",
+   "cone": 150,
+   "note": "thrown out and up from the strike, landing within ~2 blocks"
+  },
+  "scorch_embers": {
+   "particle": "scorch_ember",
+   "rate": 0.4,
+   "cap": 12,
+   "shape": {
+    "type": "disc",
+    "radius": 0.9
+   },
+   "direction": "up",
+   "cone": 30
+  }
+ },
+ "budget": {
+  "perEffectCap": 48,
+  "lod": [
+   {
+    "distance": 24,
+    "scale": 1
+   },
+   {
+    "distance": 48,
+    "scale": 0.5
+   },
+   {
+    "distance": 64,
+    "scale": 0
+   }
+  ]
+ }
+}

@@ -92,19 +92,26 @@ public final class HexbladeGeo {
      */
     public static <T extends GeoAnimatable> AnimationController<T> controller(T item, ResourceLocation animations, String name, BiPredicate<ItemStack, Entity> isAwake) {
         String clip = "animation." + name + ".";
-        RawAnimation awaken = RawAnimation.begin().thenPlay(clip + "awaken").thenLoop(clip + "awakened");
-        RawAnimation sleep = RawAnimation.begin().thenPlay(clip + "sleep").thenLoop(clip + "dormant");
+        // The transformation holds its last frame, then this switches to the loop itself. GeckoLib's own queue
+        // (thenPlay(..).thenLoop(..)) blends into the queued loop from a stale pose snapshot, the pose from before the
+        // transformation: the blade vanished for a frame and grew again at the end of the awaken. A switch made here takes
+        // a fresh snapshot, so the blend starts from the held last frame (the loop's own pose) and nothing moves.
+        RawAnimation awaken = RawAnimation.begin().thenPlayAndHold(clip + "awaken");
+        RawAnimation sleep = RawAnimation.begin().thenPlayAndHold(clip + "sleep");
         RawAnimation awakened = RawAnimation.begin().thenLoop(clip + "awakened");
         RawAnimation dormant = RawAnimation.begin().thenLoop(clip + "dormant");
-        Boolean[] first = {null};
-        boolean[] changed = {false};
+        Boolean[] last = {null};
+        boolean[] moving = {false};   // playing a transformation (awaken or sleep), not yet in its loop
         return new AnimationController<>(item, "awakening", 3, state -> {
             if (!hasClips(animations, clip)) return PlayState.STOP;
             ItemStack stack = state.getData(DataTickets.ITEMSTACK);
             boolean awake = stack != null && isAwake.test(stack, state.getData(DataTickets.ENTITY));    // the holder is null where the renderer gives none
-            if (first[0] == null) first[0] = awake;
-            else if (awake != first[0]) changed[0] = true;
-            return state.setAndContinue(changed[0] ? (awake ? awaken : sleep) : (awake ? awakened : dormant));
+            if (last[0] != null && awake != last[0]) moving[0] = true;   // first seen: straight into its loop
+            last[0] = awake;
+            var c = state.getController();
+            if (moving[0] && c.getAnimationState() == AnimationController.State.PAUSED && c.getCurrentRawAnimation() == (awake ? awaken : sleep))
+                moving[0] = false;   // held on its last frame: on into the loop
+            return state.setAndContinue(moving[0] ? (awake ? awaken : sleep) : (awake ? awakened : dormant));
         }).setParticleKeyframeHandler(event -> particleSink.accept(event.getKeyframeData()));
     }
 }

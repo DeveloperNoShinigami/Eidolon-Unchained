@@ -107,6 +107,11 @@ repositories {
         url = "https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/"
         content { includeGroup "software.bernie.geckolib" }
     }
+    maven {
+        name = "KosmX (Player Animator)"
+        url = "https://maven.kosmx.dev/"
+        content { includeGroup "dev.kosmx.player-anim" }
+    }
     // Hexblades Renewed is built from the user's source into libs/ (no Maven publication).
     flatDir { dirs 'libs' }
 }
@@ -143,6 +148,11 @@ dependencies {
     runtimeOnly fg.deobf("curse.maven:spark-361579:${spark_curse_file}")
     if (file("libs/hexblades-${hexblades_version}.jar").exists()) {
         runtimeOnly fg.deobf("alexthw.hexblades:hexblades:${hexblades_version}")
+    }
+    // Player Animator (optional): chant / cast body animations. -PnoPlayerAnimator runs the dev game without it.
+    compileOnly fg.deobf("dev.kosmx.player-anim:player-animation-lib-forge:${player_anim_version}")
+    if (!project.hasProperty('noPlayerAnimator')) {
+        runtimeOnly fg.deobf("dev.kosmx.player-anim:player-animation-lib-forge:${player_anim_version}")
     }
 }
 

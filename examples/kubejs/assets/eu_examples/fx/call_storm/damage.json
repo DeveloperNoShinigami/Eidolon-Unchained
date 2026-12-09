@@ -1,0 +1,20 @@
+{
+ "format": "bluelotus:fx-damage/1",
+ "units": "model units; origin = the strike point",
+ "damage": 6,
+ "spawns": [
+  {
+   "i": 0,
+   "frame": 2.4,
+   "tick": 2,
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "radius": 24,
+   "height": 48,
+   "fire": 4
+  }
+ ]
+}

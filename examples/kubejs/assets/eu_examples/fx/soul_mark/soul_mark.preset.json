@@ -1,0 +1,55 @@
+{
+ "format": "bluelotus:particles/1",
+ "particles": {
+  "soul_flame": {
+   "textures": [
+    "minecraft:soul_0",
+    "minecraft:soul_1",
+    "minecraft:soul_2",
+    "minecraft:soul_3",
+    "minecraft:soul_4",
+    "minecraft:soul_5",
+    "minecraft:soul_6",
+    "minecraft:soul_7",
+    "minecraft:soul_8",
+    "minecraft:soul_9",
+    "minecraft:soul_10"
+   ],
+   "frames": "age",
+   "blend": "additive",
+   "fullBright": true,
+   "life": [
+    14,
+    22
+   ],
+   "size": [
+    0.14,
+    0.2
+   ],
+   "speed": [
+    0.02,
+    0.05
+   ],
+   "gravity": -0.004,
+   "drag": 0.95,
+   "note": "vanilla soul flame sprites"
+  }
+ },
+ "emitters": {
+  "soul_rise": {
+   "particle": "soul_flame",
+   "burst": 5,
+   "rate": 8,
+   "cap": 14,
+   "shape": {
+    "type": "disc",
+    "radius": 0.45
+   },
+   "direction": "up",
+   "cone": 35
+  }
+ },
+ "budget": {
+  "perEffectCap": 40
+ }
+}

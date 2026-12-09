@@ -202,6 +202,11 @@ public final class CodexApi {
             return page("chant", textKey, spellId);
         }
 
+        @Info("The chant's cast, looping as the game casts it, from the spell's own data: the reader's figure with its chant and cast animations, the signs building the ring, the castFx ball, release, dip and effect. Every .chantPage gets one before it unless the chapter has an .fxPage for that spell; this one places it and sets its title (lang key). Sign ids after the spell are ignored (older scripts): the signs are the spell's chant recipe")
+        public ChapterBuilder fxPage(String titleKey, String spellId, String... ignoredSignIds) {
+            return page("fx", titleKey, Ids.of(spellId, "spell").toString());
+        }
+
         @Info("Put the last added page at this position in the chapter (0 = first); default is builder order")
         public ChapterBuilder at(int position) {
             if (decl.pages.isEmpty()) throw new IllegalStateException("Eidolon Unchained: .at() needs a page before it");

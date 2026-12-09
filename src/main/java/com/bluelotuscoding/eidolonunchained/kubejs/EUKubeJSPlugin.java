@@ -62,7 +62,10 @@ public class EUKubeJSPlugin extends KubeJSPlugin {
     public void registerBindings(BindingsEvent event) {
         event.add("EidolonUnchained", EUBinding.INSTANCE);
         // once per load, before any script runs: a startup reload replaces the emitters instead of adding to them
-        if (event.getType() == ScriptType.STARTUP) com.bluelotuscoding.eidolonunchained.api.AvatarParticles.reset();
+        if (event.getType() == ScriptType.STARTUP) {
+            com.bluelotuscoding.eidolonunchained.api.AvatarParticles.reset();
+            com.bluelotuscoding.eidolonunchained.api.FxEffects.reset();
+        }
     }
 
     /** T2: chant recipe schemas, so {@code ServerEvents.recipes(e => e.recipes.eidolon.chant(...))} needs no datapack. */

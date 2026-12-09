@@ -1289,8 +1289,8 @@ public final class WeaponsGameTests {
             check(h, h.getLevel().getBlockState(home.below()).isAir(), "the old light block is gone");
         });
         h.runAtTickTime(4, hold);
-        h.runAtTickTime(7, () -> {                                      // two ticks without the blade held awake
-            check(h, com.bluelotuscoding.eidolonunchained.hexblade.HexbladeLight.lightOf(uuid) == null, "the light is gone once the blade is not kept awake in hand");
+        h.runAtTickTime(6 + com.bluelotuscoding.eidolonunchained.hexblade.HexbladeLight.LEVEL, () -> {   // longer than a full fade without the blade held awake
+            check(h, com.bluelotuscoding.eidolonunchained.hexblade.HexbladeLight.lightOf(uuid) == null, "the light has faded out once the blade is not kept awake in hand");
             check(h, h.getLevel().getBlockState(away).isAir() && h.getLevel().getBlockState(away.above()).isAir(), "no light block is left where the holder stood");
             check(h, h.getLevel().getBlockState(dropAt).isAir() && h.getLevel().getBlockState(dropAt.above()).isAir(), "no light block is left where the dropped blade was");
             hold.run();

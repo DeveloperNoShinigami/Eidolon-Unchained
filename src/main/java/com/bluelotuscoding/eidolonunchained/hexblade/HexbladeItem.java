@@ -82,6 +82,7 @@ public class HexbladeItem extends SwordItem implements GeoItem {
         public List<Component> awakenedTooltip = List.of();
         public @Nullable EnergyColors.Pair energyColor;   // null = the god's (EnergyColors.of)
         public boolean wispBlade;                          // the awakened blade is drawn from wisps instead of the modelled energy bone
+        public @Nullable ResourceLocation bladeFx;          // the awakened blade is drawn from this fx effect's locked particles
         public int textColor = 0xFFAA00;
         public boolean noInvulnerabilityFrames = true;
         public boolean talkOnAwaken = true;
@@ -142,7 +143,12 @@ public class HexbladeItem extends SwordItem implements GeoItem {
 
     /** True: awakened, the blade is Eidolon's wisps filling the model's edge locators and the modelled {@code energy} bone is hidden. */
     public boolean wispBlade() {
-        return s.wispBlade;
+        return s.wispBlade || s.bladeFx != null;
+    }
+
+    /** The fx effect whose {@code blade} emitters draw the awakened blade (locked particles), or null. */
+    public @Nullable ResourceLocation bladeFx() {
+        return s.bladeFx;
     }
 
     /** A dropped awakened blade lights its surroundings too. */

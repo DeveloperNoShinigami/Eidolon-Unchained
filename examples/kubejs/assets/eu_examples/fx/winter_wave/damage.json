@@ -1,0 +1,246 @@
+{
+ "format": "bluelotus:fx-damage/1",
+ "units": "model units (16 = 1 block); origin = the caster's feet, +Z = the aim, +X = the caster's left; frames at 24 fps, ticks = frame x 20 / 24",
+ "length": 7,
+ "damage": 4,
+ "spawns": [
+  {
+   "i": 0,
+   "frame": 8.9,
+   "tick": 7.42,
+   "until": 22.03,
+   "untilTick": 18.36,
+   "pos": [
+    -0.34,
+    0,
+    17.94
+   ],
+   "radius": 5.3,
+   "height": 7.95
+  },
+  {
+   "i": 1,
+   "frame": 9.43,
+   "tick": 7.86,
+   "until": 22.56,
+   "untilTick": 18.8,
+   "pos": [
+    -0.64,
+    0,
+    23.98
+   ],
+   "radius": 7.06,
+   "height": 13.04
+  },
+  {
+   "i": 2,
+   "frame": 9.96,
+   "tick": 8.3,
+   "until": 22.88,
+   "untilTick": 19.07,
+   "pos": [
+    -0.79,
+    0,
+    30.46
+   ],
+   "radius": 8.61,
+   "height": 17.74
+  },
+  {
+   "i": 3,
+   "frame": 10.49,
+   "tick": 8.74,
+   "until": 23.58,
+   "untilTick": 19.65,
+   "pos": [
+    -1.22,
+    0,
+    36.66
+   ],
+   "radius": 9.71,
+   "height": 20.22
+  },
+  {
+   "i": 4,
+   "frame": 11.02,
+   "tick": 9.18,
+   "until": 24.09,
+   "untilTick": 20.08,
+   "pos": [
+    -2.48,
+    0,
+    42.18
+   ],
+   "radius": 11.79,
+   "height": 24.6
+  },
+  {
+   "i": 5,
+   "frame": 11.54,
+   "tick": 9.62,
+   "until": 24.67,
+   "untilTick": 20.56,
+   "pos": [
+    -2.06,
+    0,
+    46.92
+   ],
+   "radius": 11.51,
+   "height": 26.97
+  },
+  {
+   "i": 6,
+   "frame": 12.07,
+   "tick": 10.06,
+   "until": 25.06,
+   "untilTick": 20.88,
+   "pos": [
+    -2.11,
+    0,
+    51.51
+   ],
+   "radius": 11.05,
+   "height": 25.7
+  },
+  {
+   "i": 7,
+   "frame": 12.6,
+   "tick": 10.5,
+   "until": 25.72,
+   "untilTick": 21.44,
+   "pos": [
+    -2.37,
+    0,
+    58.36
+   ],
+   "radius": 12.62,
+   "height": 27
+  },
+  {
+   "i": 8,
+   "frame": 13.13,
+   "tick": 10.94,
+   "until": 26.29,
+   "untilTick": 21.91,
+   "pos": [
+    -1.68,
+    0,
+    63.25
+   ],
+   "radius": 12.35,
+   "height": 25.78
+  },
+  {
+   "i": 9,
+   "frame": 13.66,
+   "tick": 11.38,
+   "until": 26.85,
+   "untilTick": 22.38,
+   "pos": [
+    -1.51,
+    0,
+    66.74
+   ],
+   "radius": 10.67,
+   "height": 26.59
+  },
+  {
+   "i": 10,
+   "frame": 14.19,
+   "tick": 11.82,
+   "until": 27.34,
+   "untilTick": 22.78,
+   "pos": [
+    -1.32,
+    0,
+    73.37
+   ],
+   "radius": 12.44,
+   "height": 26.98
+  },
+  {
+   "i": 11,
+   "frame": 14.72,
+   "tick": 12.26,
+   "until": 27.78,
+   "untilTick": 23.15,
+   "pos": [
+    -1.46,
+    0,
+    77.92
+   ],
+   "radius": 12.01,
+   "height": 24.94
+  },
+  {
+   "i": 12,
+   "frame": 15.25,
+   "tick": 12.71,
+   "until": 28.33,
+   "untilTick": 23.61,
+   "pos": [
+    -1.74,
+    0,
+    83.01
+   ],
+   "radius": 12.44,
+   "height": 25.76
+  },
+  {
+   "i": 13,
+   "frame": 15.78,
+   "tick": 13.15,
+   "until": 28.96,
+   "untilTick": 24.14,
+   "pos": [
+    -2.26,
+    0,
+    87.42
+   ],
+   "radius": 11.32,
+   "height": 24.61
+  },
+  {
+   "i": 14,
+   "frame": 16.3,
+   "tick": 13.59,
+   "until": 29.39,
+   "untilTick": 24.49,
+   "pos": [
+    -1.89,
+    0,
+    92.05
+   ],
+   "radius": 11.27,
+   "height": 25.01
+  },
+  {
+   "i": 15,
+   "frame": 16.83,
+   "tick": 14.03,
+   "until": 30.01,
+   "untilTick": 25,
+   "pos": [
+    -2.28,
+    0,
+    98.15
+   ],
+   "radius": 12.54,
+   "height": 25.65
+  },
+  {
+   "i": 16,
+   "frame": 17.36,
+   "tick": 14.47,
+   "until": 30.54,
+   "untilTick": 25.45,
+   "pos": [
+    -1.16,
+    0,
+    103.5
+   ],
+   "radius": 12.62,
+   "height": 27.67
+  }
+ ]
+}

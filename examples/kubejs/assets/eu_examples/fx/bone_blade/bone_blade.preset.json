@@ -1,0 +1,48 @@
+{
+ "format": "bluelotus:particles/1",
+ "notes": "The Bone Blade's awakened energy (hexblade .bladeFx, no body model: the bone spine is the blade): soul energy pouring off every bone segment, in the blade's god's energy colour (tint core / edge on white sprites, so it follows deity.js .energyColor). Every emitter is shape 'blade': locked to the drawn blade every frame, so it follows the spine as it spreads and closes and never trails when the hand turns. 'segments': t only at the vertebrae (the edge_l<k>/edge_r<k> pairs). t = along (0 guard, 1 tip), u = across (0 left edge, 1 right), flow = t per tick toward the tip, drift = u per tick outward, depth = blocks off the face, rate = per tick per block of blade, bias = blocks toward the camera. Soul: soft soul-flame tongues kindling on each vertebra and drifting off it. Glow: each vertebra lit from inside. Cord: a faint current running up the spine between them. Motes: sparks leaving the segments. Spread: a burst of soul flames off the segments while the spine spreads. Segments past the last vertebra continue along the leaf at the same spacing. The cord uses the darker edge colour: additive core-colour layers stacked in the gaps went white. Smooth style.",
+ "particles": {
+  "soul": {
+   "textures": ["fx:soul_0", "fx:soul_1", "fx:soul_2", "fx:soul_3", "fx:soul_4", "fx:soul_5"],
+   "frames": "age",
+   "blend": "additive",
+   "tint": "core",
+   "life": [12, 18],
+   "size": [0.07, 0.1],
+   "alphaCurve": [0.3, 0.65, 0.0]
+  },
+  "glow": {
+   "textures": ["fx:cord_0"],
+   "blend": "additive",
+   "tint": "edge",
+   "life": [6, 9],
+   "size": [0.05, 0.07],
+   "alphaCurve": [0.2, 0.32, 0.2]
+  },
+  "cord": {
+   "textures": ["fx:cord_0"],
+   "blend": "additive",
+   "tint": "edge",
+   "life": [10, 14],
+   "size": [0.035, 0.05],
+   "stretch": 3,
+   "alphaCurve": [0.1, 0.35, 0.15]
+  },
+  "mote": {
+   "textures": ["fx:spark_0", "fx:spark_1"],
+   "blend": "additive",
+   "tint": "core",
+   "life": [10, 16],
+   "size": [0.004, 0.006],
+   "sizeCurve": [1, 0.3],
+   "alphaCurve": [0.15, 0.45, 0.4]
+  }
+ },
+ "emitters": {
+  "soul": {"particle": "soul", "rate": 1.6, "shape": {"type": "blade", "segments": true, "t": [0, 0.95], "u": [0.25, 0.75], "flow": 0.004, "drift": 0.018, "depth": 0.03, "bias": 0.05}},
+  "glow": {"particle": "glow", "rate": 2.2, "shape": {"type": "blade", "segments": true, "t": [0, 0.95], "u": [0.45, 0.55], "bias": 0.03}},
+  "cord": {"particle": "cord", "rate": 2.5, "shape": {"type": "blade", "t": [0, 0.9], "u": [0.45, 0.55], "flow": 0.025, "bias": 0.02}},
+  "motes": {"particle": "mote", "rate": 1, "shape": {"type": "blade", "segments": true, "t": [0, 0.95], "u": [0.2, 0.8], "flow": 0.008, "drift": 0.03, "bias": 0.04}},
+  "spread": {"particle": "soul", "rate": 4, "shape": {"type": "blade", "segments": true, "t": [0, 0.95], "u": [0.2, 0.8], "growing": true, "drift": 0.03, "depth": 0.05, "bias": 0.05}}
+ }
+}
