@@ -1,0 +1,27 @@
+﻿{
+ "format": "bluelotus:fx-sequence/1",
+ "notes": "The Eclipse Blade's cube giving itself to the blade (awaken at 0.4 s, sleep at 0.45 s): a soft violet glow that pulls in as the cube shrinks, then opens gently as the sword grows. Origin = the cube's centre (cube_core). No smoke: alpha-blended smoke near the blade hides the wisps behind it. Its light rises from 0, so the scene never jumps brighter in one frame.",
+ "fps": 24,
+ "frames": 16,
+ "lightColor": "#8a4cff",
+ "anchors": {
+  "core": [0, 0, 0]
+ },
+ "layers": [
+  {
+   "type": "billboard",
+   "tex": "glow",
+   "at": "@core",
+   "size": [[0, 7], [4, 3], [6, 2.5], [9, 10], [16, 13]],
+   "blend": "add",
+   "tint": [0.6, 0.3, 1.0],
+   "alpha": [[0, 0], [4, 0.8], [6, 1], [10, 0.6], [16, 0]],
+   "zBias": 9
+  },
+  {
+   "type": "light",
+   "at": "@core",
+   "level": [[0, 0], [6, 10], [16, 0]]
+  }
+ ]
+}

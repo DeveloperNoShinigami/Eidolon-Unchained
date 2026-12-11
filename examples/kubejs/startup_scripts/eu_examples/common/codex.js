@@ -15,3 +15,13 @@ EidolonUnchained.codex.chapter('eu_examples:pantheon')
     .ritualPage('eu_examples:vow_of_light')           // Phase 5: pledges to the Light
     .ritualPage('eu_examples:vow_of_night')           // Phase 5: pledges to the Dark
     .ritualPage('eu_examples:renunciation')           // Phase 5: ends every pledge
+
+// Winter Wave: a chant of no god, so its chapter sits in the standard codex (Eidolon's Spells tab). The fx page plays
+// the cast as the game does, from the spell's own data: the reader's figure in its chant and cast animations, the signs
+// building the ring, the ball, release, dip and the effect. Every .chantPage of a chant with a castFx gets one right
+// after it (.fxPage places one only for a spell the chapter has no chant page for).
+EidolonUnchained.codex.chapter('eu_examples:winter_wave')
+    .category('eidolon:spells')
+    .icon('minecraft:packed_ice')
+    .titlePage('eu_examples.codex.winter_wave.intro')
+    .chantPage('eu_examples.codex.winter_wave.chant', 'eu_examples:winter_wave')

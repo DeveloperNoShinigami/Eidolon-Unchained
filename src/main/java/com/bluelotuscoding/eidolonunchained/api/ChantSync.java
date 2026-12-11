@@ -38,6 +38,36 @@ public final class ChantSync {
         return false;
     }
 
+    /**
+     * The chantAnimation for a sequence chanted so far: the one every chant it matches or can still become agrees on
+     * ("" when none, or when they differ).
+     */
+    public static String chantAnimation(java.util.List<elucent.eidolon.api.spells.Sign> prefix) {
+        return agreed(prefix, s -> ScriptedSpell.animation(s, false));
+    }
+
+    /** The castFx (ball) for a sequence chanted so far, agreed the same way as {@link #chantAnimation}. */
+    public static String castFx(java.util.List<elucent.eidolon.api.spells.Sign> prefix) {
+        return agreed(prefix, ScriptedSpell::castFx);
+    }
+
+    private static String agreed(java.util.List<elucent.eidolon.api.spells.Sign> prefix,
+                                 java.util.function.Function<elucent.eidolon.api.spells.Spell, String> of) {
+        if (prefix.isEmpty()) return "";
+        String found = null;
+        for (var e : SEQUENCES.entrySet()) {
+            var seq = e.getValue();
+            if (seq.size() < prefix.size()) continue;
+            boolean ok = true;
+            for (int i = 0; i < prefix.size(); i++) if (!seq.get(i).getRegistryName().equals(prefix.get(i).getRegistryName())) { ok = false; break; }
+            if (!ok) continue;
+            String a = of.apply(Spells.find(e.getKey()));
+            if (found == null) found = a;
+            else if (!found.equals(a)) return "";
+        }
+        return found == null ? "" : found;
+    }
+
     /** The current chant recipe's signs for a spell id (empty when it has none). */
     public static java.util.List<elucent.eidolon.api.spells.Sign> sequenceOf(net.minecraft.resources.ResourceLocation spell) {
         return SEQUENCES.getOrDefault(spell, java.util.List.of());

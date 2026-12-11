@@ -71,3 +71,11 @@ description='''${mod_description}'''
     versionRange="[0.7,)"
     ordering="AFTER"
     side="BOTH"
+
+# Player Animator: plays a chant's .chantAnimation / .castAnimation on the caster. Without it only the effect plays.
+[[dependencies.${mod_id}]]
+    modId="playeranimator"
+    mandatory=false
+    versionRange="[1.0.2-rc1+1.20,)"
+    ordering="NONE"
+    side="CLIENT"

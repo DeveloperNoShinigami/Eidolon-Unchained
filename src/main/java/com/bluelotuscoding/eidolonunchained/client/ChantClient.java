@@ -50,9 +50,63 @@ public final class ChantClient {
         return new KeyMapping("key." + EidolonUnchained.MOD_ID + "." + name, KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, defaultKey, CATEGORY);
     }
 
-    /** Signs currently shown around an entity (players and mobs), by entity id: what the ring renderer draws. */
-    public static final java.util.Map<Integer, List<String>> RINGS = new java.util.HashMap<>();
-    public static final java.util.Set<Integer> WINDING = new java.util.HashSet<>();
+    /**
+     * The chant rings one view shows, by caster id: the world's ({@link #WORLD}, fed by the synced chant state) or a codex
+     * page's own (fed by the same syncs from {@link com.bluelotuscoding.eidolonunchained.fx.ChantTimeline}).
+     */
+    public static final class Rings {
+        /** Signs currently shown around a caster: what the ring renderer draws. */
+        public final java.util.Map<Integer, List<String>> rings = new java.util.HashMap<>();
+        public final java.util.Set<Integer> winding = new java.util.HashSet<>();
+        public final java.util.Map<Integer, Ball> balls = new java.util.HashMap<>();
+        public final java.util.Map<Integer, Ending> endings = new java.util.HashMap<>();
+
+        /**
+         * One chant state for {@code id}: an empty list ends the ring ({@code winding} then means the chant went off,
+         * {@code anim} = its cast animation); {@code now} is this view's tick, {@code feet} and {@code yaw} the caster's
+         * (null feet: the caster is not loaded).
+         */
+        public void set(int id, List<String> ringSigns, boolean isWinding, String fx, String anim, long now,
+                        @org.jetbrains.annotations.Nullable net.minecraft.world.phys.Vec3 feet, float yaw) {
+            if (ringSigns.isEmpty()) {
+                var old = rings.remove(id);
+                var ball = balls.remove(id);
+                winding.remove(id);
+                if (old == null) return;
+                var data = ball == null ? null : ball.data();
+                if (isWinding && data != null && feet != null) {
+                    // the dip point: where the cast's effect starts (the server plays it at the feet along the flat aim)
+                    double r = Math.toRadians(yaw);
+                    var dip = feet.add(-Math.sin(r) * data.dip(), 0, Math.cos(r) * data.dip());
+                    int release = com.bluelotuscoding.eidolonunchained.fx.ChantTimeline.release(anim);
+                    int flight = com.bluelotuscoding.eidolonunchained.fx.ChantTimeline.flight(data);
+                    endings.put(id, new Ending(old, true, now, ball, dip, release, flight, new double[3]));
+                    if (BALL_LOG && this == WORLD) EidolonUnchained.LOGGER.info("[chant ball] entity {} cast at game tick {}: {} signs collapse over {} ticks, release at +{} ({}), dip at +{}, {} blocks ahead",
+                            id, now, old.size(), data.collapse(), release, anim, release + flight, data.dip());
+                } else endings.put(id, new Ending(old, isWinding, now, null, null, 0, 0, null));
+            } else {
+                endings.remove(id);
+                rings.put(id, ringSigns);
+                if (isWinding) winding.add(id); else winding.remove(id);
+                if (fx.isEmpty()) balls.remove(id);
+                else {
+                    var b = balls.get(id);
+                    if (b == null || b.signs() != ringSigns.size() || !b.fx().equals(fx)) balls.put(id, new Ball(fx, ringSigns.size(), now));
+                }
+            }
+        }
+
+        public void clear() {
+            rings.clear();
+            winding.clear();
+            balls.clear();
+            endings.clear();
+        }
+    }
+
+    public static final Rings WORLD = new Rings();
+    public static final java.util.Map<Integer, List<String>> RINGS = WORLD.rings;
+    public static final java.util.Set<Integer> WINDING = WORLD.winding;
 
     public static void accept(ChantStatePacket p) {
         var me = Minecraft.getInstance().player;
@@ -62,32 +116,58 @@ public final class ChantClient {
             cost = p.cost();
             slots = p.slots();
         }
-        setRing(p.entityId(), p.signs(), p.winding());
+        setRing(p.entityId(), p.signs(), p.winding(), p.fx(), p.anim(), p.tick());
+        if (PLAYER_ANIMATOR) ChantPlayerAnimations.play(p.entityId(), p.anim(), p.winding() && p.signs().isEmpty());
     }
+
+    /** Player Animator is installed: chants play their body animations (ChantPlayerAnimations, the only class using it). */
+    public static final boolean PLAYER_ANIMATOR = net.minecraftforge.fml.ModList.get().isLoaded("playeranimator");
 
     public static void acceptMob(com.bluelotuscoding.eidolonunchained.network.MobChantStatePacket p) {
-        setRing(p.entityId(), p.signs(), p.cast());
+        setRing(p.entityId(), p.signs(), p.cast(), "", "", Long.MAX_VALUE);
     }
 
-    /** A ring that just ended, shown for {@link #ENDING_TICKS} like Eidolon's chanter: flaring if cast, failing outward if not. */
-    public record Ending(List<String> signs, boolean cast, long start) {
+    /**
+     * The client game tick a packet stamped with server tick {@code stamp} belongs to: the stamp, so the ring and the
+     * effects a cast starts on one server tick start on one client tick however late they arrive, never later than now.
+     */
+    public static long stamped(long stamp) {
+        var level = Minecraft.getInstance().level;
+        return level == null ? stamp : Math.min(stamp, level.getGameTime());
     }
+
+    /**
+     * A ring that just ended, shown for {@link #ENDING_TICKS} like Eidolon's chanter: failing outward if not cast. A cast
+     * with a ball (castFx) collapses its signs into the ball, which leaves on the cast animation's release tick and lands
+     * {@code flight} ticks later on {@code dip} (world); {@code launch} is where it left from (world), filled when it leaves.
+     */
+    public record Ending(List<String> signs, boolean cast, long start, @org.jetbrains.annotations.Nullable Ball ball,
+                         @org.jetbrains.annotations.Nullable net.minecraft.world.phys.Vec3 dip, int release, int flight, double[] launch) {
+        public int ticks() {
+            return ball != null ? release + flight + 1 : cast ? com.bluelotuscoding.eidolonunchained.fx.ChantTimeline.COLLAPSE_PLAIN : ENDING_TICKS;
+        }
+    }
+
+    /** The chant ball shown with a caster's ring: its effect (castFx), the signs in, and when the last one went in (game time). */
+    public record Ball(String fx, int signs, long since) {
+        public @org.jetbrains.annotations.Nullable com.bluelotuscoding.eidolonunchained.fx.FxBall data() {
+            return com.bluelotuscoding.eidolonunchained.fx.ChantTimeline.ball(fx);
+        }
+    }
+
+    public static final java.util.Map<Integer, Ball> BALLS = WORLD.balls;
+
+    /** Log each cast's ball timing (one line per cast). */
+    public static boolean BALL_LOG = true;
 
     public static final int ENDING_TICKS = 20;
-    public static final java.util.Map<Integer, Ending> ENDINGS = new java.util.HashMap<>();
+    public static final java.util.Map<Integer, Ending> ENDINGS = WORLD.endings;
 
-    /** An empty list ends the ring; {@code winding} then means the chant went off. */
-    private static void setRing(int entityId, List<String> ringSigns, boolean winding) {
-        if (ringSigns.isEmpty()) {
-            var old = RINGS.remove(entityId);
-            WINDING.remove(entityId);
-            var level = Minecraft.getInstance().level;
-            if (old != null && level != null) ENDINGS.put(entityId, new Ending(old, winding, level.getGameTime()));
-        } else {
-            ENDINGS.remove(entityId);
-            RINGS.put(entityId, ringSigns);
-            if (winding) WINDING.add(entityId); else WINDING.remove(entityId);
-        }
+    private static void setRing(int entityId, List<String> ringSigns, boolean winding, String fx, String anim, long stamp) {
+        var level = Minecraft.getInstance().level;
+        if (level == null) return;
+        var caster = level.getEntity(entityId) instanceof net.minecraft.world.entity.LivingEntity e ? e : null;
+        WORLD.set(entityId, ringSigns, winding, fx, anim, stamped(stamp),caster == null ? null : caster.position(), caster == null ? 0 : caster.getYRot());
     }
 
     @Mod.EventBusSubscriber(modid = EidolonUnchained.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
@@ -100,6 +180,11 @@ public final class ChantClient {
             for (var k : SLOT_KEYS) event.register(k);
             event.register(CLEAR);
         }
+
+        @SubscribeEvent
+        public static void onClientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
+            if (PLAYER_ANIMATOR) event.enqueueWork(ChantPlayerAnimations::init);
+        }
     }
 
     @Mod.EventBusSubscriber(modid = EidolonUnchained.MOD_ID, value = Dist.CLIENT)
@@ -109,9 +194,8 @@ public final class ChantClient {
 
         @SubscribeEvent
         public static void onLoggingOut(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
-            RINGS.clear();
-            WINDING.clear();
-            ENDINGS.clear();
+            WORLD.clear();
+            if (PLAYER_ANIMATOR) ChantPlayerAnimations.clear();
         }
 
         @SubscribeEvent

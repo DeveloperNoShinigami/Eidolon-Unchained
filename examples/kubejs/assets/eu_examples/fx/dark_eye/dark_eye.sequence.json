@@ -1,0 +1,156 @@
+{
+ "format": "bluelotus:fx-sequence/1",
+ "notes": "The Eclipse Blade's awaken: the Dark's sign (Eidolon's own wicked_sign, the eye) opens over the energy cube in violet, holds while the blade starts forming out of the cube, then closes and fades. Origin = the cube's centre (the blade's cube_core locator); the sign faces the camera and sits 1.25 blocks toward it along the line to the camera (zBias 20, so it keeps its spot on screen) so neither the cube nor, seen from behind, the holder's body hides it; it stops a block short of the camera. No smoke: alpha-blended smoke near the blade hides the wisps behind it. The sign layer blends by alpha: Eidolon's wicked_sign keeps white in its clear texels, which additive blending would draw as a square.",
+ "fps": 24,
+ "frames": 30,
+ "lightColor": "#8a4cff",
+ "anchors": {
+  "eye": [
+   0,
+   0,
+   0
+  ]
+ },
+ "layers": [
+  {
+   "type": "billboard",
+   "tex": "glow",
+   "at": "@eye",
+   "size": [
+    [
+     0,
+     4
+    ],
+    [
+     8,
+     12
+    ],
+    [
+     16,
+     14
+    ],
+    [
+     30,
+     6
+    ]
+   ],
+   "blend": "add",
+   "tint": [
+    0.55,
+    0.25,
+    1.0
+   ],
+   "alpha": [
+    [
+     0,
+     0
+    ],
+    [
+     4,
+     0.55
+    ],
+    [
+     18,
+     0.4
+    ],
+    [
+     30,
+     0
+    ]
+   ],
+   "zBias": 19
+  },
+  {
+   "type": "billboard",
+   "tex": "wicked_sign",
+   "at": "@eye",
+   "size": [
+    [
+     0,
+     5
+    ],
+    [
+     8,
+     8
+    ],
+    [
+     24,
+     8.5
+    ],
+    [
+     30,
+     10
+    ]
+   ],
+   "open": [
+    [
+     0,
+     0
+    ],
+    [
+     3,
+     0.15
+    ],
+    [
+     9,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     28,
+     0.2
+    ]
+   ],
+   "blend": "alpha",
+   "tint": [
+    0.85,
+    0.62,
+    1.0
+   ],
+   "alpha": [
+    [
+     0,
+     0
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     20,
+     1
+    ],
+    [
+     29,
+     0
+    ]
+   ],
+   "zBias": 20
+  },
+  {
+   "type": "light",
+   "at": "@eye",
+   "level": [
+    [
+     0,
+     0
+    ],
+    [
+     4,
+     8
+    ],
+    [
+     20,
+     6
+    ],
+    [
+     30,
+     0
+    ]
+   ]
+  }
+ ]
+}

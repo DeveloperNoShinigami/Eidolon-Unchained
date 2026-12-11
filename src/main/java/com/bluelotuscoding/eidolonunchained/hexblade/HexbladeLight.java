@@ -28,18 +28,20 @@ import java.util.UUID;
  * a vanilla {@code minecraft:light} block (level {@value #LEVEL}) sits in an air block at the holder's head, else feet,
  * else above the head, so the blade and the ground around it are lit as by a torch. No dependency: the same trick the Seer's lantern uses.
  * <p>
- * Nothing is left behind. {@link #keep} is called every tick the blade is awake and held; a light nobody kept this tick
- * is removed at the end of that tick (blade asleep, dropped into a chest, holder gone, dead, logged out, or its chunk no longer ticking).
+ * The light rises one level every {@value #RISE} ticks while kept (from 1 to {@value #LEVEL}, about the awaken clip) and a light
+ * nobody kept this tick dims one level per tick until it is gone (about the sleep clip): no one-frame switch of the whole scene.
+ * Nothing is left behind: blade asleep, dropped into a chest, holder gone or its chunk no longer ticking all fade it out;
+ * death and logout remove it at once.
  * Moving clears the old block and places the new one. A light block is only ever placed in plain air and only removed if
  * it is still a light block, so no other block is replaced or deleted. Every light placed is also recorded in the level's saved data;
  * a record whose chunk was unloaded, or that a crash or kill left behind, is swept as soon as its chunk is loaded.
  */
 @Mod.EventBusSubscriber(modid = EidolonUnchained.MOD_ID)
 public final class HexbladeLight {
-    public static final int LEVEL = 13;
+    public static final int LEVEL = 13, RISE = 2;
     private static final String DATA = EidolonUnchained.MOD_ID + "_hexblade_lights";
 
-    private record Lit(ServerLevel level, BlockPos pos, boolean caveAir, long seen) {
+    private record Lit(ServerLevel level, BlockPos pos, boolean caveAir, long seen, int kept, int light) {
     }
 
     // ponytail: per awakened holder per tick = one map lookup and three block-state reads; light updates only when the holder
@@ -55,19 +57,24 @@ public final class HexbladeLight {
         long now = level.getServer().getTickCount();
         BlockPos eye = BlockPos.containing(holder.getEyePosition()), feet = holder.blockPosition(), above = eye.above();
         var lit = LIT.get(holder.getUUID());
+        if (lit != null && lit.seen() >= now) return;   // kept twice this tick: rise once
+        // a light fading out rises again from where it stands, so waking it mid-fade never drops the scene to dark first
+        int kept = lit == null ? 0 : lit.seen() == now - 1 ? lit.kept() + 1 : lit.light() * RISE;
+        int light = Math.min(LEVEL, 1 + kept / RISE);
         if (lit != null && lit.level() == level && level.getBlockState(lit.pos()).is(Blocks.LIGHT)
                 && (lit.pos().equals(eye) || lit.pos().equals(feet) || lit.pos().equals(above))) {
-            LIT.put(holder.getUUID(), new Lit(level, lit.pos(), lit.caveAir(), now));
+            if (light != lit.light()) level.setBlock(lit.pos(), level.getBlockState(lit.pos()).setValue(LightBlock.LEVEL, light), 2);
+            LIT.put(holder.getUUID(), new Lit(level, lit.pos(), lit.caveAir(), now, kept, light));
             return;
         }
         if (lit != null) clear(lit);
         LIT.remove(holder.getUUID());
         for (BlockPos spot : new BlockPos[]{eye, feet, above}) {
             var there = level.getBlockState(spot);
-            if (!there.isAir() || !level.setBlock(spot, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, LEVEL), 2)) continue;
+            if (!there.isAir() || !level.setBlock(spot, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, light), 2)) continue;
             records(level).spots.add(spot.asLong());
             records(level).setDirty();
-            LIT.put(holder.getUUID(), new Lit(level, spot, there.is(Blocks.CAVE_AIR), now));
+            LIT.put(holder.getUUID(), new Lit(level, spot, there.is(Blocks.CAVE_AIR), now, kept, light));
             return;
         }
     }
@@ -109,11 +116,19 @@ public final class HexbladeLight {
         if (event.phase != TickEvent.Phase.END) return;
         var server = ServerLifecycleHooks.getCurrentServer();
         long now = server.getTickCount();
-        LIT.values().removeIf(lit -> {
-            if (lit.seen() >= now) return false;
-            clear(lit);
-            return true;
-        });
+        for (var it = LIT.entrySet().iterator(); it.hasNext(); ) {   // not kept this tick: dim one level, gone after 1
+            var e = it.next();
+            var lit = e.getValue();
+            if (lit.seen() >= now) continue;
+            var s = lit.level().hasChunkAt(lit.pos()) ? lit.level().getBlockState(lit.pos()) : null;
+            if (lit.light() <= 1 || s == null || !s.is(Blocks.LIGHT)) {
+                clear(lit);
+                it.remove();
+                continue;
+            }
+            lit.level().setBlock(lit.pos(), s.setValue(LightBlock.LEVEL, lit.light() - 1), 2);
+            e.setValue(new Lit(lit.level(), lit.pos(), lit.caveAir(), lit.seen(), 0, lit.light() - 1));
+        }
         if (now % 100 == 0) sweep(server.getAllLevels());
     }
 

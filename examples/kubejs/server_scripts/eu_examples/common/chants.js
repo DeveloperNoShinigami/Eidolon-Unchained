@@ -35,3 +35,8 @@ ServerEvents.recipes(event => {
 ServerEvents.recipes(event => {
     event.recipes.eidolon.chant('eu_examples:hollow_whisper', ['eidolon:blood', 'eidolon:death', 'eidolon:blood', 'eidolon:soul'])
 })
+
+// Winter Wave (startup common/chants.js): no god needed
+ServerEvents.recipes(event => {
+    event.recipes.eidolon.chant('eu_examples:winter_wave', ['eidolon:winter', 'eu_examples:wind', 'eidolon:magic', 'eidolon:winter'])
+})

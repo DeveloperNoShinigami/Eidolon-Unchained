@@ -16,19 +16,22 @@ EidolonUnchained.chant('eu_examples:grave_curse')
     .cost(12)
     .delay(5)
     .protectionCost(1)
+    .castFx('eu_examples:soul_curse')                     // the soul mark (common/fx.js) lands on the cursed creature
     .cast((level, pos, player) => {                       // chanted by hand: curse what the player looks at
         const hit = player.rayTrace(12)
-        if (hit.entity) {
-            hit.entity.attack(EidolonUnchained.damageSource('eu_examples:necrotic', player), 4)   // Phase 5: the Apostle's necrotic damage
-            hit.entity.potionEffects.add('minecraft:wither', 100, 1); hit.entity.potionEffects.add('minecraft:slowness', 100, 1)
-        }
+        if (hit.entity) graveCurse(level, player, hit.entity)
     })
-    .targetCast((level, caster, target) => {              // retaliation / imbued / mob path
-        target.attack(EidolonUnchained.damageSource('eu_examples:necrotic', caster), 4)
-        target.potionEffects.add('minecraft:wither', 100, 1)
-        target.potionEffects.add('minecraft:slowness', 100, 1)
-        level.spawnParticles('minecraft:soul', true, target.x, target.y + 1, target.z, 0.3, 0.5, 0.3, 12, 0.02)
+    .targetCast((level, caster, target) => graveCurse(level, caster, target))   // retaliation / imbued / mob path
+
+// The curse lands through fxHits (soul_curse's damage.json), so the codex page shows the same hurt flash on its target.
+function graveCurse(level, caster, target) {
+    EidolonUnchained.playFx(level, 'eu_examples:soul_curse', target.position(), caster.yaw, 0)
+    EidolonUnchained.fxHits(level, 'eu_examples:soul_curse', caster, target.position(), caster.yaw, {}, e => {
+        e.attack(EidolonUnchained.damageSource('eu_examples:necrotic', caster), 4)   // Phase 5: the Apostle's necrotic damage
+        e.potionEffects.add('minecraft:wither', 100, 1)
+        e.potionEffects.add('minecraft:slowness', 100, 1)
     })
+}
 
 // An effigy prayer for the Apostle of the Soul Deity (Eidolon's PrayerSpell: signs are fixed here, no recipe needed).
 EidolonUnchained.prayer('eu_examples:apostle_of_the_soul_deity_prayer')
@@ -45,6 +48,7 @@ EidolonUnchained.chant('eu_examples:blood_bond')
     .delay(8)
     .goblet()
     .notImbuable()
+    .castFx('eu_examples:soul_mark')
     .canCast((level, pos, player) => {
         const hit = player.rayTrace(8)
         return !!(hit.entity && hit.entity.living && !hit.entity.player)
@@ -52,7 +56,7 @@ EidolonUnchained.chant('eu_examples:blood_bond')
     .cast((level, pos, player) => {
         const hit = player.rayTrace(8)
         if (hit.entity && EidolonUnchained.enthrall(player, hit.entity))
-            level.spawnParticles('minecraft:soul', true, hit.entity.x, hit.entity.y + 1, hit.entity.z, 0.3, 0.5, 0.3, 16, 0.02)
+            EidolonUnchained.playFx(level, 'eu_examples:soul_mark', hit.entity.position(), player.yaw, 0)
     })
 
 // Wave C: EidolonUnchained.summon(owner, entityType, pos) conjures a mob finalized as summoned and enthralled to the caster (bosses
@@ -63,9 +67,10 @@ EidolonUnchained.chant('eu_examples:raise_guard')
     .cost(30)
     .delay(8)
     .notImbuable()
+    .castFx('eu_examples:soul_raise')
     .cast((level, pos, player) => {
-        const guard = EidolonUnchained.summon(player, 'minecraft:skeleton', pos.relative(player.facing, 2))
-        if (guard) level.spawnParticles('minecraft:soul', true, guard.x, guard.y + 1, guard.z, 0.3, 0.5, 0.3, 16, 0.02)
+        const guard = EidolonUnchained.summon(player, 'minecraft:skeleton', pos.relative(player.facing).relative(player.facing))   // two ahead (relative(dir, 2) is ambiguous in Rhino: Direction or Axis)
+        if (guard) EidolonUnchained.playFx(level, 'eu_examples:soul_raise', guard.position(), player.yaw, 0)
     })
 
 // Wave B: a support chant for mobs with the 'allies' target policy. The caster profile picks its most hurt ally in range (its
@@ -74,11 +79,15 @@ EidolonUnchained.chant('eu_examples:grave_mend')
     .deity('eu_examples:apostle_of_the_soul_deity')
     .cost(10)
     .delay(4)
-    .cast((level, pos, player) => player.heal(4))
+    .castFx('eu_examples:soul_mend')
+    .cast((level, pos, player) => {
+        player.heal(4)
+        EidolonUnchained.playFx(level, 'eu_examples:soul_mend', player.position(), player.yaw, 0)
+    })
     .mobCanCast((level, pos, caster, target) => target && target.health < target.maxHealth)
     .targetCast((level, caster, target) => {
         target.heal(4)
-        level.spawnParticles('minecraft:soul', true, target.x, target.y + 1, target.z, 0.3, 0.5, 0.3, 8, 0.02)
+        EidolonUnchained.playFx(level, 'eu_examples:soul_mend', target.position(), caster.yaw, 0)
     })
 
 EidolonUnchained.caster('eu_examples:grave_mender')

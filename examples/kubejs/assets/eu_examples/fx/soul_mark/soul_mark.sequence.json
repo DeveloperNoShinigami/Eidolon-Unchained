@@ -1,0 +1,136 @@
+{
+ "format": "bluelotus:fx-sequence/1",
+ "notes": "A soul mark on whatever a soul chant takes: soul flames rise around the target and its sigil stands upright over its head (no ground disc: the light is the light layer on the real blocks). Origin = the target's feet.",
+ "gameplay": [
+  "Drawn on the target the chant acts on (curse, bond, mend, summon); the chant's own effect (damage, healing, enthrall, the summoned guard) is gameplay, not drawn here."
+ ],
+ "fps": 24,
+ "frames": 40,
+ "lightColor": "#40e8c8",
+ "anchors": {
+  "ground": [
+   0,
+   0,
+   0
+  ],
+  "body": [
+   0,
+   18,
+   0
+  ],
+  "sigil": [
+   0,
+   46,
+   0
+  ]
+ },
+ "presets": "soul_mark.preset.json",
+ "layers": [
+  {
+   "type": "billboard",
+   "parent": "mark",
+   "tex": "ring",
+   "at": "@sigil",
+   "size": [
+    [
+     0,
+     6
+    ],
+    [
+     5,
+     18
+    ]
+   ],
+   "blend": "add",
+   "alpha": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0.9
+    ],
+    [
+     14,
+     0.5
+    ],
+    [
+     26,
+     0
+    ]
+   ]
+  },
+  {
+   "type": "billboard",
+   "parent": "mark",
+   "tex": "glow",
+   "at": "@body",
+   "size": [
+    [
+     0,
+     8
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     16,
+     24
+    ]
+   ],
+   "blend": "add",
+   "alpha": [
+    [
+     0,
+     0
+    ],
+    [
+     2,
+     0.6
+    ],
+    [
+     14,
+     0.35
+    ],
+    [
+     26,
+     0
+    ]
+   ],
+   "zBias": -30
+  },
+  {
+   "type": "emitter",
+   "parent": "mark",
+   "emitter": "soul_rise",
+   "at": "@ground",
+   "from": 0,
+   "to": 16
+  },
+  {
+   "type": "light",
+   "parent": "mark",
+   "at": "@body",
+   "level": [
+    [
+     0,
+     0
+    ],
+    [
+     2,
+     9
+    ],
+    [
+     14,
+     7
+    ],
+    [
+     26,
+     0
+    ]
+   ]
+  }
+ ]
+}

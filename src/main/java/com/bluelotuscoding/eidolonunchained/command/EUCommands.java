@@ -37,6 +37,26 @@ public final class EUCommands {
     private EUCommands() {
     }
 
+    /** The effect on top of the block the player looks at (64 blocks), turned to the player's yaw. */
+    private static int playFx(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> c, float scale)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var p = c.getSource().getPlayerOrException();
+        var id = net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "id");
+        var hit = p.pick(64, 1f, false);
+        if (!(hit instanceof net.minecraft.world.phys.BlockHitResult bh) || hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
+            c.getSource().sendFailure(Component.literal("Look at a block"));
+            return 0;
+        }
+        var b = bh.getBlockPos();
+        var at = new net.minecraft.world.phys.Vec3(b.getX() + 0.5, b.getY() + 1, b.getZ() + 0.5);
+        if (!com.bluelotuscoding.eidolonunchained.api.FxEffects.play(p.level(), id.toString(), at, p.getYRot(), 0, java.util.Map.of("scale", scale))) {
+            c.getSource().sendFailure(Component.literal("No effect " + id));
+            return 0;
+        }
+        c.getSource().sendSuccess(() -> Component.literal("Playing " + id), false);
+        return 1;
+    }
+
     @SubscribeEvent
     public static void onRegister(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("eu")
@@ -97,6 +117,14 @@ public final class EUCommands {
                                             return 1;
                                         }))))
                 .then(patron())
+                // /eu fx play <id> [scale]: a declared effect on the block you look at, facing your way (level 2)
+                .then(Commands.literal("fx").requires(s -> s.hasPermission(2))
+                        .then(Commands.literal("play")
+                                .then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id())
+                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(com.bluelotuscoding.eidolonunchained.api.FxEffects.DEFS.keySet().stream().map(Object::toString), b))
+                                        .executes(c -> playFx(c, 1f))
+                                        .then(Commands.argument("scale", com.mojang.brigadier.arguments.FloatArgumentType.floatArg(0.05f, 16f))
+                                                .executes(c -> playFx(c, com.mojang.brigadier.arguments.FloatArgumentType.getFloat(c, "scale")))))))
                 // /eu damage debug: every divine hit you deal or take prints its steps (level 2)
                 .then(Commands.literal("damage").requires(src -> src.hasPermission(2))
                         .then(Commands.literal("debug").executes(c -> {

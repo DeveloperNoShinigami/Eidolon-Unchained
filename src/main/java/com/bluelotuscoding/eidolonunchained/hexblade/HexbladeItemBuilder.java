@@ -150,6 +150,12 @@ public class HexbladeItemBuilder extends HandheldItemBuilder {
         return this;
     }
 
+    @Info("The awakened blade is drawn by an fx effect (EidolonUnchained.fx): its preset's emitters with shape type 'blade' fill the model's edge_l<k>/edge_r<k>/blade_tip locators with particles locked to the blade (they move with it every frame). The modelled 'energy' bone is hidden, as with .wispBlade")
+    public HexbladeItemBuilder bladeFx(String fx) {
+        settings.bladeFx = com.bluelotuscoding.eidolonunchained.api.Ids.of(fx, "blade fx");
+        return this;
+    }
+
     @Info("Hits ignore invulnerability frames (Hexblades' behaviour; default true)")
     public HexbladeItemBuilder noInvulnerabilityFrames(boolean value) {
         settings.noInvulnerabilityFrames = value;

@@ -1,0 +1,35 @@
+{
+ "format": "bluelotus:fx/1",
+ "style": "smooth",
+ "blend": {
+  "cr": "translucent_emissive"
+ },
+ "animations": {
+  "animation.fx_winter_wave.cast": {
+   "alpha": {
+    "cr": [
+     [
+      0,
+      1
+     ],
+     [
+      1.2917,
+      1
+     ],
+     [
+      1.3333,
+      0.75
+     ],
+     [
+      1.375,
+      0
+     ],
+     [
+      1.5,
+      0
+     ]
+    ]
+   }
+  }
+ }
+}

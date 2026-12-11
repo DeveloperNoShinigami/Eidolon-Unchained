@@ -92,14 +92,14 @@ pays the level's mana share, and the signs flash over the wearer. Test shortcut:
 
 ## Trying a hex suit (D61)
 
-`eu_examples:apostle_bone_helmet`, `_chestplate`, `_leggings`, `_boots` and `eu_examples:apostle_bone_focus` are the Apostle's Bone Armor, matching the Bone Blade. The four pieces are KubeJS armour (iron tier); the focus carries the god, +2 hearts, +25% necrotic resistance and fire resistance. Wear all four pieces: the crest gem glows in the Apostle's colour. Hold the focus in either hand (or put it in a charm slot) and the bonus applies. Hold an awakened Bone Blade as well and the suit enters spirit form (spirit bones revealed by the awaken clip, glow layer, a speed pulse). The item icons are placeholders.
+Each god has a hex suit titled by the god: `eu_examples:light_hex_armor`, `dark_hex_armor`, `eldritch_hex_armor` and `soul_hex_armor` (the Soul suit replaces the old Apostle's Bone Armor). Every suit is `eu_examples:<god>_hex_helmet`, `_chestplate`, `_leggings`, `_boots` ("<God> Hex Helm", "Cuirass", "Greaves", "Sabatons") and `eu_examples:<god>_hex_focus`. The four pieces are KubeJS armour (iron tier); the focus carries the god and a modest bonus: +2 hearts plus one resistance (Light: +25% radiant resistance and fire resistance; Dark: +25% umbral resistance and night vision; Eldritch: knockback resistance and slow falling; Soul: +25% necrotic resistance and fire resistance). Wear all four pieces: the crest gem glows in the god's colour. Hold the focus in either hand (or put it in a charm slot) and the bonus applies. Hold the god's awakened hexblade as well (Sun Blade, Eclipse Blade, Sculkbrand, Bone Blade) and the suit enters spirit form (spirit bones revealed by the awaken clip, spirit texture, glow layer, a small pulse). Declared in `startup_scripts/eu_examples/<god folder>/hex_suit.js`; the Soul one carries the full teaching comments.
 
 ```
-/give @p eu_examples:apostle_bone_helmet
-/give @p eu_examples:apostle_bone_chestplate
-/give @p eu_examples:apostle_bone_leggings
-/give @p eu_examples:apostle_bone_boots
-/give @p eu_examples:apostle_bone_focus
+/give @p eu_examples:soul_hex_helmet
+/give @p eu_examples:soul_hex_chestplate
+/give @p eu_examples:soul_hex_leggings
+/give @p eu_examples:soul_hex_boots
+/give @p eu_examples:soul_hex_focus
 /give @p eu_examples:bone_blade
 ```
 

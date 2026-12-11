@@ -88,7 +88,7 @@ EidolonUnchained.codex.chapter('eu_examples:ref_hexblades')
 
 EidolonUnchained.codex.chapter('eu_examples:ref_hexsuits')
     .category('eu_examples:dev_tutorial')
-    .icon('eu_examples:apostle_bone_chestplate')
+    .icon('eu_examples:soul_hex_chestplate')
     .titlePage('eu_examples.codex.ref.hexsuits.intro')
     .codePage('eu_examples.codex.ref.hexsuits.1')
     .codePage('eu_examples.codex.ref.hexsuits.2')

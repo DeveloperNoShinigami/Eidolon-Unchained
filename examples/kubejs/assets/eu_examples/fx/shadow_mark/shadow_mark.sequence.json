@@ -1,0 +1,136 @@
+{
+ "format": "bluelotus:fx-sequence/1",
+ "notes": "Umbral smoke wrapping whatever a Dark chant strikes. Origin = the target's feet. Its sigil stands upright over the target's head; no ground disc (the light layer lights the real blocks).",
+ "gameplay": [
+  "Drawn on the struck target; the umbral damage and blindness are gameplay, not drawn here."
+ ],
+ "fps": 24,
+ "frames": 40,
+ "lightColor": "#8a4cff",
+ "anchors": {
+  "ground": [
+   0,
+   0,
+   0
+  ],
+  "body": [
+   0,
+   18,
+   0
+  ],
+  "sigil": [
+   0,
+   46,
+   0
+  ]
+ },
+ "presets": "shadow_mark.preset.json",
+ "layers": [
+  {
+   "type": "billboard",
+   "parent": "mark",
+   "tex": "ring",
+   "at": "@sigil",
+   "size": [
+    [
+     0,
+     6
+    ],
+    [
+     5,
+     18
+    ]
+   ],
+   "blend": "add",
+   "alpha": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0.9
+    ],
+    [
+     14,
+     0.5
+    ],
+    [
+     26,
+     0
+    ]
+   ]
+  },
+  {
+   "type": "billboard",
+   "parent": "mark",
+   "tex": "glow",
+   "at": "@body",
+   "size": [
+    [
+     0,
+     8
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     16,
+     24
+    ]
+   ],
+   "blend": "add",
+   "alpha": [
+    [
+     0,
+     0
+    ],
+    [
+     2,
+     0.6
+    ],
+    [
+     14,
+     0.35
+    ],
+    [
+     26,
+     0
+    ]
+   ],
+   "zBias": -30
+  },
+  {
+   "type": "emitter",
+   "parent": "mark",
+   "emitter": "umbral_puff",
+   "at": "@body",
+   "from": 0,
+   "to": 16
+  },
+  {
+   "type": "light",
+   "parent": "mark",
+   "at": "@body",
+   "level": [
+    [
+     0,
+     0
+    ],
+    [
+     2,
+     9
+    ],
+    [
+     14,
+     7
+    ],
+    [
+     26,
+     0
+    ]
+   ]
+  }
+ ]
+}

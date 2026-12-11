@@ -101,12 +101,17 @@ public final class EUCodex {
 
         // 2. chapters
         var entriesByCategory = new LinkedHashMap<ResourceLocation, List<Entry>>();
-        for (var d : CodexDecls.chapters().values()) {
+        for (var d : CodexDecls.allChapters()) {
             var pages = new ArrayList<Page>();
             var placed = new ArrayList<Object[]>();               // {position, page} for pages with .at(n)
-            for (var p : d.pages) {
+            var decls = CodexDecls.withFxPages(d);
+            for (int i = 0; i < decls.size(); i++) {
+                var p = decls.get(i);
                 try {
                     var built = page(p, d.id);
+                    // a chant page and its cast page right after it face each other: the chant on the left page
+                    if (p.at == null && p.kind().equals("chant") && i + 1 < decls.size() && decls.get(i + 1).kind().equals("fx")
+                            && pages.size() % 2 == 1) pages.add(new TextPage(""));
                     if (p.at == null && p.entity != null && p.entity.text() != null) {
                         // Eidolon's bestiary layout: the name and text on the left page, the model facing it on the right
                         if (pages.size() % 2 == 1) pages.add(new TextPage(""));
@@ -332,7 +337,12 @@ public final class EUCodex {
                 if (spell == null) throw new IllegalArgumentException("unknown spell '" + a.get(1) + "'");
                 yield new ChantPage(a.get(0), spell);
             }
-            default -> throw new IllegalArgumentException("unknown page kind '" + p.kind() + "'");
+            case "fx" -> {
+                var spell = Ids.of(a.get(1), "spell");
+                if (Spells.find(spell) == null) throw new IllegalArgumentException("unknown spell '" + a.get(1) + "'");
+                yield new FxCodexPage(spell, a.get(0));
+            }
+            default -> throw new IllegalArgumentException("unknown page kind ''" + p.kind() + "'");
         };
     }
 

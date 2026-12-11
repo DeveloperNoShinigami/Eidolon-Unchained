@@ -8,15 +8,21 @@ EidolonUnchained.chant('eu_examples:dark_rebuke')
     .cost(10)
     .delay(5)
     .protectionCost(1)
+    .castFx('eu_examples:shadow_mark')                     // the umbral mark (common/fx.js) lands on the struck creature
     .cast((level, pos, player) => {
         const hit = player.rayTrace(12)
-        if (hit.entity) { hit.entity.attack(EidolonUnchained.damageSource('eu_examples:umbral', player), 4); hit.entity.potionEffects.add('minecraft:blindness', 60, 0) }   // Phase 5: umbral damage
+        if (hit.entity) darkRebuke(level, player, hit.entity)
     })
-    .targetCast((level, caster, target) => {
-        target.attack(EidolonUnchained.damageSource('eu_examples:umbral', caster), 4)
-        target.potionEffects.add('minecraft:blindness', 60, 0)
-        level.spawnParticles('minecraft:smoke', true, target.x, target.y + 1, target.z, 0.3, 0.5, 0.3, 10, 0.02)
+    .targetCast((level, caster, target) => darkRebuke(level, caster, target))
+
+// The strike lands through fxHits (shadow_mark's rebuke_damage.json), so the codex page shows the same hit on its target.
+function darkRebuke(level, caster, target) {
+    EidolonUnchained.playFx(level, 'eu_examples:shadow_mark', target.position(), caster.yaw, 0)
+    EidolonUnchained.fxHits(level, 'eu_examples:shadow_mark', caster, target.position(), caster.yaw, {}, e => {
+        e.attack(EidolonUnchained.damageSource('eu_examples:umbral', caster), 4)   // Phase 5: umbral damage
+        e.potionEffects.add('minecraft:blindness', 60, 0)
     })
+}
 
 // Phase 3: a chant with a mob path (rule C3) and a caster profile that uses it. The mob path shoots a chant projectile (D39).
 // (shadow_bolt itself is not deity-bound; it lives here because its only caster profile, dark_caster, serves the Dark.)

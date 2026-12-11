@@ -31,7 +31,7 @@ public record MobChantStatePacket(int entityId, List<String> signs, boolean cast
     }
 
     public static void handle(MobChantStatePacket p, Supplier<NetworkEvent.Context> ctx) {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ChantClient.acceptMob(p));
+        ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ChantClient.acceptMob(p)));
         ctx.get().setPacketHandled(true);
     }
 }

@@ -1,0 +1,427 @@
+{
+ "format": "bluelotus:fx-sequence/1",
+ "notes": "Call of the Storm: a lightning strike played where the cast lands (the fx origin is the strike point, +Z the aim). Model units (16 = 1 block), 24 fps. No model: 2D quads, particles and light only.",
+ "gameplay": [
+  "The strike is drawn by this effect; no vanilla lightning bolt is spawned and no fire is placed.",
+  "Living things inside damage.json's area (not the caster) take 6 lightning damage and burn for 4 s (startup common/chants.js)."
+ ],
+ "fps": 24,
+ "frames": 60,
+ "lightColor": "#a8c4ff",
+ "anchors": {
+  "ground": [
+   0,
+   0,
+   0
+  ],
+  "impact": [
+   0,
+   6,
+   0
+  ],
+  "sky": [
+   0,
+   120,
+   0
+  ],
+  "bolt_0": [
+   {
+    "p": [
+     0,
+     12.0,
+     0
+    ],
+    "f": 1.8
+   },
+   {
+    "p": [
+     0,
+     84.0,
+     0
+    ],
+    "f": 0.45
+   }
+  ],
+  "bolt_1": [
+   {
+    "p": [
+     0,
+     36.0,
+     0
+    ],
+    "f": 1.35
+   },
+   {
+    "p": [
+     0,
+     108.0,
+     0
+    ],
+    "f": 0.0
+   }
+  ],
+  "bolt_2": [
+   {
+    "p": [
+     0,
+     60.0,
+     0
+    ],
+    "f": 0.9
+   }
+  ],
+  "glow": [
+   0,
+   30,
+   0
+  ]
+ },
+ "presets": "call_storm.preset.json",
+ "layers": [
+  {
+   "type": "billboard",
+   "parent": "strike",
+   "tex": "bolt_0",
+   "along": "@bolt_0",
+   "size": 24,
+   "blend": "add",
+   "alpha": [
+    [
+     0,
+     0
+    ],
+    [
+     0.4,
+     1
+    ],
+    [
+     3,
+     1
+    ],
+    [
+     3.6,
+     0.15
+    ],
+    [
+     4.6,
+     1
+    ],
+    [
+     6,
+     0.85
+    ],
+    [
+     8.5,
+     0
+    ]
+   ],
+   "note": "the bolt: stacked pieces, each in from the top on the leader frame, then the stroke"
+  },
+  {
+   "type": "billboard",
+   "parent": "strike",
+   "tex": "bolt_1",
+   "along": "@bolt_1",
+   "size": 24,
+   "blend": "add",
+   "alpha": [
+    [
+     0,
+     0
+    ],
+    [
+     0.4,
+     1
+    ],
+    [
+     3,
+     1
+    ],
+    [
+     3.6,
+     0.15
+    ],
+    [
+     4.6,
+     1
+    ],
+    [
+     6,
+     0.85
+    ],
+    [
+     8.5,
+     0
+    ]
+   ],
+   "note": "the bolt: stacked pieces, each in from the top on the leader frame, then the stroke"
+  },
+  {
+   "type": "billboard",
+   "parent": "strike",
+   "tex": "bolt_2",
+   "along": "@bolt_2",
+   "size": 24,
+   "blend": "add",
+   "alpha": [
+    [
+     0,
+     0
+    ],
+    [
+     0.4,
+     1
+    ],
+    [
+     3,
+     1
+    ],
+    [
+     3.6,
+     0.15
+    ],
+    [
+     4.6,
+     1
+    ],
+    [
+     6,
+     0.85
+    ],
+    [
+     8.5,
+     0
+    ]
+   ],
+   "note": "the bolt: stacked pieces, each in from the top on the leader frame, then the stroke"
+  },
+  {
+   "type": "billboard",
+   "parent": "strike",
+   "tex": "sky_glow",
+   "at": "@sky",
+   "size": [
+    [
+     0,
+     40
+    ],
+    [
+     2,
+     90
+    ],
+    [
+     8,
+     70
+    ]
+   ],
+   "blend": "add",
+   "alpha": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0.55
+    ],
+    [
+     4,
+     0.4
+    ],
+    [
+     9,
+     0
+    ]
+   ],
+   "zBias": -60,
+   "note": "the cloud flash the bolt leaves"
+  },
+  {
+   "type": "billboard",
+   "parent": "strike",
+   "tex": "halo_soft",
+   "at": "@glow",
+   "size": [
+    [
+     1.8,
+     16
+    ],
+    [
+     2.4,
+     62
+    ],
+    [
+     6,
+     40
+    ]
+   ],
+   "blend": "add",
+   "alpha": [
+    [
+     1.8,
+     0
+    ],
+    [
+     2.4,
+     0.7
+    ],
+    [
+     4,
+     0.35
+    ],
+    [
+     5,
+     0.55
+    ],
+    [
+     10,
+     0
+    ]
+   ],
+   "zBias": -40
+  },
+  {
+   "type": "billboard",
+   "parent": "strike",
+   "tex": "flash",
+   "at": "@glow",
+   "size": [
+    [
+     1.8,
+     8
+    ],
+    [
+     2.4,
+     46
+    ],
+    [
+     4,
+     26
+    ],
+    [
+     6,
+     18
+    ]
+   ],
+   "blend": "add",
+   "alpha": [
+    [
+     1.8,
+     0
+    ],
+    [
+     2.4,
+     1
+    ],
+    [
+     4,
+     0.6
+    ],
+    [
+     5,
+     0.9
+    ],
+    [
+     8,
+     0
+    ]
+   ]
+  },
+  {
+   "type": "decal",
+   "parent": "strike",
+   "tex": "scorch",
+   "at": "@ground",
+   "size": 44,
+   "grow": [
+    [
+     2,
+     0.5
+    ],
+    [
+     3.5,
+     1
+    ]
+   ],
+   "alpha": [
+    [
+     2,
+     0
+    ],
+    [
+     3,
+     0.9
+    ]
+   ],
+   "fade": [
+    [
+     44,
+     1
+    ],
+    [
+     60,
+     0
+    ]
+   ],
+   "note": "the burn mark left where it struck"
+  },
+  {
+   "type": "emitter",
+   "parent": "strike",
+   "emitter": "strike_sparks",
+   "at": "@impact",
+   "from": 2.4
+  },
+  {
+   "type": "emitter",
+   "parent": "strike",
+   "emitter": "strike_sparks",
+   "at": "@impact",
+   "from": 4.8,
+   "note": "the second stroke"
+  },
+  {
+   "type": "emitter",
+   "parent": "strike",
+   "emitter": "scorch_embers",
+   "at": "@ground",
+   "from": 3,
+   "to": 36
+  },
+  {
+   "type": "light",
+   "parent": "strike",
+   "at": "@impact",
+   "level": [
+    [
+     1.8,
+     0
+    ],
+    [
+     2.4,
+     15
+    ],
+    [
+     4,
+     11
+    ],
+    [
+     5,
+     14
+    ],
+    [
+     9,
+     8
+    ],
+    [
+     24,
+     3
+    ],
+    [
+     40,
+     0
+    ]
+   ]
+  }
+ ]
+}

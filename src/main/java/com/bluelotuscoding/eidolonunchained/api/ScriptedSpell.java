@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
  * EU abstraction: a {@link StaticSpell} whose {@code canCast} / {@code cast} bodies are script functions. Extending
  * Eidolon's own {@code StaticSpell} keeps its behaviour: the cancelable {@code SpellCastEvent.Pre}, the mana check,
  * the per-spell config (delay, cost) and {@code SpellCastEvent.Post}. A deity-bound spell additionally needs the
- * caster's reputation with that deity to be at least {@code minReputation} (spec §12).
+ * caster's reputation with that deity to be at least {@code minReputation} (spec Â§12).
  * <p>
  * The sign sequence is <em>not</em> stored here at declaration time: it comes from the {@code eidolon:chant} recipe
  * with the same id (T2), which Eidolon sets through {@code setSigns} when it first resolves the recipe, and which
@@ -55,6 +55,34 @@ public final class ScriptedSpell extends StaticSpell {
     int protectionCost = 2;
     @Nullable com.bluelotuscoding.eidolonunchained.api.condition.Condition requires;
     boolean goblet;
+    /** Player Animator animation ids (.chantAnimation / .castAnimation); null = none. */
+    @Nullable ResourceLocation chantAnimation, castAnimation;
+
+    /** A spell's chant ({@code cast} false) or cast animation id, "" when it has none or is not scripted. */
+    public static String animation(@Nullable elucent.eidolon.api.spells.Spell spell, boolean cast) {
+        if (!(spell instanceof ScriptedSpell s)) return "";
+        var id = cast ? s.castAnimation : s.chantAnimation;
+        return id == null ? "" : id.toString();
+    }
+
+    /** The effect this chant casts (.castFx): its ball (FxEffects.Def.ball) shows during the chant and carries the cast. */
+    @Nullable ResourceLocation castFx;
+
+    /** .testOnly(): a test pack's chant, with no codex page. */
+    boolean testOnly;
+
+    /** Every scripted chant players can learn (not .testOnly()): each gets a codex cast page. */
+    public static java.util.List<ScriptedSpell> chants() {
+        var out = new java.util.ArrayList<ScriptedSpell>();
+        for (var s : elucent.eidolon.registries.Spells.getSpellMap().values()) if (s instanceof ScriptedSpell c && !c.testOnly) out.add(c);
+        out.sort(java.util.Comparator.comparing(s -> s.getRegistryName().toString()));
+        return out;
+    }
+
+    /** A spell's castFx id, "" when it has none or is not scripted. */
+    public static String castFx(@Nullable elucent.eidolon.api.spells.Spell spell) {
+        return spell instanceof ScriptedSpell s && s.castFx != null ? s.castFx.toString() : "";
+    }
 
     private final @Nullable CastCheck canCast;
     private final CastAction cast;

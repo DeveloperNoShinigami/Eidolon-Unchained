@@ -1,0 +1,18 @@
+{
+ "format": "bluelotus:fx-damage/1",
+ "units": "model units; origin = the cursed creature's feet",
+ "damage": 4,
+ "spawns": [
+  {
+   "i": 0,
+   "tick": 0,
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "radius": 4,
+   "height": 32
+  }
+ ]
+}

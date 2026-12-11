@@ -1,0 +1,34 @@
+{
+ "format": "bluelotus:particles/1",
+ "notes": "The Eclipse Blade's awakened blade (hexblade .bladeFx), layers 2 and 3; layer 1 (the body) is the effect's model, drawn in the blade's energy bone. Every emitter has shape type 'blade': particles locked to the drawn blade (they follow it every frame, first person too). t = along (0 guard, 1 tip), u = across (0 left edge, 1 right edge), flow = t per tick toward the tip, drift = u per tick outward, rate = particles per tick per block of blade, bias = blocks toward the camera. Streaks: long thin violet lines (stretch = length / width) running up both edges and fading at the tip. Motes: a few tiny sparks leaving the edges. Front: a bright flare only while the blade grows out of the cube. Smooth style.",
+ "particles": {
+  "edge_streak": {
+   "textures": ["fx:streak_0", "fx:streak_1"],
+   "blend": "additive",
+   "life": [8, 12],
+   "size": [0.006, 0.009],
+   "stretch": 7,
+   "alphaCurve": [0.2, 0.5, 0.3]
+  },
+  "mote": {
+   "textures": ["fx:spark_0", "fx:spark_1"],
+   "blend": "additive",
+   "life": [10, 16],
+   "size": [0.003, 0.005],
+   "sizeCurve": [1, 0.3],
+   "alphaCurve": [0.15, 0.45, 0.4]
+  },
+  "front": {
+   "textures": ["fx:flare_0"],
+   "blend": "additive",
+   "life": [3, 5],
+   "size": [0.04, 0.06],
+   "alphaCurve": [0.1, 0.4, 0.5]
+  }
+ },
+ "emitters": {
+  "streaks": {"particle": "edge_streak", "rate": 10, "shape": {"type": "blade", "t": [0, 0.85], "u": [-0.02, 1.02], "edges": true, "flow": 0.02, "bias": 0.02}},
+  "motes": {"particle": "mote", "rate": 1.2, "shape": {"type": "blade", "t": [0.05, 0.9], "u": [0, 1], "edges": true, "flow": 0.008, "drift": 0.02, "bias": 0.02}},
+  "front": {"particle": "front", "rate": 10, "shape": {"type": "blade", "t": [0.9, 1], "u": [0.3, 0.7], "growing": true, "bias": 0.04}}
+ }
+}

@@ -34,6 +34,7 @@
   "eidolonunchained.hexblade.awakened_damage": "Awakened damage: +%s",
   "eidolonunchained.hexblade.energy": "Energy: %s / %s",
   "eidolonunchained.codex.slot_set": "%s on slot %s (%s)",
+  "eidolonunchained.codex.chapter.chant_casts": "Chant Casts",
   "eidolonunchained.hexblade.shift": "Hold Shift for details",
   "eidolonunchained.hexsuit.piece": "Sacred gear of %s",
   "eidolonunchained.hexsuit.focus": "Focus of the sacred gear of %s",

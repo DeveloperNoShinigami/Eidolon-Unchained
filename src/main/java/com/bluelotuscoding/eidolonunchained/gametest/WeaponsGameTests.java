@@ -1289,8 +1289,8 @@ public final class WeaponsGameTests {
             check(h, h.getLevel().getBlockState(home.below()).isAir(), "the old light block is gone");
         });
         h.runAtTickTime(4, hold);
-        h.runAtTickTime(7, () -> {                                      // two ticks without the blade held awake
-            check(h, com.bluelotuscoding.eidolonunchained.hexblade.HexbladeLight.lightOf(uuid) == null, "the light is gone once the blade is not kept awake in hand");
+        h.runAtTickTime(6 + com.bluelotuscoding.eidolonunchained.hexblade.HexbladeLight.LEVEL, () -> {   // longer than a full fade without the blade held awake
+            check(h, com.bluelotuscoding.eidolonunchained.hexblade.HexbladeLight.lightOf(uuid) == null, "the light has faded out once the blade is not kept awake in hand");
             check(h, h.getLevel().getBlockState(away).isAir() && h.getLevel().getBlockState(away.above()).isAir(), "no light block is left where the holder stood");
             check(h, h.getLevel().getBlockState(dropAt).isAir() && h.getLevel().getBlockState(dropAt.above()).isAir(), "no light block is left where the dropped blade was");
             hold.run();
@@ -1365,7 +1365,7 @@ public final class WeaponsGameTests {
         check(h, Math.abs(speed(hb, stack) - -2.4) < 0.001, "dormant speed = speedBaseline(-2.4), got " + speed(hb, stack));
         check(h, hb.getMaxDamage(stack) == 1250 && !hb.isRepairable(stack), "maxDamage 1250 (the energy pool), not repairable");
         check(h, hb.settings().geoModel != null && "eu_examples:bone_blade".equals(hb.settings().geoModel.toString()), "geoModel eu_examples:bone_blade");
-        check(h, !hb.wispBlade(), "the Bone Blade keeps its modelled energy bone and flame wreath (.wispBlade is opt-in)");
+        check(h, hb.wispBlade(), "the Bone Blade's approved look (2026-12-02): soul flames from .bladeFx('eu_examples:bone_blade_energy')");
         check(h, item(h, EUGameTests.rl("eu_examples:sun_blade")) instanceof HexbladeItem sun && sun.wispBlade(), "the Sun Blade sets .wispBlade(true)");
         check(h, item(h, EUGameTests.rl("eu_examples:sculkbrand")) instanceof HexbladeItem sk && sk.wispBlade()
                 && "eu_examples:eldritch_deity".equals(String.valueOf(sk.settings().deity)), "the Sculkbrand is the Eldritch Deity's wisp blade");

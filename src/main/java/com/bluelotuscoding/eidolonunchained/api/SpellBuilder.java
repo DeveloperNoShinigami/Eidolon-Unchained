@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * {@code EidolonUnchained.spell(id).cost(n).delay(t).canCast(fn).cast(fn)} — ends in
+ * {@code EidolonUnchained.spell(id).cost(n).delay(t).canCast(fn).cast(fn)} â€” ends in
  * {@code Spells.register(new ScriptedSpell(...))} under T1. {@code .deity(id).minReputation(n)} makes it deity-bound.
  * {@code EidolonUnchained.prayer(id).deity(id).signs(...)} builds Eidolon's own {@code PrayerSpell} (effigy prayers are
  * static, so they take their signs here and need no chant recipe).
@@ -33,6 +33,8 @@ public final class SpellBuilder {
     int protectionCost = 2;
     com.bluelotuscoding.eidolonunchained.api.condition.Condition requires;
     boolean goblet;
+    ResourceLocation chantAnimation, castAnimation, castFx;
+    boolean testOnly;
 
     SpellBuilder(ResourceLocation id) {
         this.id = id;
@@ -59,7 +61,7 @@ public final class SpellBuilder {
         return this;
     }
 
-    @Info("(level, pos, player) => …; the effect")
+    @Info("(level, pos, player) => â€¦; the effect")
     public SpellBuilder cast(ScriptedSpell.CastAction fn) {
         this.cast = fn;
         return this;
@@ -76,7 +78,7 @@ public final class SpellBuilder {
         return this;
     }
 
-    @Info("Mob path (rule C3): (level, pos, caster, target) => …; without it (or targetCast) mobs skip the chant")
+    @Info("Mob path (rule C3): (level, pos, caster, target) => â€¦; without it (or targetCast) mobs skip the chant")
     public SpellBuilder mobCast(ScriptedSpell.MobCast fn) {
         this.mobCast = fn;
         return this;
@@ -88,7 +90,7 @@ public final class SpellBuilder {
         return this;
     }
 
-    @Info("Targeted path: (level, caster, target) => …; used by imbued weapons, Deity's Protection, and mobs when mobCast is absent")
+    @Info("Targeted path: (level, caster, target) => â€¦; used by imbued weapons, Deity's Protection, and mobs when mobCast is absent")
     public SpellBuilder targetCast(ScriptedSpell.TargetCast fn) {
         this.targetCast = fn;
         return this;
@@ -123,6 +125,33 @@ public final class SpellBuilder {
         return this;
     }
 
+    @Info("Player Animator animation the caster loops while the chant's signs show, e.g. 'mypack:my_chant' (an animation "
+            + "named my_chant in assets/mypack/player_animation/*.json). Needs Player Animator on the client; without it nothing plays")
+    public SpellBuilder chantAnimation(String animationId) {
+        this.chantAnimation = Ids.of(animationId, "chant animation");
+        return this;
+    }
+
+    @Info("Player Animator animation the caster plays once when the chant goes off (same lookup as chantAnimation)")
+    public SpellBuilder castAnimation(String animationId) {
+        this.castAnimation = Ids.of(animationId, "cast animation");
+        return this;
+    }
+
+    @Info("The effect (EidolonUnchained.fx id) this chant casts: its .ball(file) floats at the casting hand while the signs go in, "
+            + "and on the cast leaves on the cast animation's release event and dips into the ground where the effect starts. "
+            + "Pass EidolonUnchained.castDelay(chantId) as the effect's opts.delay so the effect and its damage wait for the ball")
+    public SpellBuilder castFx(String fxId) {
+        this.castFx = Ids.of(fxId, "cast fx");
+        return this;
+    }
+
+    @Info("A test pack's chant, never shown to players: the codex gives it no page and the page checks skip it. Only for test-only spells")
+    public SpellBuilder testOnly() {
+        this.testOnly = true;
+        return this;
+    }
+
     @Info("Soul shards needed to bind this (deity-bound) chant to a Deity's Protection piece (1-4, default 2)")
     public SpellBuilder protectionCost(int shards) {
         this.protectionCost = Math.max(1, Math.min(4, shards));
@@ -142,6 +171,10 @@ public final class SpellBuilder {
         spell.protectionCost = protectionCost;
         spell.requires = requires;
         spell.goblet = goblet;
+        spell.chantAnimation = chantAnimation;
+        spell.castAnimation = castAnimation;
+        spell.castFx = castFx;
+        spell.testOnly = testOnly;
         Spells.register(spell);
     }
 

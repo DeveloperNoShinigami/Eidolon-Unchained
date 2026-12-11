@@ -7,6 +7,7 @@ import com.bluelotuscoding.eidolonunchained.hexblade.HexbladeGeo;
 import com.bluelotuscoding.eidolonunchained.hexblade.HexbladeItem;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -19,8 +20,14 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.RegistryObject;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -58,19 +65,22 @@ import java.util.Map;
  * and any {@code energy_fill*} bones (with their children) are never drawn, in the GUI too; only their locators are read.
  * Other bones (a channel, vines, pulses) still draw, and {@code energy_fill*} cores stay drawn in first person and GUI slots. The client config {@code hexblades.energy} lets each player force
  * wisps or the modelled energy on every blade.
- * In first person the hand is drawn in view space with its own projection, so the particles appear at the matching
- * point in the world: close to the drawn blade, not exactly on it.
+ * In first person the hand is drawn in view space with its own projection; {@link #handToWorld} maps each locator
+ * through both projections, so the particles land where the drawn hilt is on screen.
  */
 public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
     /** The modelled energy blade: not drawn on a wisp blade (wisps replace it); its child bones still carry the locators. */
     private static final String ENERGY_BONE = "energy";
-    // ponytail: cost ceiling = WISP_BUDGET new particles per blade per tick x ~4 ticks of life = about 350 live wisps per
-    // awakened blade in view. Raise the budget or lifetime only if the shape stops reading as solid.
-    private static final int WISP_BUDGET = 90;
+    // ponytail: cost ceiling = WISP_BUDGET fill + as many outline particles per blade per tick x ~3.5 ticks of life = about
+    // 1250 live wisps per awakened blade in view (finer, denser and shorter-lived since 2026-12-02: a solid, sharp blade that
+    // stays put). Measure fps with several blades in view; lower it if fps drops.
+    private static final int WISP_BUDGET = 180;
     private static final List<ParticleKeyframeData> PENDING = new ArrayList<>();
 
     private EnergyColors.Pair colour = EnergyColors.DEFAULT;   // the god's energy colour of the blade being rendered
     private boolean hideCubes;
+    private Matrix4f bodyPose;   // the energy bone's pose this render, for an fx blade's body
+    private Vec3 carry = Vec3.ZERO;   // the holder's motion per tick, given to every blade wisp
 
     static {
         HexbladeGeo.particleSink = PENDING::add;
@@ -83,6 +93,7 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
     private final List<String> spine = new ArrayList<>();
     private final Map<String, Vec3> located = new HashMap<>();
     private final Map<Long, Long> lastAmbientTick = new HashMap<>();
+    private final Map<String, Long> lastFx = new HashMap<>();
     private boolean hasEdges;
 
     /** Wisp blade or modelled energy: the blade's own .wispBlade, unless the player's client config overrides it. */
@@ -162,8 +173,15 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
             var pose = poseStack.last().pose();
             for (Locator l : locs) {
                 Vector4f v = pose.transform(new Vector4f(l.x(), l.y(), l.z(), 1f));
-                located.put(l.name(), toWorld(v.x(), v.y(), v.z()));
+                located.put(l.name(), renderPerspective.firstPerson() ? handToWorld(v) : toWorld(v.x(), v.y(), v.z()));
             }
+            poseStack.popPose();
+        }
+        // an fx blade: its body model is drawn in this bone's place after the pass (renderFinal), never in the glow re-render
+        if (!isReRender && ENERGY_BONE.equals(bone.getName()) && !bone.isHidden() && animatable.bladeFx() != null && wisps(animatable)) {
+            poseStack.pushPose();
+            RenderUtils.prepMatrixForBone(poseStack, bone);
+            bodyPose = new Matrix4f(poseStack.last().pose());
             poseStack.popPose();
         }
         boolean before = hideCubes;
@@ -192,23 +210,68 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
         return cam.getPosition().add(p.x(), p.y(), p.z());
     }
 
+    /**
+     * First person: the hand is drawn with its own projection (a fixed 70° field of view, its own view bobbing), the
+     * world with the player's (fov setting, flying/sprint zoom, bobbing). A hand-space point is put through the hand's
+     * projection to its spot on screen, then back through the world's projection at the same depth: the particle lands
+     * exactly where the drawn hilt is on screen.
+     */
+    private static Vec3 handToWorld(Vector4f v) {
+        Vector4f c = RenderSystem.getProjectionMatrix().transform(new Vector4f(v));
+        Vector4f w = new Matrix4f(WorldProjection.MATRIX).invert().transform(c);
+        if (Math.abs(w.w) < 1e-6f) return toWorld(v.x(), v.y(), v.z());
+        return toWorld(w.x / w.w, w.y / w.w, w.z / w.w);
+    }
+
+    /** The world pass's projection matrix (with the player's field of view and bobbing), kept for {@link #handToWorld}. */
+    @Mod.EventBusSubscriber(modid = EidolonUnchained.MOD_ID, value = Dist.CLIENT)
+    public static final class WorldProjection {
+        static final Matrix4f MATRIX = new Matrix4f();
+
+        @SubscribeEvent
+        public static void capture(RenderLevelStageEvent event) {
+            if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) MATRIX.set(event.getProjectionMatrix());
+        }
+    }
+
     @Override
     public void renderFinal(PoseStack poseStack, HexbladeItem animatable, BakedGeoModel model, MultiBufferSource bufferSource, VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
         super.renderFinal(poseStack, animatable, model, bufferSource, buffer, partialTick, packedLight, packedOverlay, red, green, blue, alpha);
         colour = animatable.energyColor();
+        // the blade in the local player's hand: its wisps travel with the player, so walking or flying leaves no gap
+        var me = Minecraft.getInstance().player;
+        carry = me != null && currentItemStack != null && (held(me.getMainHandItem()) || held(me.getOffhandItem())) ? me.getDeltaMovement() : Vec3.ZERO;
         ClientLevel level = Minecraft.getInstance().level;
+        boolean thin = wisps(animatable);
+        var fx = thin ? animatable.bladeFx() : null;
+        if (fx != null && bodyPose != null && level != null) {   // slow flow toward the tip: a fifth of the blade per second
+            float t = (level.getGameTime() % 20000 + partialTick) / 20f;
+            FxClient.bladeBody(fx, bodyPose, bufferSource, t * 0.2f % 1f);
+        }
+        bodyPose = null;
+        // where the blade is drawn now, every frame (first person included): an fx blade's locked particles read it
+        if (level != null && currentItemStack != null && renderPerspective != ItemDisplayContext.GUI) {
+            BladeFrame f = bladeFrame();
+            if (f != null) { f.hand = renderPerspective.firstPerson(); BladeFrame.put(GeoItem.getId(currentItemStack), f, level.getGameTime()); }
+        }
+        // a new particle waits in the engine's queue until the next tick and is first moved the tick after, while the
+        // hand moves on: start it where the hand will be then, so from then on it moves exactly with the blade
+        if (fx == null && carry.lengthSqr() > 1e-8) located.replaceAll((k, p) -> p.add(carry.scale(2 - partialTick)));
         if (level != null && !Minecraft.getInstance().isPaused() && renderPerspective != ItemDisplayContext.GUI) {   // slots: no world particles
             Vec3 up = tipward();
             for (ParticleKeyframeData data : PENDING) {
                 Vec3 at = located.get(data.getLocator());
-                if (at != null) effect(level, data.getEffect(), data.getLocator(), at, up);
+                // an fx blade plays only fx effects (namespaced): the built-in soul_* keys are Eidolon world wisps that
+                // lag behind the hand and swell into a fog over the blade; its locked .bladeFx emitters replace them
+                if (at != null && (fx == null || data.getEffect().indexOf(':') > 0)) effect(level, data.getEffect(), data.getLocator(), at, up, thin);
             }
-            if (currentItemStack != null && HexbladeItem.isAwakened(currentItemStack) && !spine.isEmpty()) {
+            if (currentItemStack != null && HexbladeItem.isAwakened(currentItemStack) && !spine.isEmpty() && bladeFormed()) {
                 long id = GeoItem.getId(currentItemStack);
                 long tick = level.getGameTime();
                 Long last = lastAmbientTick.put(id, tick);
                 if (last == null || last != tick) {
-                    if (wisps(animatable)) fillBlade(level, up);
+                    if (fx != null) FxClient.bladeTick(fx, id, level.random, colour);
+                    else if (thin) fillBlade(level, up);
                     else wreathe(level, up);
                 }
                 if (lastAmbientTick.size() > 64) lastAmbientTick.clear();
@@ -216,6 +279,28 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
         }
         PENDING.clear();
         located.clear();
+    }
+
+
+    /** The blade's edge lines from the located {@code edge_l<k>}/{@code edge_r<k>} pairs, closed at {@code blade_tip}; null when one is missing. */
+    private BladeFrame bladeFrame() {
+        int n = spine.size();
+        Vec3 tip = located.get("blade_tip");
+        int m = tip != null ? n + 1 : n;
+        if (m < 2) return null;
+        Vec3[] l = new Vec3[m], r = new Vec3[m];
+        for (int k = 0; k < n; k++) {
+            l[k] = located.get("edge_l" + k);
+            r[k] = located.get("edge_r" + k);
+            if (l[k] == null || r[k] == null) return null;
+        }
+        if (tip != null) l[n] = r[n] = tip;
+        return new BladeFrame(l, r);
+    }
+
+    /** The local player's held stack is this blade: same item and same GeckoLib id (its energy tag changes every tick). */
+    private boolean held(ItemStack hand) {
+        return hand.getItem() == currentItemStack.getItem() && GeoItem.getId(hand) == GeoItem.getId(currentItemStack);
     }
 
     /** World direction from the guard toward the tip (straight up when the locators are missing). */
@@ -259,8 +344,8 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
     /**
      * The awakened blade of a {@code .wispBlade(true)} hexblade, made of Eidolon's wisps: each tick, new wisps fill the shape between the {@code edge_l<k>} and
      * {@code edge_r<k>} locators of every spine segment ({@code k} to {@code k+1}) and the leaf from the last pair to
-     * {@code blade_tip}. Short-lived, sized to the blade's width, drifting a little toward the tip, flickering in
-     * alpha and size; brighter core in the middle, the god's edge colour toward the edges. Plus one now and then at a
+     * {@code blade_tip}. Short-lived and held in place (no drift), dense, sized to the blade's width, flickering a
+     * little in size; brighter core in the middle, the god's edge colour toward the edges. Plus one now and then at a
      * {@code back<k>} locator.
      */
     private void fillBlade(ClientLevel level, Vec3 up) {
@@ -288,16 +373,33 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
         for (int k = 0; k < segs; k++) {
             int count = Math.max(1, (int) Math.round(WISP_BUDGET * len[k] / total));
             double w0 = l[k].distanceTo(r[k]), w1 = l[k + 1].distanceTo(r[k + 1]);
-            for (int i = 0; i < count; i++) {
-                double t = rnd.nextDouble(), u = rnd.nextDouble();
+            // stratified (a jittered grid, 4 across): even cover with no gaps or clumps, for the same particle count
+            int across = 4, rows = Math.max(1, count / across);
+            for (int i = 0; i < rows * across; i++) {
+                double t = (i / across + rnd.nextDouble()) / rows, u = (i % across + rnd.nextDouble()) / across;
                 Vec3 at = l[k].lerp(l[k + 1], t).lerp(r[k].lerp(r[k + 1], t), u);
                 float edge = (float) Math.abs(2 * u - 1);              // 0 in the middle, 1 on the edges
-                double v = 0.01 + 0.02 * rnd.nextDouble();
-                float flicker = 0.75f + 0.5f * rnd.nextFloat();
-                float size = (float) Math.max(0.03, Math.min(0.3, (w0 + (w1 - w0) * t) * 0.9));   // a wisp as wide as the blade is here: the taper shows
-                energy(EidolonParticles.WISP_PARTICLE, 0.5f + 0.4f * rnd.nextFloat(), size * flicker, 3 + rnd.nextInt(3), 0.8f * edge)
-                        .randomOffset(0.004).randomVelocity(0.002)
-                        .addVelocity(up.x * v, up.y * v, up.z * v).spawn(level, at.x, at.y, at.z);
+                // locked in place (user 2026-12-02): no drift, a short life, so the wisps sit on the blade as one solid shape
+                float flicker = 0.85f + 0.3f * rnd.nextFloat();
+                double w = w0 + (w1 - w0) * t;
+                // never wider than twice the distance to the nearer edge: the wisps stay inside the outline, so the blade
+                // reads as a blade (straight edges, a real point) instead of a soft column
+                // (a wisp's soft halo draws about twice its scale, hence the 0.5)
+                // finer than the halo rule alone (user 2026-12-02: sharpen it): many small wisps fill evenly, big ones blotch
+                float size = (float) Math.max(0.02, Math.min(0.2, 0.4 * Math.min(w * 0.9, (1 - edge) * w + 0.02)));
+                energy(EidolonParticles.WISP_PARTICLE, 0.7f + 0.25f * rnd.nextFloat(), size * flicker, 3 + rnd.nextInt(2), 0.8f * edge)
+                        .addVelocity(carry.x, carry.y, carry.z).spawn(level, at.x, at.y, at.z);
+            }
+            // the edges: small bright wisps right on both edge lines (and up the point), a crisp outline
+            // (a hair inside the line, so the halo ends on it), in the edge colour at full brightness
+            // evenly spaced along each line (jittered), small, so they join into one continuous line instead of beads
+            int perSide = Math.max(1, count / 2);
+            for (int i = 0; i < 2 * perSide; i++) {
+                double t = (i / 2 + rnd.nextDouble()) / perSide;
+                Vec3 lt = l[k].lerp(l[k + 1], t), rt = r[k].lerp(r[k + 1], t);
+                Vec3 at = i % 2 == 0 ? lt.lerp(rt, 0.03) : rt.lerp(lt, 0.03);
+                outline(0.014f + 0.006f * rnd.nextFloat(), 3 + rnd.nextInt(2)).addVelocity(carry.x, carry.y, carry.z)
+                        .spawn(level, at.x, at.y, at.z);
             }
         }
         Vec3 back = located.get("back" + rnd.nextInt(n));
@@ -307,6 +409,12 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
         }
     }
 
+    /** False while a clip holds the blade at scale 0 (its edge locators collapse onto one point): no wreath or wisps then. */
+    private boolean bladeFormed() {
+        Vec3 l = located.get("edge_l0"), r = located.get("edge_r0");
+        return l == null || r == null || l.distanceToSqr(r) > 1e-6;
+    }
+
     /** A particle in the god's energy colour: {@code mix} 0 starts at the core, 1 at the edge colour; it always ends at the edge. */
     private Particles.ParticleBuilder energy(RegistryObject<?> type, float alpha, float scale, int life, float mix) {
         var c = colour;
@@ -314,15 +422,34 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
         return Particles.create(type).setColor(r, g, b, c.edgeR(), c.edgeG(), c.edgeB()).setAlpha(alpha, 0f).setScale(scale, scale * 0.5f).setLifetime(life).disableGravity();
     }
 
+    /** An outline wisp: the edge colour raised to full brightness (same hue), so the blade's edges read even on a deep colour. */
+    private Particles.ParticleBuilder outline(float scale, int life) {
+        var c = colour;
+        float m = Math.max(1e-3f, Math.max(c.edgeR(), Math.max(c.edgeG(), c.edgeB())));
+        float r = c.edgeR() / m, g = c.edgeG() / m, b = c.edgeB() / m;
+        return Particles.create(EidolonParticles.WISP_PARTICLE).setColor(r, g, b, r, g, b).setAlpha(0.9f, 0f)
+                .setScale(scale, scale * 0.5f).setLifetime(life).disableGravity();
+    }
+
     private Particles.ParticleBuilder energy(RegistryObject<?> type, float alpha, float scale, int life) {
         return energy(type, alpha, scale, life, 0f).setScale(scale, 0f);
     }
 
     /**
-     * Effect names from the clips' particle keyframes; unknown names do nothing. Keys on a {@code spine<k>} locator
+     * Effect names from the clips' particle keyframes; unknown names do nothing. A name with a namespace
+     * ({@code eu_examples:dark_eye}) plays that fx effect at the locator. Keys on a {@code spine<k>} locator
      * also fire across that segment, out to its {@code edge_l<k>} / {@code edge_r<k>} wing points, and at {@code back<k>}.
      */
-    private void effect(ClientLevel level, String name, String locator, Vec3 at, Vec3 up) {
+    private void effect(ClientLevel level, String name, String locator, Vec3 at, Vec3 up, boolean thin) {
+        // a namespaced name is an fx effect (EidolonUnchained.fx(...)), played once here, at the locator
+        if (name.indexOf(':') > 0) {
+            // one keyframe can reach several renders of the same blade (hand and body, other views): play it once
+            long tick = level.getGameTime();
+            Long last = lastFx.put((currentItemStack == null ? 0 : GeoItem.getId(currentItemStack)) + "|" + name, tick);
+            if (last == null || tick - last > 10) com.bluelotuscoding.eidolonunchained.api.FxEffects.play(level, name, at, 0, 0, Map.of());
+            if (lastFx.size() > 64) lastFx.clear();
+            return;
+        }
         List<Vec3> points = new ArrayList<>();
         points.add(at);
         if (locator.startsWith("spine")) {
@@ -347,7 +474,8 @@ public class HexbladeGeoRenderer extends GeoItemRenderer<HexbladeItem> {
                     energy(EidolonParticles.FLAME_PARTICLE, 0.7f, 0.25f, 16).randomOffset(0.05).randomVelocity(0.015).addVelocity(0, 0.02, 0).repeat(level, p.x, p.y, p.z, 4);
                     energy(EidolonParticles.SPARKLE_PARTICLE, 1f, 0.2f, 10).randomOffset(0.08).repeat(level, p.x, p.y, p.z, 3);
                 }
-                case "soul_puff" -> energy(EidolonParticles.WISP_PARTICLE, 0.45f, 0.18f, 22).randomOffset(0.04).randomVelocity(0.01).addVelocity(up.x * 0.015, up.y * 0.015, up.z * 0.015).spawn(level, p.x, p.y, p.z);
+                // on a wisp blade a big puff reads as a stray glow ball beside the thin blade: keep it small and short
+                case "soul_puff" -> energy(EidolonParticles.WISP_PARTICLE, 0.45f, thin ? 0.05f : 0.18f, thin ? 8 : 22).randomOffset(0.04).randomVelocity(0.01).addVelocity(up.x * 0.015, up.y * 0.015, up.z * 0.015).spawn(level, p.x, p.y, p.z);
                 default -> {
                 }
             }

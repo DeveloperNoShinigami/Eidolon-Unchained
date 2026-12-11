@@ -1,0 +1,250 @@
+{
+ "format": "bluelotus:particles/1",
+ "units": "blocks, ticks (20 per second); size is the half-extent like vanilla quadSize; gravity in blocks/tick^2, positive falls; drag multiplies velocity each tick",
+ "notes": "Winter Wave v2 presets (winter_wave.sequence.json). Particles and sprites as the ice cast (particles.paint.cjs). Every emitter declares direction + cone (effect-logic.md K13) and has a cap; along emitters count their cap once per entry.",
+ "particles": {
+  "ice_spark": {
+   "textures": [
+    "fx:spark_0",
+    "fx:spark_1",
+    "fx:spark_2",
+    "fx:spark_3"
+   ],
+   "frames": "age",
+   "blend": "additive",
+   "fullBright": true,
+   "life": [
+    4,
+    7
+   ],
+   "size": [
+    0.13,
+    0.18
+   ],
+   "speed": [
+    0,
+    0.02
+   ],
+   "gravity": 0,
+   "drag": 0.9,
+   "sizeCurve": [
+    1,
+    0.6
+   ],
+   "alphaCurve": [
+    0.05,
+    0.6,
+    0.35
+   ]
+  },
+  "ice_chip": {
+   "textures": [
+    "fx:chip_0",
+    "fx:chip_1",
+    "fx:chip_2"
+   ],
+   "frames": "random",
+   "blend": "cutout",
+   "fullBright": true,
+   "life": [
+    10,
+    18
+   ],
+   "size": [
+    0.03,
+    0.05
+   ],
+   "speed": [
+    0.08,
+    0.18
+   ],
+   "gravity": 0.04,
+   "drag": 0.96,
+   "collide": true,
+   "spin": [
+    -12,
+    12
+   ]
+  },
+  "frost_mote": {
+   "textures": [
+    "fx:mote_0",
+    "fx:mote_1"
+   ],
+   "frames": "loop",
+   "frameTicks": 4,
+   "blend": "additive",
+   "fullBright": true,
+   "life": [
+    20,
+    36
+   ],
+   "size": [
+    0.03,
+    0.05
+   ],
+   "speed": [
+    0.004,
+    0.015
+   ],
+   "gravity": -0.002,
+   "drag": 0.96,
+   "alphaCurve": [
+    0.25,
+    0.5,
+    0.25
+   ]
+  },
+  "ice_shard": {
+   "textures": [
+    "fx:chip_0",
+    "fx:chip_1",
+    "fx:chip_2"
+   ],
+   "frames": "random",
+   "blend": "cutout",
+   "fullBright": true,
+   "life": [
+    12,
+    18
+   ],
+   "size": [
+    0.07,
+    0.11
+   ],
+   "speed": [
+    0.2,
+    0.32
+   ],
+   "gravity": 0.05,
+   "drag": 0.96,
+   "collide": true,
+   "spin": [
+    -12,
+    12
+   ],
+   "note": "the dip pop: bigger, faster chips thrown up where the ball goes in"
+  }
+ },
+ "emitters": {
+  "windup_motes": {
+   "particle": "frost_mote",
+   "rate": 3,
+   "cap": 6,
+   "shape": {
+    "type": "sphere",
+    "radius": 0.4
+   },
+   "direction": "up",
+   "cone": 120
+  },
+  "path_chips": {
+   "particle": "ice_chip",
+   "burst": 1,
+   "cap": 1,
+   "shape": {
+    "type": "sphere",
+    "radius": 0.2
+   },
+   "direction": "tangent",
+   "cone": 30,
+   "up": [
+    20,
+    45
+   ],
+   "note": "one per spike, thrown forward along the travel (30 deg cone, 20-45 deg up); gravity and ground collision land them within ~1 block, short of the hit + 0.5 block"
+  },
+  "path_sparkle": {
+   "particle": "ice_spark",
+   "burst": 1,
+   "cap": 1,
+   "shape": {
+    "type": "sphere",
+    "radius": 0.15
+   },
+   "direction": "up",
+   "cone": 90,
+   "note": "one per spike, at its tip"
+  },
+  "shatter_chips": {
+   "particle": "ice_chip",
+   "burst": 1,
+   "cap": 1,
+   "shape": {
+    "type": "sphere",
+    "radius": 0.3
+   },
+   "direction": "up",
+   "cone": 60,
+   "note": "one per spike, at its own dissolve; popped up, not outward, so none crosses the hit point"
+  },
+  "impact_chips": {
+   "particle": "ice_chip",
+   "burst": 8,
+   "cap": 8,
+   "shape": {
+    "type": "sphere",
+    "radius": 0.3
+   },
+   "direction": "tangent",
+   "cone": 45,
+   "note": "Impact recipe: 45 deg cone about (N + reflect) / 2 = back toward the caster (the anchor's dir), nothing into the target"
+  },
+  "dip_chips": {
+   "particle": "ice_shard",
+   "burst": 10,
+   "cap": 10,
+   "shape": {
+    "type": "sphere",
+    "radius": 0.25
+   },
+   "direction": "up",
+   "cone": 40,
+   "note": "the ball dipping in: a short upward pop of shards, not forward"
+  },
+  "dip_motes": {
+   "particle": "frost_mote",
+   "burst": 6,
+   "cap": 6,
+   "shape": {
+    "type": "sphere",
+    "radius": 0.35
+   },
+   "direction": "up",
+   "cone": 120
+  }
+ },
+ "light": {
+  "front": {
+   "level": 7,
+   "ticks": 2
+  },
+  "row": {
+   "level": 8,
+   "ticks": 10
+  },
+  "impact": {
+   "level": 10,
+   "ticks": 2
+  }
+ },
+ "budget": {
+  "perEffectCap": 80,
+  "lod": [
+   {
+    "distance": 16,
+    "scale": 1
+   },
+   {
+    "distance": 32,
+    "scale": 0.5
+   },
+   {
+    "distance": 48,
+    "scale": 0
+   }
+  ],
+  "offscreen": "skip spawning and simulation when the effect's bounds are outside the frustum",
+  "note": "sum of caps at length 7, along layers counted once per entry: windup 6 + path chips 1x17 + sparkles 1x17 + dissolve chips 1x17 + impact 8 = 65"
+ }
+}
