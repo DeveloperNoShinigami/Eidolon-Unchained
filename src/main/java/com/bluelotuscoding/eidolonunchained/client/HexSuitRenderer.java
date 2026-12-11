@@ -94,6 +94,7 @@ public class HexSuitRenderer extends GeoArmorRenderer<HexSuitPieceItem> {
                         red * c.coreR() / max, green * c.coreG() / max, blue * c.coreB() / max, alpha);
                 return;
             }
+            if (isReRender) return;     // not a full set: the glowmask pass must not light the gem (it glows only in the god's colour)
         }
         super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, red, green, blue, alpha);
     }

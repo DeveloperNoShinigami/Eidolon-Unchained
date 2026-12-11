@@ -112,6 +112,15 @@ EidolonUnchained.fx('eu_examples:bone_blade_energy')
 EidolonUnchained.fx('eu_examples:sculkbrand_energy')
   .presets('eu_examples:fx/sculkbrand/sculkbrand.preset.json')
   .sprites('eu_examples:fx/blade_white/')
+// The Blade of the First Grave's awakened sword (hexblade .bladeFx): its soul channel bursts and the energy settles into a
+// sword of soul light around and past the bone blade (a body drawn in its energy bone: a bright rim, a faint fill the blade
+// shows through), edge streaks, soul flames and motes, and a spray of soul flames and sparks while it bursts out.
+EidolonUnchained.fx('eu_examples:first_grave_energy')
+  .geo('eu_examples:geo/fx/first_grave_energy.geo.json')
+  .texture('eu_examples:textures/fx/first_grave/energy.png')
+  .glowmask('eu_examples:textures/fx/first_grave/energy_glow.png')
+  .presets('eu_examples:fx/first_grave/first_grave.preset.json')
+  .sprites('eu_examples:fx/blade_white/')
 EidolonUnchained.fx('eu_examples:sun_blade_energy')
   .geo('eu_examples:geo/fx/sun_blade_energy.geo.json')
   .texture('eu_examples:textures/fx/sun_blade/energy.png')

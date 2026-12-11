@@ -38,6 +38,32 @@ StartupEvents.registry('item', event => {
         .textColor(0x9AC7A0)
 })
 
+// The Blade of the First Grave: the Apostle's first soul blade (bone-cream crossguard, a dark core with a teal soul channel,
+// a wrapped grip and a soul-lantern pommel). Awakened, the channel bursts and the soul energy settles into a sword of soul
+// light around and past the blade (.bladeFx eu_examples:first_grave_energy, fx.js), in the god's energy colour; sleep draws it back in.
+// GeckoLib assets: geo/item/first_grave_blade.geo.json (+ animations, models/item/first_grave_blade_geo.json, textures/item/first_grave_blade_geo[_glowmask].png).
+StartupEvents.registry('item', event => {
+    event.create('eu_examples:first_grave_blade', 'eidolonunchained:hexblade')
+        .displayName('Blade of the First Grave')
+        .texture('eu_examples:item/first_grave_blade_geo')   // only the break particle: with geoModel the 3D model shows everywhere
+        .geoModel('eu_examples:first_grave_blade')
+        .bladeFx('eu_examples:first_grave_energy')
+        .tier('netherite')
+        .attackDamageBaseline(5)                 // a little heavier than the Bone Blade, a little slower
+        .speedBaseline(-2.6)
+        .maxDamage(1500)                         // the energy pool
+        .deity('eu_examples:apostle_of_the_soul_deity')
+        .rechargePerTick(5).drainPerTick(2).hitEnergy(12)
+        .elementalRatio(10)
+        .divineDamage('eu_examples:necrotic')
+        .awakenedDamage(devotion => 3 + devotion / 10)
+        .awakenedSpeed(devotion => 0.2)
+        .dialogue('The first grave was mine.', 'Every soul remembers its grave.')
+        .flavor('Forged beside the first four, before the Apostle had bones to spare.')
+        .awakenedTooltip('Awakened, a sword of soul light rises from the channel')
+        .textColor(0x6FF5D8)
+})
+
 // Mobs wield hexblades too (Wave C): a mob holding a blade in its main hand awakens it when it has a target and the blade is
 // fully charged (it must follow the blade's god: a wither skeleton does, or /eu patron set), and puts it to sleep without one.
 // The blade's devotion is the thrall owner's reputation, else this profile's .devotion (default 0). A profile with only a

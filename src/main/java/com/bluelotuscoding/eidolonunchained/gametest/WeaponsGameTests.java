@@ -137,6 +137,7 @@ public final class WeaponsGameTests {
         t.add(test("", "hexblade.patron_revoked_sleeps", 100, WeaponsGameTests::hexbladePatronRevoked));
         t.add(test("", "hexblade.hollow_blade_options", 100, WeaponsGameTests::hexbladeHollowOptions));
         t.add(test("", "hexblade.builder_base_stats", 100, WeaponsGameTests::hexbladeBaseStats));
+        t.add(test("", "hexblade.first_grave_blade", 100, WeaponsGameTests::hexbladeFirstGrave));
         t.add(test("", "hexblade.energy_colour_per_god", 20, WeaponsGameTests::hexbladeEnergyColour));
         t.add(test("", "hexblade.awakened_light_block_cleanup", 40, WeaponsGameTests::hexbladeLight));
         t.add(test("", "hexblade.helper_api_and_hexblades_renewed", 100, WeaponsGameTests::hexbladeHelperApi));
@@ -1351,6 +1352,26 @@ public final class WeaponsGameTests {
             g.invulnerableTime = 15;
             hb.hurtEnemy(stack, g, p);
             check(h, g.invulnerableTime == 15, "noInvulnerabilityFrames(false): the target keeps its invulnerability frames");
+            h.succeed();
+        } finally {
+            EUGameTests.leave(p);
+        }
+    }
+
+    /** eu_examples:first_grave_blade (hexblade.js): the Apostle's soul blade exists, has its geo model and bladeFx, and awakens. */
+    private static void hexbladeFirstGrave(GameTestHelper h) {
+        var it = item(h, EUGameTests.rl("eu_examples:first_grave_blade"));
+        check(h, it instanceof HexbladeItem, "eu_examples:first_grave_blade is a hexblade, got " + it);
+        var hb = (HexbladeItem) it;
+        check(h, hb.settings().geoModel != null && "eu_examples:first_grave_blade".equals(hb.settings().geoModel.toString()), "geoModel eu_examples:first_grave_blade");
+        check(h, hb.bladeFx() != null && "eu_examples:first_grave_energy".equals(hb.bladeFx().toString()), "bladeFx eu_examples:first_grave_energy, got " + hb.bladeFx());
+        check(h, "eu_examples:apostle_of_the_soul_deity".equals(String.valueOf(hb.settings().deity)), "the Apostle's blade");
+        var stack = new ItemStack(hb);
+        var p = EUGameTests.player(h);
+        try {
+            p.setGameMode(GameType.SURVIVAL);
+            follow(h, p, 10);
+            check(h, hb.setAwakened(stack, p, true) && HexbladeItem.isAwakened(stack), "awakened");
             h.succeed();
         } finally {
             EUGameTests.leave(p);
